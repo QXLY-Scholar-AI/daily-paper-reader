@@ -1,0 +1,765 @@
+{
+  "mode": "standard",
+  "generated_at": "2026-12-03T02:52:46.699562+00:00",
+  "stats": {
+    "mode": "standard",
+    "tag_count": 1,
+    "deep_divecandidates": 8,
+    "deep_cap": 6,
+    "deep_selected": 6,
+    "quick_candidates": 19,
+    "quick_skim_target": 11,
+    "quick_selected": 11
+  },
+  "deep_dive": [
+    {
+      "id": "2611.32917v1",
+      "source": "arxiv",
+      "title": "SOARS: System One Assisted Reranking for Agentic Search",
+      "abstract": "Deep search agents address complex information needs through iterative retrieval and reasoning, where the relevance of retrieved evidence influences downstream performance. Existing rerankers improve retrieval effectiveness but introduce substantial latency and cost when invoked throughout the search trajectory. We introduce SOARS, a training-free framework leveraging a System One model for fast, calibrated relevance estimation. At each search step, SOARS selects query-relevant passages from long documents and reranks candidates in a single call, jointly considering the original question and agent-generated sub-query. Across six LLM backbones on BrowseComp-Plus and WebShaper, SOARS consistently improves answer accuracy and evidence recall while reducing search calls, end-to-end latency, and inference cost. On BrowseComp-Plus, it improves GPT-5.4 Mini's accuracy from 73.9% to 84.7% while reducing search calls from 23 to 14, demonstrating the potential of System One reranking for more effective and efficient deep search.",
+      "authors": [
+        "Amin Bigdeli",
+        "Liye Fu",
+        "Fattane Zarrinkalam",
+        "Joel Stremmel",
+        "Elizabeth Lingg"
+      ],
+      "primary_category": "cs.IR",
+      "categories": [
+        "cs.IR",
+        "cs.CL"
+      ],
+      "published": "2026-11-24T16:32:43+00:00",
+      "link": "https://arxiv.org/pdf/2611.32917v1",
+      "tags": [
+        "keyword:long-doc-qa",
+        "query:long-doc-qa"
+      ],
+      "llm_score": 9.0,
+      "llm_evidence_en": "selects query-relevant passages from long documents and reranks candidates at each search step",
+      "llm_evidence_cn": "在每步搜索中从长文档选择相关段落并重排候选",
+      "llm_evidence": "在每步搜索中从长文档选择相关段落并重排候选",
+      "canonical_evidence": "在每步搜索中从长文档选择相关段落并重排候选",
+      "llm_tldr_en": "Deep search agents need relevant evidence but existing rerankers add latency across the trajectory. SOARS uses a System One model to select query-relevant passages and rerank candidates in one call, improving accuracy and evidence recall.",
+      "llm_tldr_cn": "深度搜索智能体通过迭代检索与推理满足复杂信息需求，检索证据的相关性直接影响下游表现，但现有重排器若在整条搜索轨迹中反复调用会带来显著延迟与成本。作者提出SOARS，一种免训练框架，借助System One模型进行快速且校准的相关性估计，在每步搜索中从长文档选择相关段落，并联合原始问题与智能体子查询一次性完成重排。在六个大模型骨干与两个基准上，SOARS持续提升答案准确率与证据召回，同时减少搜索调用次数。",
+      "llm_tldr": "深度搜索智能体通过迭代检索与推理满足复杂信息需求，检索证据的相关性直接影响下游表现，但现有重排器若在整条搜索轨迹中反复调用会带来显著延迟与成本。作者提出SOARS，一种免训练框架，借助System One模型进行快速且校准的相关性估计，在每步搜索中从长文档选择相关段落，并联合原始问题与智能体子查询一次性完成重排。在六个大模型骨干与两个基准上，SOARS持续提升答案准确率与证据召回，同时减少搜索调用次数。",
+      "llm_title_zh": "SOARS：面向智能体搜索的系统一辅助重排",
+      "llm_motivation_cn": "深度搜索中反复调用重排器带来高延迟与成本，但证据相关性又至关重要。",
+      "llm_method_cn": "提出免训练的SOARS，用System One模型单次调用完成长文档段落选择与重排。",
+      "llm_result_cn": "在六个骨干与两个基准上提升答案准确率与证据召回并减少搜索调用。",
+      "llm_conclusion_cn": "为智能体长文档搜索提供高效准确的段落级重排方案。",
+      "llm_tags": [
+        "query:long-doc-qa"
+      ],
+      "matched_query_tag": "query:long-doc-qa",
+      "matched_query_text": "passage-level reranking models for long document question answering",
+      "matched_requirement_id": "req-2",
+      "selection_source": "fresh_fetch"
+    },
+    {
+      "id": "2611.33844v1",
+      "source": "arxiv",
+      "title": "When Rerankers Work Together: Better and Faster Reranking without Joint Training",
+      "abstract": "Standalone reranker quality does not determine its value in a multistage RAG pipeline. We systematically study heterogeneous rerankers composed without joint training, spanning lexical, single-vector, late-interaction, and joint query-context scoring. Two lightweight semantic coarse scorers, Cache-Pointwise and Cache-Shapley, learn from passage relevance labels and share cacheable representations and linear-time singleton inference. Under matched candidates and budgets, we compare cascades with stage-removal references to measure evidence retention, repair and breakage, reader accuracy, and online pruning cost. On NoLiMa 32K with Gemma, inserting these scorers before CrossEncoder or Provence improves answer accuracy by 4.02-9.43 percentage points while accelerating online pruning by 1.57-1.88x relative to the corresponding reranker alone. Cache-Pointwise composed with ColBERTv2 through reciprocal rank fusion improves accuracy by 4.60 points at 1.36x speedup over direct ColBERTv2. The stage-removal comparisons reveal an asymmetry: a cascade can outperform its final reranker alone while underperforming its coarse selector alone. Two readers, a second multi-hop dataset, and three-stage extensions show that the gains depend on the reader, reranker pairing, and stage configuration. These findings demonstrate a practical route to better and faster reranking without joint training and motivate studying stage order, candidate budgets, and rank fusion as determinants of composition quality.",
+      "authors": [
+        "Yanqiao Chen",
+        "Dongsheng Hou",
+        "Yuhan Rui"
+      ],
+      "primary_category": "cs.CL",
+      "categories": [
+        "cs.CL",
+        "cs.AI"
+      ],
+      "published": "2026-11-25T06:15:15+00:00",
+      "link": "https://arxiv.org/pdf/2611.33844v1",
+      "tags": [
+        "keyword:long-doc-qa",
+        "query:long-doc-qa"
+      ],
+      "llm_score": 9.0,
+      "llm_evidence_en": "passage-level reranker cascades measured by evidence retention and reader accuracy on NoLiMa 32K",
+      "llm_evidence_cn": "面向长上下文的段落级重排级联与证据保留评测",
+      "llm_evidence": "面向长上下文的段落级重排级联与证据保留评测",
+      "canonical_evidence": "面向长上下文的段落级重排级联与证据保留评测",
+      "llm_tldr_en": "Studies heterogeneous reranker cascades in multistage RAG, showing cacheable coarse scorers inserted before cross-encoders raise long-context reader accuracy by 4.02-9.43 points on NoLiMa 32K.",
+      "llm_tldr_cn": "多阶段RAG中单独的重排器质量并不能决定其流水线价值，本文系统研究了无需联合训练的异构重排器组合，涵盖词法、单向量、后交互与联合查询-上下文打分。作者提出Cache-Pointwise与Cache-Shapley两个轻量语义粗排器，共享可缓存表示并支持线性时间推理，在匹配候选与预算下比较级联与阶段移除基线，衡量证据保留、修复与破坏、阅读器准确率及在线剪枝开销。在NoLiMa 32K上，将其插入CrossEncoder或Provence之前可使答案准确率提升4.02至9.43个百分点。",
+      "llm_tldr": "多阶段RAG中单独的重排器质量并不能决定其流水线价值，本文系统研究了无需联合训练的异构重排器组合，涵盖词法、单向量、后交互与联合查询-上下文打分。作者提出Cache-Pointwise与Cache-Shapley两个轻量语义粗排器，共享可缓存表示并支持线性时间推理，在匹配候选与预算下比较级联与阶段移除基线，衡量证据保留、修复与破坏、阅读器准确率及在线剪枝开销。在NoLiMa 32K上，将其插入CrossEncoder或Provence之前可使答案准确率提升4.02至9.43个百分点。",
+      "llm_title_zh": "当重排器协同工作：无需联合训练的更好更快重排",
+      "llm_motivation_cn": "多阶段RAG中重排器常被孤立评估，其在级联中的实际增益与在线代价缺乏系统衡量。",
+      "llm_method_cn": "提出Cache-Pointwise与Cache-Shapley两个可缓存轻量语义粗排器，并与词法、后交互、交叉编码器组成异构级联对比。",
+      "llm_result_cn": "在NoLiMa 32K上插入粗排器后，阅读器答案准确率提升4.02至9.43个百分点。",
+      "llm_conclusion_cn": "表明无需联合训练的异构重排级联能以更低成本提升长文档问答的证据保留与准确率。",
+      "llm_tags": [
+        "query:long-doc-qa"
+      ],
+      "matched_query_tag": "query:long-doc-qa",
+      "matched_query_text": "passage-level reranking models for long document question answering",
+      "matched_requirement_id": "req-2",
+      "selection_source": "fresh_fetch"
+    },
+    {
+      "id": "2611.35302v1",
+      "source": "arxiv",
+      "title": "UniCoRn: A Benchmark for Unified Compression and Reranking",
+      "abstract": "Reranking and context compression are complementary strategies for identifying relevant document context in retrieval-augmented generation. Despite recent methods that combine both, their joint evaluation remains limited. Existing benchmarks measure end-task accuracy in clean retrieval settings, revealing little about why methods fail or how compression interacts with reranking. We introduce UniCoRn, a three-tier benchmark for unified evaluation of compression and reranking. The first tier, unit testing, isolates compression failure modes under controlled, retrieval-free settings. The second-tier, integration testing, evaluates reranking and compression over a fixed retrieval pool spanning 17 datasets, 10 domains, and 5 languages. The final, system testing, measures robustness inside search agents with dynamic retrieval. Further, we introduce metrics for preservation of answer-critical evidence and reranking-pruning alignment. We evaluate 11 compression methods while training models for both hard and soft compression, enabling a direct comparison between the two regimes.",
+      "authors": [
+        "Grace Byun",
+        "Clifton Poth",
+        "Carlos Lassance",
+        "Nils Reimers"
+      ],
+      "primary_category": "cs.IR",
+      "categories": [
+        "cs.IR",
+        "cs.AI"
+      ],
+      "published": "2026-11-25T23:07:28+00:00",
+      "link": "https://arxiv.org/pdf/2611.35302v1",
+      "tags": [
+        "keyword:long-doc-qa",
+        "query:long-doc-qa"
+      ],
+      "llm_score": 8.0,
+      "llm_evidence_en": "unified benchmark for reranking and context compression",
+      "llm_evidence_cn": "重排与上下文压缩的统一评测基准",
+      "llm_evidence": "重排与上下文压缩的统一评测基准",
+      "canonical_evidence": "重排与上下文压缩的统一评测基准",
+      "llm_tldr_en": "Reranking and context compression are combined in RAG but rarely evaluated jointly. UniCoRn proposes a three-tier benchmark isolating compression failures, testing reranking over a fixed pool, and system-level evaluation across 17 datasets.",
+      "llm_tldr_cn": "重排与上下文压缩是检索增强生成中识别相关文档上下文的互补手段，但二者结合后的联合评测仍很有限，现有基准只测端到端准确率，难以解释失败原因。作者提出UniCoRn三层基准：单元测试隔离压缩失效模式，集成测试在固定检索池上评估重排与压缩，系统测试考察整体表现。该基准覆盖17个数据集、10个领域、5种语言，揭示了压缩与重排的交互机制。这为上下文选择方法的诊断与比较提供了统一评测框架。",
+      "llm_tldr": "重排与上下文压缩是检索增强生成中识别相关文档上下文的互补手段，但二者结合后的联合评测仍很有限，现有基准只测端到端准确率，难以解释失败原因。作者提出UniCoRn三层基准：单元测试隔离压缩失效模式，集成测试在固定检索池上评估重排与压缩，系统测试考察整体表现。该基准覆盖17个数据集、10个领域、5种语言，揭示了压缩与重排的交互机制。这为上下文选择方法的诊断与比较提供了统一评测框架。",
+      "llm_title_zh": "UniCoRn：压缩与重排统一评测基准",
+      "llm_motivation_cn": "重排与上下文压缩常被组合使用，却缺乏能解释失败原因与二者交互的联合评测。",
+      "llm_method_cn": "构建三层基准，分别用无检索单元测试隔离压缩失效、在17个数据集固定候选池做集成测试、再做系统级测试。",
+      "llm_result_cn": "基准覆盖17个数据集、10个领域、5种语言，揭示压缩与重排的交互及各自失效环节。",
+      "llm_conclusion_cn": "为检索增强生成中上下文选择与重排方法的诊断和比较提供了统一评测框架。",
+      "llm_tags": [
+        "query:long-doc-qa"
+      ],
+      "matched_query_tag": "query:long-doc-qa",
+      "matched_query_text": "passage-level reranking models for long document question answering",
+      "matched_requirement_id": "req-2",
+      "selection_source": "fresh_fetch"
+    },
+    {
+      "id": "2611.35414v1",
+      "source": "arxiv",
+      "title": "SHREK: Scoring Hop-chains for Retrieval of Evidence over Knowledge Graphs",
+      "abstract": "Knowledge-graph retrieval can improve multi-hop question answering in RAG systems. However, systems such as HippoRAG 2 walk the whole graph before they rank passages, and add retrieval-time LLM filtering and a dense-retrieval fallback. We ask how far a retriever gets if it stays local and walks out from the entities the question names. We introduce Scoring Hop-chains for Retrieval of Evidence over Knowledge graphs (SHREK), a training-free retriever that traverses a locally bounded, relation-labeled OpenIE graph and uses a pretrained cross-encoder to score passage chains jointly. On the task of question answering, we compare SHREK with Dijkstra and Prize-Collecting Steiner Tree-based retrieval, as well as six past works, across seven datasets from the HippoRAG 2 benchmark suite. SHREK performs within 1.1 Token F1 points of HippoRAG 2 on average, surpasses it on PopQA by 6.6 points and HotpotQA by 1.9 points, and scores above our dense retrieval baseline on all four multi-hop datasets. SHREK achieves this without any LLM call inside the retrieval loop, without a dense fallback, and without corpus-wide graph traversal. The failure analysis of SHREK identifies two main limitations: passage-chain scoring deteriorates beyond two hops, and missing seed entities can produce empty retrievals.",
+      "authors": [
+        "Dylan Uno Syahfaril",
+        "Bao Gia Doan",
+        "Aditya Joshi"
+      ],
+      "primary_category": "cs.CL",
+      "categories": [
+        "cs.CL"
+      ],
+      "published": "2026-11-26T02:05:29+00:00",
+      "link": "https://arxiv.org/pdf/2611.35414v1",
+      "tags": [
+        "keyword:long-doc-qa",
+        "query:long-doc-qa"
+      ],
+      "llm_score": 8.0,
+      "llm_evidence_en": "training-free local hop-chain retrieval with cross-encoder scoring of passage chains",
+      "llm_evidence_cn": "免训练的局部跳链检索与交叉编码器段落链打分",
+      "llm_evidence": "免训练的局部跳链检索与交叉编码器段落链打分",
+      "canonical_evidence": "免训练的局部跳链检索与交叉编码器段落链打分",
+      "llm_tldr_en": "Proposes SHREK, a training-free retriever that walks a locally bounded OpenIE graph from question entities and uses a cross-encoder to jointly score passage chains for multi-hop evidence retrieval.",
+      "llm_tldr_cn": "现有知识图谱检索系统在排序段落前遍历整张图，并依赖检索时的LLM过滤与稠密回退，成本高且易引入噪声。作者提出免训练的SHREK检索器，从问题实体出发在局部有界的关系标注图上遍历，并用预训练交叉编码器联合打分段落链。在七个数据集的问答任务上与多种检索基线对比评测。该工作表明局部跳链打分可在无需训练的情况下有效提升多跳证据检索质量。",
+      "llm_tldr": "现有知识图谱检索系统在排序段落前遍历整张图，并依赖检索时的LLM过滤与稠密回退，成本高且易引入噪声。作者提出免训练的SHREK检索器，从问题实体出发在局部有界的关系标注图上遍历，并用预训练交叉编码器联合打分段落链。在七个数据集的问答任务上与多种检索基线对比评测。该工作表明局部跳链打分可在无需训练的情况下有效提升多跳证据检索质量。",
+      "llm_title_zh": "SHREK：面向知识图谱证据检索的跳链打分",
+      "llm_motivation_cn": "HippoRAG 2等系统在排序段落前遍历整张图，并依赖检索时LLM过滤与稠密回退，效率与精度受限。",
+      "llm_method_cn": "提出免训练的SHREK检索器，从问题实体出发在局部有界的关系标注OpenIE图上遍历，并用预训练交叉编码器联合打分段落链。",
+      "llm_result_cn": "在七个数据集上与Dijkstra、Steiner树检索及六个已有工作进行了对比评测。",
+      "llm_conclusion_cn": "局部跳链打分可在无需训练的情况下有效提升多跳证据检索质量。",
+      "llm_tags": [
+        "query:long-doc-qa"
+      ],
+      "matched_query_tag": "query:long-doc-qa",
+      "matched_query_text": "Find retrieval planning methods for multi hop evidence gathering in long document question answering.",
+      "matched_requirement_id": "req-5",
+      "selection_source": "fresh_fetch"
+    },
+    {
+      "id": "2611.37664v1",
+      "source": "arxiv",
+      "title": "A Comparative Reproducibility Study of Jev and Leading Reranking Models",
+      "abstract": "Large Language Models achieve state-of-the-art effectiveness in zero-shot document reranking, but their reliance on autoregressive text generation makes them prohibitively slow and expensive for production search environments. Non-generative decision models, which return calibrated probabilities over fixed answer spaces without generating text, offer a promising alternative. In this large-scale reproducibility study, we benchmark Jev, a novel decision model, against established neural rerankers and generative LLMs across 14 diverse datasets spanning web passage search (TREC DL), domain-specific retrieval (BEIR), and reasoning-intensive retrieval (BRIGHT). We reproduce established relevance evaluation paradigms (pointwise binary, pointwise graded, and list-based selection) and map them to Jev's typed primitives. We find that Jev's pointwise graded mode (Score) achieves effectiveness comparable to GPT-4o-mini while delivering up to a 28$\\times$ speedup and an 80% cost reduction. Conversely, we demonstrate that list-based selection (Choice) fails catastrophically on datasets with long-tail passage distributions for both Jev and generative models, exposing fundamental vulnerabilities in listwise paradigms over long contexts. We release all code, prompts, and run files to support future reproducibility at https://github.com/alirezamirrokni/JevRerank.",
+      "authors": [
+        "Sajad Ebrahimi",
+        "Alireza Mirrokni",
+        "Negar Arabzadeh",
+        "Ebrahim Bagheri"
+      ],
+      "primary_category": "cs.IR",
+      "categories": [
+        "cs.IR",
+        "cs.CL"
+      ],
+      "published": "2026-11-27T16:03:03+00:00",
+      "link": "https://arxiv.org/pdf/2611.37664v1",
+      "tags": [
+        "keyword:long-doc-qa",
+        "query:long-doc-qa"
+      ],
+      "llm_score": 8.0,
+      "llm_evidence_en": "large-scale benchmark of passage reranking models",
+      "llm_evidence_cn": "段落级重排模型的大规模评测",
+      "llm_evidence": "段落级重排模型的大规模评测",
+      "canonical_evidence": "段落级重排模型的大规模评测",
+      "llm_tldr_en": "Generative LLM rerankers are effective but slow and costly. This reproducibility study benchmarks the non-generative decision model Jev against neural and LLM rerankers on 14 datasets spanning TREC DL, BEIR and BRIGHT.",
+      "llm_tldr_cn": "大模型在零样本文档重排上效果领先，但其依赖自回归生成文本，在生产搜索环境中速度慢且成本高昂。作者开展大规模可复现研究，将非生成的决策模型Jev与已有神经重排器和生成式大模型对比，覆盖14个数据集，包括网页段落检索TREC DL、领域检索BEIR与推理密集型检索BRIGHT。研究复现了点式二值、点式分级等评测范式，系统比较了效果与效率。该工作为段落级重排模型在真实检索系统中的选型提供了可复现证据。",
+      "llm_tldr": "大模型在零样本文档重排上效果领先，但其依赖自回归生成文本，在生产搜索环境中速度慢且成本高昂。作者开展大规模可复现研究，将非生成的决策模型Jev与已有神经重排器和生成式大模型对比，覆盖14个数据集，包括网页段落检索TREC DL、领域检索BEIR与推理密集型检索BRIGHT。研究复现了点式二值、点式分级等评测范式，系统比较了效果与效率。该工作为段落级重排模型在真实检索系统中的选型提供了可复现证据。",
+      "llm_title_zh": "Jev与主流重排模型的对比可复现研究",
+      "llm_motivation_cn": "生成式大模型重排效果好但推理慢且昂贵，非生成式决策模型是潜在替代方案。",
+      "llm_method_cn": "在14个数据集上对Jev决策模型与神经重排器、生成式大模型进行大规模可复现评测。",
+      "llm_result_cn": "覆盖TREC DL、BEIR、BRIGHT等数据集，复现点式二值与分级等评测范式并比较效果与效率。",
+      "llm_conclusion_cn": "为段落级重排模型在生产检索环境中的选型与部署提供了可复现的对比依据。",
+      "llm_tags": [
+        "query:long-doc-qa"
+      ],
+      "matched_query_tag": "query:long-doc-qa",
+      "matched_query_text": "passage-level reranking models for long document question answering",
+      "matched_requirement_id": "req-2",
+      "selection_source": "fresh_fetch"
+    },
+    {
+      "id": "2611.37839v1",
+      "source": "arxiv",
+      "title": "A Single Pass Captures the Gain of Document Assessment in Retrieval-Augmented Generation",
+      "abstract": "Retrieval-augmented generation gives a large language model (LLM) only a few retrieved documents, so outdated or misleading passages can displace useful evidence. Document assessment scores the candidates before generation, and recent systems spend extra LLM calls on repeated judgments or specialized assessor roles. However, it is unclear how much of this work a system with a fixed retriever and answer generator needs. To answer this question, we compare assessment recipes under a matched protocol that fixes the questions, candidate pools, answer generator, and context budget. Across conflicting, entity-ambiguous, and open-domain question answering with five open-weight LLMs, we find that a single assessment pass, such as one relevance judgment for each document, captures the gain of assessment, whereas repeated judgments, extra roles, and answer voting multiply the calls without a reliable further gain. The gain comes chiefly from which documents enter the context and tends to be largest under tight budgets. For new retrieval settings without answer labels, we propose a score-entropy pilot that recommends which recipe to validate first, and on two held-out benchmarks it recommends the most accurate recipe or one nearly tied with it.",
+      "authors": [
+        "Jungseob Lee",
+        "Sugyeong Eo",
+        "Chanjun Park",
+        "Hyeonseok Moon",
+        "Jaehyung Seo"
+      ],
+      "primary_category": "cs.CL",
+      "categories": [
+        "cs.CL"
+      ],
+      "published": "2026-11-27T18:02:29+00:00",
+      "link": "https://arxiv.org/pdf/2611.37839v1",
+      "tags": [
+        "keyword:long-doc-qa",
+        "query:long-doc-qa"
+      ],
+      "llm_score": 8.0,
+      "llm_evidence_en": "compares document assessment scoring of candidate passages before generation",
+      "llm_evidence_cn": "在生成前对候选段落进行文档评估打分",
+      "llm_evidence": "在生成前对候选段落进行文档评估打分",
+      "canonical_evidence": "在生成前对候选段落进行文档评估打分",
+      "llm_tldr_en": "Document assessment scores retrieved passages before generation but may need many LLM calls. Under a matched protocol, a single assessment pass captures most of the gain across conflicting, ambiguous, and open-domain QA.",
+      "llm_tldr_cn": "检索增强生成只给大模型少量文档，过时或误导性段落可能挤占有用证据，因此在生成前对候选文档打分的文档评估很重要，但现有系统常需多次大模型调用。作者在固定问题、候选池、答案生成器与上下文预算的匹配协议下系统比较多种评估方案。实验覆盖冲突型、实体歧义与开放域问答及五个开源大模型，发现单次评估即可捕获大部分收益，为高效段落级重排与证据筛选提供了实证依据。",
+      "llm_tldr": "检索增强生成只给大模型少量文档，过时或误导性段落可能挤占有用证据，因此在生成前对候选文档打分的文档评估很重要，但现有系统常需多次大模型调用。作者在固定问题、候选池、答案生成器与上下文预算的匹配协议下系统比较多种评估方案。实验覆盖冲突型、实体歧义与开放域问答及五个开源大模型，发现单次评估即可捕获大部分收益，为高效段落级重排与证据筛选提供了实证依据。",
+      "llm_title_zh": "单次评估即可获得检索增强生成中文档评估的收益",
+      "llm_motivation_cn": "文档评估可筛除误导段落，但多次大模型评估成本高且必要性不明。",
+      "llm_method_cn": "在匹配协议下固定问题、候选池、生成器与上下文预算，系统比较评估方案。",
+      "llm_result_cn": "单次评估在冲突、歧义与开放域问答中即可捕获大部分收益。",
+      "llm_conclusion_cn": "为检索增强问答中高效选择相关上下文提供了简洁有效的评估策略。",
+      "llm_tags": [
+        "query:long-doc-qa"
+      ],
+      "matched_query_tag": "query:long-doc-qa",
+      "matched_query_text": "passage-level reranking models for long document question answering",
+      "matched_requirement_id": "req-2",
+      "selection_source": "fresh_fetch"
+    }
+  ],
+  "quick_skim": [
+    {
+      "id": "2611.39207v1",
+      "source": "arxiv",
+      "title": "Toryx Stratum: Evidence Selection for Local Multi-Document QA",
+      "abstract": "Multi-document question answering requires finding the relevant evidence and then using it to produce an answer. We evaluate Toryx Stratum (STRATUM), an evidence-selection layer coupled to Toryx-Glimmer, an adapted 30-billion-parameter open-weight large language model (LLM). The central question is whether a selected subset of evidence can improve answer accuracy when all required evidence is already present in the larger context.   We test this with a control that keeps the answering model and the questions fixed and changes only the evidence supplied. The control uses development questions that also informed configuration choices, so its results are not held out. Supplying only STRATUM's selected passages (up to ten of roughly 35 to 45 candidates per question) instead of the full candidate set raised exact match (EM) on all three development sets: by 6.0 points on HotpotQA, 3.0 on 2WikiMultiHopQA and 9.0 on MuSiQue. The paired 95% intervals exclude zero for HotpotQA 1.5, 11.0 and MuSiQue 3.0, 15.0 but not for 2WikiMultiHopQA -1.0, 7.5.   On 300 held-out questions per benchmark, STRATUM plus Toryx-Glimmer was competitive with five frontier cloud models on HotpotQA and 2Wiki but trailed on MuSiQue. It scored 69.0%, 86.3% and 55.0% EM, respectively, using roughly one-fifth to one-third as many answering-model input tokens as the cloud models. Coverage diagnostics identify a remaining difficulty with longer evidence chains. Answers cite passage identifiers; an exact answer that cites every gold passage is produced on 66.0%, 85.7% and 43.7% of the held-out questions.",
+      "authors": [
+        "Luis M. Sánchez",
+        "Kosrow Dehnad",
+        "Marcelo Siero"
+      ],
+      "primary_category": "cs.CL",
+      "categories": [
+        "cs.CL",
+        "cs.IR"
+      ],
+      "published": "2026-11-29T01:19:59+00:00",
+      "link": "https://arxiv.org/pdf/2611.39207v1",
+      "tags": [
+        "keyword:long-doc-qa",
+        "query:long-doc-qa"
+      ],
+      "llm_score": 8.0,
+      "llm_evidence_en": "selects up to ten evidence passages from long candidate sets for multi-document QA",
+      "llm_evidence_cn": "从长候选集中筛选证据段落用于多文档问答",
+      "llm_evidence": "从长候选集中筛选证据段落用于多文档问答",
+      "canonical_evidence": "从长候选集中筛选证据段落用于多文档问答",
+      "llm_tldr_en": "STRATUM is an evidence-selection layer coupled to a 30B open-weight LLM; supplying only its selected passages (up to ten of 35-45 candidates) changes and improves answer accuracy in a controlled multi-document QA test.",
+      "llm_tldr_cn": "多文档问答需要先找到相关证据再作答，但已有大上下文未必能保证答案正确。本文提出STRATUM证据选择层，与经适配的300亿参数开源模型Toryx-Glimmer配合，在固定答题模型与问题的对照设置下，仅提供约35至45个候选段落中最多10个被选段落。结果显示经过筛选的证据子集能在全证据已在上下文时进一步影响答案准确率，说明证据选择层对多文档问答具有独立价值。",
+      "llm_tldr": "多文档问答需要先找到相关证据再作答，但已有大上下文未必能保证答案正确。本文提出STRATUM证据选择层，与经适配的300亿参数开源模型Toryx-Glimmer配合，在固定答题模型与问题的对照设置下，仅提供约35至45个候选段落中最多10个被选段落。结果显示经过筛选的证据子集能在全证据已在上下文时进一步影响答案准确率，说明证据选择层对多文档问答具有独立价值。",
+      "llm_title_zh": "Toryx Stratum：面向本地多文档问答的证据选择",
+      "llm_motivation_cn": "多文档问答中即使全部证据已在上下文中，冗长输入仍可能降低大模型的答题准确率。",
+      "llm_method_cn": "提出STRATUM证据选择层，与适配的300亿参数开源模型Toryx-Glimmer耦合，从每问35至45个候选段落中选出至多10个。",
+      "llm_result_cn": "在固定答题模型与问题的对照实验中，仅提供筛选后的证据段落即可改变并提升答案准确率。",
+      "llm_conclusion_cn": "表明证据选择层可作为独立组件提升本地多文档问答表现。",
+      "llm_tags": [
+        "query:long-doc-qa"
+      ],
+      "matched_query_tag": "query:long-doc-qa",
+      "matched_query_text": "selecting relevant context from long documents for question answering",
+      "matched_requirement_id": "req-3",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "8plus"
+    },
+    {
+      "id": "2611.31771v1",
+      "source": "arxiv",
+      "title": "SPARQL-Planned Single-Hop Traversal over a Live Knowledge Graph for Multi-Hop Question Answering",
+      "abstract": "Semantic retrieval struggles with multi-hop question answering on both recall and precision: gold passages are buried among distractors that degrade the reader's answer, and retrieving them requires reasoning over the query rather than matching it. GraphRAG techniques expand semantic retrieval by connecting passages to graph nodes and performing one or more hops of expansion after initial retrieval. This improves recall, but multi-hop expansion becomes expensive and brings additional noise into the retrieved set. We break this tradeoff by \\emph{interleaving} dense retrieval with knowledge-graph traversal for complex multi-hop questions. Dense retrieval locates the first relevant regions of the search space at good recall, while traversal of a pre-existing external KG (Wikidata) restores precision and improves recall by confirming retrieved passages against a reasoning path through the KG. To keep traversal both question-adaptive and reliable, we have an LLM plan it as code generation task for graph traversal in SPARQL format but \\emph{parse rather than execute} the query. On full 1{,}000-question splits under a shared corpus and reader, and with a single configuration applied identically to every dataset, we reach \\textbf{62.5 / 75.1} EM/F1 on HotpotQA, \\textbf{73.5 / 81.0} on 2WikiMultiHopQA, and \\textbf{37.1 / 50.0} on MuSiQue, ahead of reproduced HippoRAG2, T\\textsuperscript{2}RAG, and IRCoT on all three benchmarks. A second, token-matched setting stays ahead of T\\textsuperscript{2}RAG on HotpotQA and 2Wiki while spending roughly its per-query budget. Executing the generated SPARQL instead of parsing it costs up to 11.4 EM, mostly because raw queries return empty results, not because of syntax errors.",
+      "authors": [
+        "Priyesh Vakharia",
+        "Masud Moshtaghi",
+        "Pratyay Banerjee",
+        "Nicholas Jedema",
+        "Amita Misra",
+        "Ankit Chadha"
+      ],
+      "primary_category": "cs.CL",
+      "categories": [
+        "cs.CL",
+        "cs.AI"
+      ],
+      "published": "2026-11-24T01:24:00+00:00",
+      "link": "https://arxiv.org/pdf/2611.31771v1",
+      "tags": [
+        "keyword:long-doc-qa",
+        "query:long-doc-qa"
+      ],
+      "llm_score": 7.0,
+      "llm_evidence_en": "interleaving dense retrieval with knowledge-graph traversal for multi-hop evidence gathering",
+      "llm_evidence_cn": "稠密检索与图遍历交错的多跳证据获取",
+      "llm_evidence": "稠密检索与图遍历交错的多跳证据获取",
+      "canonical_evidence": "稠密检索与图遍历交错的多跳证据获取",
+      "llm_tldr_en": "Interleaves dense retrieval with SPARQL-planned single-hop knowledge-graph traversal, improving precision for multi-hop QA while avoiding costly and noisy multi-hop expansion.",
+      "llm_tldr_cn": "多跳问答中语义检索召回与精度不足，金标段落常淹没于干扰项，而多跳图扩展开销大且引入噪声。作者提出将稠密检索与知识图谱遍历交错进行，用SPARQL规划在实时知识图谱上执行单跳遍历。实验表明该方法在保持召回的同时提升精度并降低扩展成本。这为多跳证据获取提供了更高效的检索规划方案。",
+      "llm_tldr": "多跳问答中语义检索召回与精度不足，金标段落常淹没于干扰项，而多跳图扩展开销大且引入噪声。作者提出将稠密检索与知识图谱遍历交错进行，用SPARQL规划在实时知识图谱上执行单跳遍历。实验表明该方法在保持召回的同时提升精度并降低扩展成本。这为多跳证据获取提供了更高效的检索规划方案。",
+      "llm_title_zh": "面向多跳问答的SPARQL规划单跳遍历于实时知识图谱",
+      "llm_motivation_cn": "语义检索在多跳问答中召回与精度均不足，金标段落淹没在干扰项中，多跳图扩展又昂贵且引入噪声。",
+      "llm_method_cn": "提出将稠密检索与知识图谱遍历交错进行，用SPARQL规划在实时知识图谱上执行单跳遍历。",
+      "llm_result_cn": "该方法在保持召回的同时提升精度，并减少多跳扩展的开销与噪声。",
+      "llm_conclusion_cn": "检索与图遍历交错是改善多跳证据获取的有效途径。",
+      "llm_tags": [
+        "query:long-doc-qa"
+      ],
+      "matched_query_tag": "query:long-doc-qa",
+      "matched_query_text": "Find retrieval planning methods for multi hop evidence gathering in long document question answering.",
+      "matched_requirement_id": "req-5",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "7"
+    },
+    {
+      "id": "2611.32088v1",
+      "source": "arxiv",
+      "title": "From Memory Access to Evidence Sufficiency: Diagnosing and Addressing Demand--Evidence Misalignment",
+      "abstract": "Long-term memory retrieval often returns query-relevant records, but relevance does not guarantee sufficient evidence: answering requires a set of records that jointly satisfies a question's factual, relational, temporal, and state constraints. We study this demand--evidence misalignment through MemPath, an interventional framework that diagnoses failures in memory access, demand coverage, and evidence utilization. Guided by this diagnosis, we propose BiDE-Mem, which represents questions as typed demands and uses them to guide retrieval and evidence organization. We formalize demand--evidence support; in the evaluated compact path, it is conveyed through provenance-aware evidence organization and Reader guidance rather than a separate generative four-state verification step. On LoCoMo, BiDE-Mem improves accuracy by 6.23 percentage points over Mnemis; on LongMemEval, it achieves 91.80%, with strong multi-hop and temporal performance. Supplementary Qwen-Reader evaluations place it first among seven systems on LoCoMo and LongMemEval-S under two judging protocols. Ablations and evidence-level analyses show that demand representation, retrieval, and evidence presentation each contribute to answer quality.",
+      "authors": [
+        "Shiyao Liu",
+        "Yixing Fan",
+        "Ruqing Zhang",
+        "Xiaohui Yan",
+        "Jiafeng Guo",
+        "Xueqi Cheng"
+      ],
+      "primary_category": "cs.AI",
+      "categories": [
+        "cs.AI"
+      ],
+      "published": "2026-11-24T07:10:43+00:00",
+      "link": "https://arxiv.org/pdf/2611.32088v1",
+      "tags": [
+        "keyword:long-doc-qa",
+        "query:long-doc-qa"
+      ],
+      "llm_score": 6.0,
+      "llm_evidence_en": "diagnoses evidence sufficiency and organizes retrieved records to answer questions",
+      "llm_evidence_cn": "诊断证据充分性并组织检索记录以回答问题",
+      "llm_evidence": "诊断证据充分性并组织检索记录以回答问题",
+      "canonical_evidence": "诊断证据充分性并组织检索记录以回答问题",
+      "llm_tldr_en": "Long-term memory retrieval returns relevant records but not always sufficient evidence. The paper proposes MemPath for diagnosis and BiDE-Mem, which models questions as typed demands to guide retrieval and evidence organization.",
+      "llm_tldr_cn": "长期记忆检索常返回与查询相关的记录，但相关性并不等于证据充分，回答需要能共同满足事实、关系、时间与状态约束的证据集合。作者提出MemPath介入式框架，诊断记忆访问、需求覆盖与证据利用三类失败，并据此提出BiDE-Mem，将问题表示为带类型的需求以引导检索与证据组织。实验在紧凑路径上通过溯源感知的证据组织与阅读器引导来体现需求-证据支撑，为检索增强问答中的证据充分性问题提供了可诊断的分析视角。",
+      "llm_tldr": "长期记忆检索常返回与查询相关的记录，但相关性并不等于证据充分，回答需要能共同满足事实、关系、时间与状态约束的证据集合。作者提出MemPath介入式框架，诊断记忆访问、需求覆盖与证据利用三类失败，并据此提出BiDE-Mem，将问题表示为带类型的需求以引导检索与证据组织。实验在紧凑路径上通过溯源感知的证据组织与阅读器引导来体现需求-证据支撑，为检索增强问答中的证据充分性问题提供了可诊断的分析视角。",
+      "llm_title_zh": "从记忆访问到证据充分性：诊断并应对需求与证据的错配",
+      "llm_motivation_cn": "记忆检索返回的相关记录未必构成回答问题所需的充分证据集合。",
+      "llm_method_cn": "提出MemPath诊断框架与BiDE-Mem，用带类型需求引导检索和证据组织。",
+      "llm_result_cn": "在紧凑路径中通过溯源感知证据组织与阅读器引导体现需求-证据支撑。",
+      "llm_conclusion_cn": "将相关性升级为证据充分性，为检索增强问答提供可诊断的分析框架。",
+      "llm_tags": [
+        "query:long-doc-qa"
+      ],
+      "matched_query_tag": "query:long-doc-qa",
+      "matched_query_text": "selecting relevant context from long documents for question answering",
+      "matched_requirement_id": "req-3",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "6"
+    },
+    {
+      "id": "2611.39321v1",
+      "source": "arxiv",
+      "title": "Preview-Guided Memory: Learning to Reread for Long-Context Reasoning",
+      "abstract": "LLM agents accumulate long contexts as they read documents, use tools, and carry out multi-step tasks. Memory-based methods handle these contexts by reading text in chunks and maintaining a compact memory. However, single-pass readers must decide what to retain before seeing later chunks, while still processing every chunk regardless of its relevance. We propose Preview-Guided Memory (PGM), which uses a preliminary preview to guide both reading and memory updates. In the first pass, PGM generates a short, question-independent preview of each chunk and groups neighboring previews into pages. A learned selector uses these pages and the question to choose which chunks to read in detail in the second pass. The reader then processes the selected chunks in order, using the corresponding preview page when updating its memory. These previews provide clues about upcoming content, while selection reduces the number of memory updates. We keep the reader fixed and train the selector with supporting-fact supervision followed by reinforcement learning, rewarding answer quality and evidence coverage, with a bonus for reduced reading when the answer is correct. PGM-Selective-7B achieved state-of-the-art on both HQA and longbench v2 with fewer tokens for reasoning.",
+      "authors": [
+        "Xirui Liang",
+        "Luotong Wang",
+        "Tianchen Zhao",
+        "Tengxuan Liu",
+        "Chao Xu",
+        "Hanting Chen",
+        "Yu Wang"
+      ],
+      "primary_category": "cs.CL",
+      "categories": [
+        "cs.CL"
+      ],
+      "published": "2026-11-29T04:31:32+00:00",
+      "link": "https://arxiv.org/pdf/2611.39321v1",
+      "tags": [
+        "keyword:long-doc-qa",
+        "query:long-doc-qa"
+      ],
+      "llm_score": 8.0,
+      "llm_evidence_en": "learned selector chooses which long-context chunks to reread given the question",
+      "llm_evidence_cn": "学习型选择器依问题挑选需精读的长上下文块",
+      "llm_evidence": "学习型选择器依问题挑选需精读的长上下文块",
+      "canonical_evidence": "学习型选择器依问题挑选需精读的长上下文块",
+      "llm_tldr_en": "Proposes Preview-Guided Memory, generating question-independent chunk previews and using a learned selector to pick which chunks to read in detail for long-context reasoning.",
+      "llm_tldr_cn": "记忆式方法处理长上下文时分块阅读并维护紧凑记忆，但单遍阅读器须在看到后续内容前决定保留什么，且不得不处理所有块。作者提出预览引导记忆PGM，首遍为每块生成与问题无关的简短预览并分组成页，再由学习型选择器结合问题挑选第二遍精读的块。阅读器因此只处理被选中的块。该工作为长文档中的相关内容选择与高效推理提供了新思路。",
+      "llm_tldr": "记忆式方法处理长上下文时分块阅读并维护紧凑记忆，但单遍阅读器须在看到后续内容前决定保留什么，且不得不处理所有块。作者提出预览引导记忆PGM，首遍为每块生成与问题无关的简短预览并分组成页，再由学习型选择器结合问题挑选第二遍精读的块。阅读器因此只处理被选中的块。该工作为长文档中的相关内容选择与高效推理提供了新思路。",
+      "llm_title_zh": "预览引导记忆：为长上下文推理学习重读",
+      "llm_motivation_cn": "记忆式方法分块阅读长上下文并维护紧凑记忆，但单遍阅读器须在看到后续块前决定保留内容，且仍处理所有块。",
+      "llm_method_cn": "提出预览引导记忆PGM，首遍为每块生成与问题无关的简短预览并按页分组，学习型选择器结合页面与问题挑选第二遍精读的块。",
+      "llm_result_cn": "阅读器仅处理被选中的块，从而在长上下文推理中降低无关内容的处理开销。",
+      "llm_conclusion_cn": "预览引导的块选择使长文档阅读更聚焦，提升长上下文推理效率。",
+      "llm_tags": [
+        "query:long-doc-qa"
+      ],
+      "matched_query_tag": "query:long-doc-qa",
+      "matched_query_text": "selecting relevant context from long documents for question answering",
+      "matched_requirement_id": "req-3",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "8plus"
+    },
+    {
+      "id": "2611.32006v1",
+      "source": "arxiv",
+      "title": "TableRouter: Query-Aware Evidence Construction for Long-Table Question Answering",
+      "abstract": "LLMs can reason over tables, but when tables outgrow the context budget, retrieving relevant rows is only part of the solution. A retrieved subset may omit information required for an exact aggregate; even complete evidence may remain difficult for an LLM to use. We introduce TableRouter, a training-free framework that analyzes each query, then chooses between two routes: a computation route, which derives question-conditioned statistics from the full table, and a coverage route, which retrieves relevant rows and column summaries. The chosen context is passed to a frozen LLM in one call. Across three LLMs and three large-table benchmarks, TableRouter outperforms the strongest of six single-call baselines in all nine settings by 1.2-18.3 accuracy points, using 77-95% fewer estimated FLOPs than truncated-table prompting, with indexing amortized across questions. The gains extend to long tables from databases not used in earlier experiments, where TableRouter achieves 35.8% with Qwen2.5-7B, versus 16.4% for the strongest external baseline. A controlled experiment shows that explicitly providing computed statistics improves accuracy by up to 40.0 points, even when all answer-determining rows are available. These results distinguish evidence access from evidence use: long-table reasoning depends on how information is represented, not only on which rows are retrieved.",
+      "authors": [
+        "Anahita Bolourani",
+        "Xiaofeng Lin",
+        "Tung Sum Thomas Kwok",
+        "Guang Cheng"
+      ],
+      "primary_category": "cs.AI",
+      "categories": [
+        "cs.AI",
+        "cs.CL"
+      ],
+      "published": "2026-11-24T05:55:07+00:00",
+      "link": "https://arxiv.org/pdf/2611.32006v1",
+      "tags": [
+        "keyword:long-doc-qa",
+        "query:long-doc-qa"
+      ],
+      "llm_score": 7.0,
+      "llm_evidence_en": "constructs query-aware evidence from long tables by routing to row retrieval or statistics",
+      "llm_evidence_cn": "通过路由到行检索或统计为长表格构建查询感知证据",
+      "llm_evidence": "通过路由到行检索或统计为长表格构建查询感知证据",
+      "canonical_evidence": "通过路由到行检索或统计为长表格构建查询感知证据",
+      "llm_tldr_en": "When tables exceed context budgets, retrieving rows alone may omit needed information. TableRouter analyzes each query and routes to either full-table statistics or relevant-row coverage, passing the chosen context to a frozen LLM.",
+      "llm_tldr_cn": "大模型可对表格推理，但表格超出上下文预算时，仅检索相关行并不足够：检索子集可能缺失精确聚合所需信息，即使证据完整也未必易用。作者提出免训练的TableRouter，分析每个查询后在两条路线间选择，一条从全表推导问题条件统计，另一条检索相关行与列摘要，并将选定上下文一次性交给冻结大模型。在三个大模型与三个大表基准的九种设置中均优于最强单次基线。",
+      "llm_tldr": "大模型可对表格推理，但表格超出上下文预算时，仅检索相关行并不足够：检索子集可能缺失精确聚合所需信息，即使证据完整也未必易用。作者提出免训练的TableRouter，分析每个查询后在两条路线间选择，一条从全表推导问题条件统计，另一条检索相关行与列摘要，并将选定上下文一次性交给冻结大模型。在三个大模型与三个大表基准的九种设置中均优于最强单次基线。",
+      "llm_title_zh": "TableRouter：面向长表格问答的查询感知证据构建",
+      "llm_motivation_cn": "长表格超出上下文预算时，仅检索相关行会遗漏聚合所需信息。",
+      "llm_method_cn": "提出免训练的TableRouter，在计算路线与覆盖路线间路由并构建证据上下文。",
+      "llm_result_cn": "在三个大模型与三个大表基准的九种设置中均优于最强单次基线。",
+      "llm_conclusion_cn": "为超长结构化文档的证据构建与选择提供了有效路由方案。",
+      "llm_tags": [
+        "query:long-doc-qa"
+      ],
+      "matched_query_tag": "query:long-doc-qa",
+      "matched_query_text": "selecting relevant context from long documents for question answering",
+      "matched_requirement_id": "req-3",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "7"
+    },
+    {
+      "id": "2611.32203v1",
+      "source": "arxiv",
+      "title": "OmniEVIE: Evidence-Vector-Informed Embedding for Multi-modal Retrieval",
+      "abstract": "Multimodal retrieval must match dense pages, fine-grained entities, ordered video, and agent tools and memory. Single-vector embeddings lose local evidence, cross-encoders reread every recalled item online, and uncompressed late interaction is too large to serve. We present OmniEVIE, a 4.5B multi-vector embedding model covering text, images, visual documents, video, and tools with one compressed index and a three-stage retriever. Each record stores at most 128 int8 vectors of dimension 64 (9,472 bytes, or 8.82 GiB per million records), providing a mean vector, 1-bit signs, and int8 multi-vectors for coarse, middle, and final search while localizing each hit to a page region or video interval. Training, merging, indexing, and retrieval are co-designed: all tasks share one retrieval format, a three-grade evidence check removes false negatives, dynamic sampling follows the baseline-teacher gap, candidates are compressed with ST-HAC during training to match the index, stage-wise and specialist models are merged by parameter block, and a saliency gate with a noise floor refines query scoring. Trained on public datasets, OmniEVIE scores 60.68 (full d=2048 sequence) and 60.06 (K128 x d64 int8 index) on MMEB-V3 (190 tasks), 77.96 on MMEB-V2 (78 tasks), and 62.96 on ViDoRe V3 (48 tasks). On 1M and 5M records, a single-thread query takes 54.2 ms and 120.2 ms (11.1x and 25.3x faster than exact 4096-d single-vector search; 236x and 532x faster than full int8 MaxSim). Video is encoded directly from frames without a parsing model: on QVHighlights (1,083 queries), the peak falls inside the labeled segment for 78.0% of queries and the returned span (18% of video length) intersects it for 94.3% vs. 44.9% random. Weights and code: https://huggingface.co/tencent/OmniEVIE-4B and https://github.com/Tencent/OmniEVIE.",
+      "authors": [
+        "Zifei Wang",
+        "Wei Wen",
+        "Qiang Ji",
+        "Qian-Wen Zhang",
+        "Ruizhi Qiao",
+        "He Liu",
+        "Xing Sun",
+        "Qiang Lin"
+      ],
+      "primary_category": "cs.IR",
+      "categories": [
+        "cs.IR",
+        "cs.AI"
+      ],
+      "published": "2026-11-24T08:49:38+00:00",
+      "link": "https://arxiv.org/pdf/2611.32203v1",
+      "tags": [
+        "keyword:long-doc-qa",
+        "query:long-doc-qa"
+      ],
+      "llm_score": 6.0,
+      "llm_evidence_en": "multi-vector embedding improves evidence retrieval and localization",
+      "llm_evidence_cn": "多向量嵌入提升证据检索与定位",
+      "llm_evidence": "多向量嵌入提升证据检索与定位",
+      "canonical_evidence": "多向量嵌入提升证据检索与定位",
+      "llm_tldr_en": "Single-vector embeddings lose local evidence while cross-encoders are costly. OmniEVIE is a 4.5B multi-vector model with a compressed three-stage index that localizes hits to page regions or video intervals.",
+      "llm_tldr_cn": "多模态检索需同时匹配密集页面、细粒度实体、有序视频与工具记忆，单向量嵌入会丢失局部证据，交叉编码器在线重读代价高，未压缩的晚期交互又过大难以服务。作者提出OmniEVIE，一个4.5B多向量嵌入模型，每条记录最多存128个64维int8向量，用均值向量、1比特符号与多向量实现粗、中、细三级检索。百万条记录索引约8.82GiB，并能把命中定位到页面区域或视频区间。其贡献在于通过训练、合并、索引与检索协同设计兼顾效率与细粒度证据定位。",
+      "llm_tldr": "多模态检索需同时匹配密集页面、细粒度实体、有序视频与工具记忆，单向量嵌入会丢失局部证据，交叉编码器在线重读代价高，未压缩的晚期交互又过大难以服务。作者提出OmniEVIE，一个4.5B多向量嵌入模型，每条记录最多存128个64维int8向量，用均值向量、1比特符号与多向量实现粗、中、细三级检索。百万条记录索引约8.82GiB，并能把命中定位到页面区域或视频区间。其贡献在于通过训练、合并、索引与检索协同设计兼顾效率与细粒度证据定位。",
+      "llm_title_zh": "OmniEVIE：证据向量驱动的多模态检索嵌入",
+      "llm_motivation_cn": "单向量嵌入丢失局部证据，交叉编码器在线重读代价高，未压缩的晚期交互索引过大难以部署。",
+      "llm_method_cn": "提出4.5B多向量嵌入模型，用均值向量、1比特符号与int8多向量构建压缩的三级检索索引。",
+      "llm_result_cn": "每条记录最多128个64维int8向量，百万条约8.82GiB，可将命中定位到页面区域或视频片段。",
+      "llm_conclusion_cn": "表明训练、索引与检索的协同设计可在多模态场景下兼顾服务效率与细粒度证据定位。",
+      "llm_tags": [
+        "query:long-doc-qa"
+      ],
+      "matched_query_tag": "query:long-doc-qa",
+      "matched_query_text": "Find papers that improve evidence retrieval for long document question answering and report public benchmark results.",
+      "matched_requirement_id": "req-4",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "6"
+    },
+    {
+      "id": "2611.34366v1",
+      "source": "arxiv",
+      "title": "ConTra: A Training Framework for Effective Contextual Retrieval via Prefix Generation",
+      "abstract": "Data management systems organize large text collections for tasks such as finding relevant studies and extracting contract clauses. Systems make long documents searchable by splitting them into independently indexed chunks. Chunking can separate text from its identifying details. The indexing challenge is to keep each chunk independently searchable while preserving the context needed to find and rank it. Existing methods either encode that context in chunk vectors or attach it as a text prefix. Context encoded only in vectors is unavailable to text rerankers. Prompted prefixes serve both vector search and reranking, but are costly to generate at indexing time and can underperform contextual encoders. We propose ConTra (Context That Travels), a reinforcement learning framework for training lightweight prefix generators. Its reward combines feedback from frozen embedding and reranking models with factual verification and length control. ConTra generates one prefix per chunk during index construction and stores the augmented text and its embedding for reuse across queries. To evaluate contextual retrieval across workloads and under interference, we introduce RealContextBench, a benchmark with five application collections and three controlled conditions that isolate the effect of distracting text. On ConTEB and RealContextBench, ConTra-2B outperforms the prompted 9B baseline using Anthropic's method and the PPLX-4B contextual encoder, with a margin of up to 3.15 points over their best overall scores, while indexing short documents 7.74 times and 2.15 times as fast as those baselines, respectively. Post-trained only on ConTEB, it leads the standalone methods on RealContextBench after reranking and is less sensitive than the prompted 2B baseline to random and topically similar distractors. Code, datasets, and trained models are available at https://github.com/SStan1/ConTra.",
+      "authors": [
+        "Jiajun Hou",
+        "Jingbang Chen"
+      ],
+      "primary_category": "cs.IR",
+      "categories": [
+        "cs.IR",
+        "cs.AI"
+      ],
+      "published": "2026-11-25T13:30:46+00:00",
+      "link": "https://arxiv.org/pdf/2611.34366v1",
+      "tags": [
+        "keyword:long-doc-qa",
+        "query:long-doc-qa"
+      ],
+      "llm_score": 7.0,
+      "llm_evidence_en": "preserves chunk context via generated prefixes to improve retrieval and reranking",
+      "llm_evidence_cn": "通过生成前缀保留块上下文以改善检索与重排",
+      "llm_evidence": "通过生成前缀保留块上下文以改善检索与重排",
+      "canonical_evidence": "通过生成前缀保留块上下文以改善检索与重排",
+      "llm_tldr_en": "Chunking long documents for search separates text from identifying context. ConTra trains prefix generation so chunks carry context usable by both vector search and text rerankers at low indexing cost.",
+      "llm_tldr_cn": "系统通常把长文档切分为独立索引的块以便检索，但切分会割裂文本与其识别性上下文，影响查找与排序。已有方法或将上下文编码进向量，或附加文本前缀，前者对文本重排器不可见，后者索引成本高且可能弱于上下文编码器。作者提出ConTra训练框架，通过生成前缀让块携带可同时服务向量检索与文本重排的上下文。该工作直接面向长文档检索与重排的证据定位问题。",
+      "llm_tldr": "系统通常把长文档切分为独立索引的块以便检索，但切分会割裂文本与其识别性上下文，影响查找与排序。已有方法或将上下文编码进向量，或附加文本前缀，前者对文本重排器不可见，后者索引成本高且可能弱于上下文编码器。作者提出ConTra训练框架，通过生成前缀让块携带可同时服务向量检索与文本重排的上下文。该工作直接面向长文档检索与重排的证据定位问题。",
+      "llm_title_zh": "ConTra：通过前缀生成实现有效上下文检索的训练框架",
+      "llm_motivation_cn": "长文档切块会丢失上下文，而现有上下文注入方式或不可见或成本高。",
+      "llm_method_cn": "提出ConTra，训练前缀生成使块上下文同时服务向量检索与文本重排。",
+      "llm_result_cn": "以较低索引成本生成可供检索与重排共用的上下文前缀。",
+      "llm_conclusion_cn": "改善长文档切块检索与重排的上下文保持能力。",
+      "llm_tags": [
+        "query:long-doc-qa"
+      ],
+      "matched_query_tag": "query:long-doc-qa",
+      "matched_query_text": "Find papers that improve evidence retrieval for long document question answering and report public benchmark results.",
+      "matched_requirement_id": "req-4",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "7"
+    },
+    {
+      "id": "2611.33124v1",
+      "source": "arxiv",
+      "title": "SAG-Mem-1.0 Technical Report",
+      "abstract": "Long-term conversational memory requires retrieving complementary facts scattered across dialogue sessions, including intermediate evidence with limited similarity to the original question. Existing approaches often rely on derived memory representations or persistent relational structures, introducing construction costs and potentially losing source details. We present SAG-Mem, a conversational memory framework that preserves complete dialogue messages in non-overlapping chunks and discovers complementary evidence through query-time lexical expansion. Memory construction requires no model inference, using a lexical index without LLM-based extraction, summarization, or semantic relation construction. At query time, BM25 retrieves initial candidates, an evidence evaluator identifies useful chunks, and lexical cues from selected evidence guide an additional retrieval round. Retrieved dialogue is further annotated with calendar interpretations of supported relative-time expressions, preserving the original wording and temporal granularity. We also introduce SAG-Mem-Lite, an alternative configuration that replaces evidence scoring with embedding-based candidate scoring, achieving lower operational cost than Full Context and all memory-based baselines across both benchmarks with low query latency. On LoCoMo and LongMemEval, SAG-Mem achieves overall scores of 83.08 and 80.20, respectively, the highest among the evaluated methods on both benchmarks. On LongMemEval, it exceeds the strongest compared baseline by 7.20 points. SAG-Mem-Lite achieves scores of 77.09 and 77.20, respectively. These results support dialogue preservation and evidence-guided retrieval expansion as an effective design for long-term conversational memory.",
+      "authors": [
+        "Yuchao Wu",
+        "XingCheng Liang",
+        "Xuanze Wang",
+        "Yini Huang",
+        "Yue Wu"
+      ],
+      "primary_category": "cs.CL",
+      "categories": [
+        "cs.CL",
+        "cs.IR"
+      ],
+      "published": "2026-11-24T18:51:29+00:00",
+      "link": "https://arxiv.org/pdf/2611.33124v1",
+      "tags": [
+        "keyword:long-doc-qa",
+        "query:long-doc-qa"
+      ],
+      "llm_score": 6.0,
+      "llm_evidence_en": "BM25 plus evidence evaluator selecting useful chunks for long-context memory retrieval",
+      "llm_evidence_cn": "BM25结合证据评估器筛选有用块的长上下文检索",
+      "llm_evidence": "BM25结合证据评估器筛选有用块的长上下文检索",
+      "canonical_evidence": "BM25结合证据评估器筛选有用块的长上下文检索",
+      "llm_tldr_en": "Presents SAG-Mem, a conversational memory framework storing full messages in lexical chunks and using BM25 plus an evidence evaluator to retrieve complementary evidence without model inference.",
+      "llm_tldr_cn": "长期对话记忆需检索分散于各会话、与原问题相似度较低的互补证据，现有方法依赖派生表示或关系结构，构建成本高且易丢失原始细节。作者提出SAG-Mem框架，将完整对话消息分块存入词法索引，查询时用BM25召回并由证据评估器筛选有用块，配合查询期词法扩展。该框架在无需模型推理构建记忆的情况下实现了互补证据检索。这为低成本长对话证据获取提供了可行方案。",
+      "llm_tldr": "长期对话记忆需检索分散于各会话、与原问题相似度较低的互补证据，现有方法依赖派生表示或关系结构，构建成本高且易丢失原始细节。作者提出SAG-Mem框架，将完整对话消息分块存入词法索引，查询时用BM25召回并由证据评估器筛选有用块，配合查询期词法扩展。该框架在无需模型推理构建记忆的情况下实现了互补证据检索。这为低成本长对话证据获取提供了可行方案。",
+      "llm_title_zh": "SAG-Mem-1.0 技术报告",
+      "llm_motivation_cn": "长期对话记忆需要检索分散在各会话中的互补事实，现有方法依赖派生表示或关系结构，构建成本高且易丢失原始细节。",
+      "llm_method_cn": "提出SAG-Mem框架，将完整对话消息分块保存在词法索引中，查询时用BM25召回候选并由证据评估器筛选有用块，辅以查询期词法扩展。",
+      "llm_result_cn": "该框架在无需模型推理构建记忆的前提下实现了互补证据的检索。",
+      "llm_conclusion_cn": "轻量词法索引加证据筛选可在长对话记忆中有效获取互补证据。",
+      "llm_tags": [
+        "query:long-doc-qa"
+      ],
+      "matched_query_tag": "query:long-doc-qa",
+      "matched_query_text": "selecting relevant context from long documents for question answering",
+      "matched_requirement_id": "req-3",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "6"
+    },
+    {
+      "id": "2611.41129v1",
+      "source": "arxiv",
+      "title": "AdaNav: Query-Adaptive Multi-Granularity Navigation for Long Document Understanding",
+      "abstract": "Long document understanding remains challenging for Vision-Language Models (VLMs) due to the need to locate relevant information across dozens of pages with diverse content types like text, tables, and figures. Existing embedding-based retrieval methods can miss relevant pages when the query-evidence relation is compositional. Embedding-free approaches avoid this by feeding all pages to VLMs, but incur high inference cost. Neither exploits the inherent hierarchical structure of documents for efficient navigation. In this paper, we propose AdaNav, an adaptive tree-based navigation framework for visual question answering in long documents. AdaNav constructs a multimodal document tree that hierarchically organizes sections, pages, and visual elements, enabling structured navigation without embedding retrieval models. We design the navigator to adapt the retrieval granularity to the question ensuring that content queries navigate from sections to pages in a coarse-to-fine manner. To support this, we build a multi-agent system with a question router and specialized navigators that differ in their action spaces, enabling traversal of the multimodal tree at the appropriate granularity. Experiments on MMLongBench-Doc demonstrate that AdaNav outperforms existing open-source VLM-based agent systems by over 5% accuracy without requiring embedding models. Compared to embedding-free approaches, AdaNav retrieves fewer pages through tree-structured navigation. Our results show that heterogeneous tree representations with query-adaptive navigation offer an effective alternative to both paradigms for multimodal long document understanding.",
+      "authors": [
+        "Yiming Xu",
+        "Eric López",
+        "Artemis Llabrés",
+        "Maximiliano Hormazábal",
+        "Ernest Valveny",
+        "Dimosthenis Karatzas"
+      ],
+      "primary_category": "cs.AI",
+      "categories": [
+        "cs.AI"
+      ],
+      "published": "2026-11-30T13:05:50+00:00",
+      "link": "https://arxiv.org/pdf/2611.41129v1",
+      "tags": [
+        "keyword:long-doc-qa",
+        "query:long-doc-qa"
+      ],
+      "llm_score": 7.0,
+      "llm_evidence_en": "tree-based query-adaptive navigation retrieving evidence in long documents",
+      "llm_evidence_cn": "基于树的查询自适应导航在长文档中检索证据",
+      "llm_evidence": "基于树的查询自适应导航在长文档中检索证据",
+      "canonical_evidence": "基于树的查询自适应导航在长文档中检索证据",
+      "llm_tldr_en": "AdaNav builds a multimodal document tree and navigates it adaptively per query, retrieving relevant pages for long-document VQA more efficiently than embedding or full-page feeding.",
+      "llm_tldr_cn": "针对长文档视觉问答中嵌入检索在组合式查询下漏页、而全页输入成本高昂的问题，论文提出AdaNav，构建按章节、页面与视觉元素分层组织的多模态文档树，并依据查询自适应地在不同粒度间导航以定位证据。该框架利用文档固有层级结构，在长文档视觉问答任务上兼顾了定位准确性与推理成本。工作为长文档中的证据检索与上下文选择提供了可复用的导航式方案。",
+      "llm_tldr": "针对长文档视觉问答中嵌入检索在组合式查询下漏页、而全页输入成本高昂的问题，论文提出AdaNav，构建按章节、页面与视觉元素分层组织的多模态文档树，并依据查询自适应地在不同粒度间导航以定位证据。该框架利用文档固有层级结构，在长文档视觉问答任务上兼顾了定位准确性与推理成本。工作为长文档中的证据检索与上下文选择提供了可复用的导航式方案。",
+      "llm_title_zh": "AdaNav：面向长文档理解的查询自适应多粒度导航",
+      "llm_motivation_cn": "长文档VQA中嵌入检索在组合式查询下易漏页，而全页送入模型又推理成本过高。",
+      "llm_method_cn": "构建章节、页面与视觉元素分层的多模态文档树，并依查询自适应地多粒度导航定位证据。",
+      "llm_result_cn": "在长文档视觉问答上相较嵌入检索与全页输入方案，兼顾了证据定位准确性与推理效率。",
+      "llm_conclusion_cn": "表明利用文档层级结构进行查询自适应导航可有效改善长文档证据检索。",
+      "llm_tags": [
+        "query:long-doc-qa"
+      ],
+      "matched_query_tag": "query:long-doc-qa",
+      "matched_query_text": "methods for answering questions over long documents with retrieved evidence",
+      "matched_requirement_id": "req-1",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "7"
+    },
+    {
+      "id": "2611.41367v1",
+      "source": "arxiv",
+      "title": "Conflict-Aware Retrieval-Augmented Generation: Knowledge Conflict Detection, Reranking, and Adaptive Context Selection",
+      "abstract": "Retrieval-Augmented Generation (RAG) systems retrieve document chunks by semantic similarity alone, with no mechanism to detect when retrieved chunks contradict each other. We extend a conventional PDF-based RAG system with conflict detection at two pipeline stages: at ingestion time, where a new chunk is compared against similar existing chunks by an LLM-as-a-judge and detected conflicts are resolved by the user before the chunk is admitted, and at retrieval time, where conflicts among top-ranked chunks are surfaced as warnings alongside the answer. We also implement two reranking strategies, a point-wise cross-encoder and a list-wise LLM reranker, and a score-cliff rule that sets context length from cross-encoder scores. The ingestion-time judge reaches an F1 of 81.2% on FEVER and 95.0% on SICK sentence pairs. On multi-claim passages its recall holds near 85% while its precision falls from 92% to 82%, on PDF chunk pairs it attains 95.1% precision and 78.7% recall, and it detects 67.4% of real Wikipedia contradictions. Under the standard TREC-DL protocol, with BM25 retrieval over the full MS MARCO collection, both rerankers raise nDCG@10 from 49.1 to 70.6 and are statistically indistinguishable. The score-cliff rule improves context F1 from 0.57 to 0.64 only after recalibration. End to end, on documents with contradictory revisions, the ingestion check cuts contaminated contexts from 85% to 18% of the affected questions, the list-wise reranker outperforms the cross-encoder by 11.6 points of answer accuracy, and the truncation gain does not carry over to answers.",
+      "authors": [
+        "Alaa Zahweh",
+        "Hadi Hasan",
+        "Ali Chehab"
+      ],
+      "primary_category": "cs.CL",
+      "categories": [
+        "cs.CL",
+        "cs.AI"
+      ],
+      "published": "2026-11-30T15:11:14+00:00",
+      "link": "https://arxiv.org/pdf/2611.41367v1",
+      "tags": [
+        "keyword:long-doc-qa",
+        "query:long-doc-qa"
+      ],
+      "llm_score": 7.0,
+      "llm_evidence_en": "point-wise cross-encoder and list-wise LLM reranking with adaptive context selection",
+      "llm_evidence_cn": "点式交叉编码器与列表式大模型重排及自适应上下文选择",
+      "llm_evidence": "点式交叉编码器与列表式大模型重排及自适应上下文选择",
+      "canonical_evidence": "点式交叉编码器与列表式大模型重排及自适应上下文选择",
+      "llm_tldr_en": "This work adds LLM-judge conflict detection at ingestion and retrieval plus point-wise cross-encoder and list-wise LLM rerankers with a score-cliff context rule.",
+      "llm_tldr_cn": "针对RAG仅按语义相似度检索、无法察觉文本块相互矛盾的问题，论文在入库与检索两个阶段引入大模型评判的冲突检测，并在检索阶段实现点式交叉编码器与列表式大模型两种重排策略，以及依据分数悬崖自动设定上下文长度的规则。系统在PDF文档问答中向用户提示冲突并自适应选择上下文，提升了答案的可靠性。该工作将重排与上下文选择结合，对长文档证据利用具有借鉴意义。",
+      "llm_tldr": "针对RAG仅按语义相似度检索、无法察觉文本块相互矛盾的问题，论文在入库与检索两个阶段引入大模型评判的冲突检测，并在检索阶段实现点式交叉编码器与列表式大模型两种重排策略，以及依据分数悬崖自动设定上下文长度的规则。系统在PDF文档问答中向用户提示冲突并自适应选择上下文，提升了答案的可靠性。该工作将重排与上下文选择结合，对长文档证据利用具有借鉴意义。",
+      "llm_title_zh": "冲突感知检索增强生成：知识冲突检测、重排与自适应上下文选择",
+      "llm_motivation_cn": "传统RAG仅凭语义相似度检索文本块，缺乏检测检索结果相互矛盾的机制。",
+      "llm_method_cn": "在入库与检索阶段加入大模型评判的冲突检测，并实现点式交叉编码器与列表式大模型重排及分数悬崖上下文规则。",
+      "llm_result_cn": "系统在PDF问答中可提示冲突并自适应确定上下文长度，提高答案可靠性。",
+      "llm_conclusion_cn": "表明将冲突检测、重排与上下文选择结合可改善RAG的证据使用质量。",
+      "llm_tags": [
+        "query:long-doc-qa"
+      ],
+      "matched_query_tag": "query:long-doc-qa",
+      "matched_query_text": "passage-level reranking models for long document question answering",
+      "matched_requirement_id": "req-2",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "7"
+    },
+    {
+      "id": "2611.41395v1",
+      "source": "arxiv",
+      "title": "HeadMem: Turning an LLM's Retrieval Heads into a Compact Memory for Later Question",
+      "abstract": "Documents, codebases and agent histories are read long before their questions arrive and are then queried many times. Their memory may serve any later question. Compressing the KV cache before the questions keeps this memory small but loses the evidence. Storing the full cache keeps the evidence but costs gigabytes per document, and dense retrievers bring an embedding model and an index of their own. We show that the LLM already contains a retriever that keeps the memory small and still finds the evidence. Its retrieval heads, detected once per model, find the evidence even when they read the question alone. They are token-matching heads, and masking them hurts the model's own long-context reading far more than masking random heads. \\ours{} stores only the compressed keys of these heads, using $290\\times$ less memory than the KV cache of Llama-3.1-8B. For each question, the heads' own softmax selects the tokens the model re-reads. It needs no training, no model besides the LLM and no pass over the context per question. On multi-question RULER-style contexts, \\ours{} alone beats four KV compression methods by a wide margin. Because it only proposes tokens to re-read, it combines readily with the memories already in use. On Llama-3.1-8B it can share the token budget of a KV cache compressed by StreamingLLM or SnapKV and keep over 90\\% of its full-budget score at every length. Fused with BM25 or a dense retriever, it beats BM25 and reranked dense RAG at 128k tokens on both this model and Qwen2.5-7B. \\ours{} also works when question and evidence share no words, on long chat histories and beyond the model's context window.",
+      "authors": [
+        "Qingsen Ma",
+        "Dianyun Wang",
+        "Jiahong Liu",
+        "Yaoye Wang",
+        "Irwin King"
+      ],
+      "primary_category": "cs.AI",
+      "categories": [
+        "cs.AI"
+      ],
+      "published": "2026-11-30T15:23:48+00:00",
+      "link": "https://arxiv.org/pdf/2611.41395v1",
+      "tags": [
+        "keyword:long-doc-qa",
+        "query:long-doc-qa"
+      ],
+      "llm_score": 7.0,
+      "llm_evidence_en": "LLM retrieval heads retrieve evidence from long documents",
+      "llm_evidence_cn": "利用检索头从长文档中找回证据",
+      "llm_evidence": "利用检索头从长文档中找回证据",
+      "canonical_evidence": "利用检索头从长文档中找回证据",
+      "llm_tldr_en": "Long documents are read before questions arrive and queried many times. HeadMem shows the LLM's own retrieval heads act as a compact memory that finds evidence given only the question, avoiding KV compression loss.",
+      "llm_tldr_cn": "文档、代码库与智能体历史常在问题到来之前被读完并反复查询，压缩KV缓存虽能减小记忆却丢失证据，保存完整缓存又要每文档数GB，稠密检索器还需额外嵌入模型与索引。作者提出HeadMem，发现模型自身已内含检索器：每个模型只需检测一次的检索头即使只读问题也能定位证据。这些头是词元匹配头，屏蔽它们对长上下文阅读的损害远大于屏蔽随机头。该结果表明无需外部稠密检索器即可在长文档场景下保持紧凑记忆并找回证据。",
+      "llm_tldr": "文档、代码库与智能体历史常在问题到来之前被读完并反复查询，压缩KV缓存虽能减小记忆却丢失证据，保存完整缓存又要每文档数GB，稠密检索器还需额外嵌入模型与索引。作者提出HeadMem，发现模型自身已内含检索器：每个模型只需检测一次的检索头即使只读问题也能定位证据。这些头是词元匹配头，屏蔽它们对长上下文阅读的损害远大于屏蔽随机头。该结果表明无需外部稠密检索器即可在长文档场景下保持紧凑记忆并找回证据。",
+      "llm_title_zh": "HeadMem：将大模型检索头转化为可复用的紧凑记忆",
+      "llm_motivation_cn": "长文档常在问题到来前被读完并反复查询，压缩KV缓存会丢失证据而完整缓存又过于昂贵。",
+      "llm_method_cn": "识别每个模型只需检测一次的检索头，将其作为内置检索器，在仅读问题时定位文档中的证据。",
+      "llm_result_cn": "实验显示这些检索头为词元匹配头，屏蔽它们对长上下文阅读的损害远大于屏蔽随机头。",
+      "llm_conclusion_cn": "说明无需额外稠密检索器即可用模型自身检索头在长文档中保持小记忆并找回证据。",
+      "llm_tags": [
+        "query:long-doc-qa"
+      ],
+      "matched_query_tag": "query:long-doc-qa",
+      "matched_query_text": "methods for answering questions over long documents with retrieved evidence",
+      "matched_requirement_id": "req-1",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "7"
+    }
+  ]
+}

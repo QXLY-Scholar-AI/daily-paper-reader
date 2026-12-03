@@ -1,0 +1,645 @@
+Title: TableRouter: Query-Aware Evidence Construction for Long-Table Question Answering
+
+URL Source: https://arxiv.org/pdf/2611.32006v1
+
+Published Time: Wed, 25 Nov 2026 02:14:20 GMT
+
+Number of Pages: 21
+
+Markdown Content:
+# TableRouter: Query-Aware Evidence Construction for Long-Table Question Answering 
+
+Anahita Bolourani , Xiaofeng Lin , Tung Sum Thomas Kwok , Guang Cheng 
+
+University of California, Los Angeles 
+
+Correspondence: anabolourani@ucla.edu 
+
+Abstract 
+
+LLMs can reason over tables, but when tables outgrow the context budget, retrieving relevant rows is only part of the solution. A retrieved subset may omit information required for an exact aggregate; even complete evidence may remain difficult for an LLM to use. We intro-duce TableRouter, a training-free framework that analyzes each query, then chooses between two routes: a computation route, which de-rives question-conditioned statistics from the full table, and a coverage route, which retrieves relevant rows and column summaries. The chosen context is passed to a frozen LLM in one call. Across three LLMs and three large-table benchmarks, TableRouter outperforms the strongest of six single-call baselines in all nine settings by 1.2–18.3 accuracy points, using 77–95% fewer estimated FLOPs than truncated-table prompting, with indexing amor-tized across questions. The gains extend to long tables from databases not used in earlier experi-ments, where TableRouter achieves 35.8% with Qwen2.5-7B, versus 16.4% for the strongest ex-ternal baseline. A controlled experiment shows that explicitly providing computed statistics im-proves accuracy by up to 40.0 points, even when all answer-determining rows are avail-able. These results distinguish evidence access from evidence use: long-table reasoning de-pends on how information is represented, not only on which rows are retrieved. 
+
+1 Introduction 
+
+A short table context can fail in two different ways: it can omit information needed to determine the answer, or it can preserve that information in a form the language model does not successfully use. These correspond to two distinct requirements: evi-dence access and evidence use . Reducing a table to relevant rows addresses input length, but does not necessarily satisfy either requirement. TQA-Bench Qwen2.5-7B 
+
+> 75.9
+> 71.0
+> TQA-Bench Llama-3.1-8B
+> 76.6
+> 71.0
+> TQA-Bench Qwen3.5-9B
+> 87.8
+> 86.5
+> BirdQA-R Qwen2.5-7B
+> 34.5
+> 18.1 BirdQA-R Llama-3.1-8B
+> 30.9
+> 17.4
+> BirdQA-R Qwen3.5-9B
+> 41.8
+> 25.3
+> DataBench-Test-L Qwen2.5-7B
+> 42.4
+> 31.5
+> DataBench-Test-L Llama-3.1-8B
+> 36.7
+> 28.0
+> DataBench-Test-L Qwen3.5-9B
+> 47.3
+> 28.9
+> Truncated table Dense-2K BM25-Nat LLMLingua-2 BM25-2K TAP4LLM TableRouter
+
+Figure 1: Observed accuracy across three LLMs and three benchmarks. TableRouter leads the six primary external baselines in each setting. Radial ranges are 0–100% for TQA-Bench and 0–50% otherwise. Under each label: TableRouter, then the strongest baseline in its color. Values appear in Table 1; internal context policies are compared separately in Table 4. 
+
+Consider the question, “What is the average price of Toyota cars made after 2015?” In the illus-trative table of Figure 2, 1,284 of 48,213 listings satisfy the conditions. A 2,000-token context holds only a fraction of them. Even perfect relevance ranking supplies a sample rather than the full popu-lation: its mean need not equal the requested mean. Computing the filtered statistic over the full table expresses the answer-determining information in one line. By contrast, looking up the price of listing 31907 calls for the original identifying cells, not a table-wide summary. This distinction makes evidence construction more than a row-selection problem. A com-puted statistic can represent information distributed across many rows and reduce the arithmetic left to arXiv:2611.32006v1 [cs.AI] 24 Nov 2026 Aggregation on a table of 48,213 car listings:                    
+
+> What is the average price of Toyota cars made after 2015?
+> Rows retrieved by similarity (2,000 tokens)
+> | make | model | year | price | | Toyota | Corolla | 2017 | 18900 | ... 130 more rows
+> LLM: 21,370 , the mean of the rows it sees ✗
+> TableRouter, computation route (excerpt)
+> Computed over the full table (48,213 rows): make = Toyota and year > 2015: 1,284 rows (2.7%) price | make = Toyota and year > 2015: count 1,284, mean 24,890.0, min 6,500, max 71,200 ... then the rows behind min and max
+> LLM: 24,890 ✓
+> Lookup on the same table:
+> What is the price of car listing 31907?
+> TableRouter, coverage route (excerpt)
+> | id | make | model | year | price | | 31907 | Toyota | Corolla | 2017 | 18900 | ... rows matching question values, then ranked rows
+> LLM: 18,900 ✓
+
+Figure 2: One table, two forms of evidence. An exact filtered aggregate depends on the full qualifying popula-tion, whereas a lookup requires identifying cells. 
+
+the LLM. Original rows preserve associations that an aggregate can erase. The appropriate evidence representation therefore depends on the question, the context budget, and the LLM receiving it. We introduce TableRouter, a query-aware, training-free evidence-construction framework for a frozen LLM. Its computation route computes question-conditioned statistics over the full sup-plied table, adding supporting rows when space permits. Its coverage route selects relevant rows and column summaries under a context budget. A rule selects the computation route when the ques-tion contains a computational cue and at least one candidate statistic passes a lexical grounding check; otherwise, it uses the coverage route. If the entire table fits within the coverage route’s budget, it is passed to the LLM without row selection. Both routes share a reusable table index, and neither requires a generative preprocessing call. Our evaluation addresses three questions. Can compact, question-dependent evidence improve long-table QA accuracy while reducing compu-tational cost? Can computed statistics improve accuracy even when all answer-determining rows are already available? How does choosing between computed statistics, retrieved rows, and their com-bination affect accuracy and computational cost? Across three LLMs and three large-table bench-marks, TableRouter consistently outperforms the evaluated single-call baselines, while substantially reducing estimated compute relative to truncated-table prompting when indexing is amortized across questions. The advantage extends to a separate post-freeze evaluation on long tables from previ-ously unused databases. Beyond system-level performance, our exper-iments examine why evidence construction mat-ters. A controlled study shows that explicitly pro-viding computed statistics can improve accuracy even when all answer-determining rows are already available. Under a shared context budget, combin-ing computed statistics with coverage-based ev-idence further improves performance across all three LLMs on BirdQA and DataBench. Comparisons of fixed and routed contexts fur-ther highlight the complementary roles of different evidence representations: original rows preserve associations needed for lookups, while computed statistics summarize information distributed across many rows. These comparisons also show how the choice of representation shapes the trade-off between accuracy and computational cost. Together, these results establish that what a long-table context makes explicit is a consequential de-sign choice, separate from how many relevant rows it contains .This paper makes three contributions: • We introduce a training-free framework that com-bines full-table computation, coverage-based re-trieval, and reusable indexing to construct evi-dence for a single frozen-LLM call. • We demonstrate improvements across three LLMs and three benchmarks, with lower esti-mated compute than truncated-table prompting and additional post-freeze evaluation. • Controlled experiments establish the value of ex-plicit computations beyond row access, while pol-icy comparisons characterize accuracy–compute trade-offs across evidence representations. 
+
+2 Related Work 
+
+TaPas and TaBERT learn table-aware representa-tions, while TableLlama adapts an LLM to tabu-lar tasks through instruction tuning (Herzig et al., 2020; Yin et al., 2020; Zhang et al., 2024). Long-context and robustness studies document the sen-sitivity of table reasoning to input length, format, and structural variation (Wolff and Hulsebos, 2025; Li et al., 2025). Unlike approaches that adapt the language model, TableRouter constructs question-dependent evidence for frozen LLMs without task-specific training. Other approaches focus on selecting and com-pressing table evidence. ITR retrieves question-relevant subtables (Lin et al., 2023); TableRAG uses LM-generated query expansion to retrieve schema and cell values (Chen et al., 2024); and LLMLingua-2 compresses prompts with a trained encoder (Pan et al., 2024). TAP4LLM combines table sampling, augmentation, and packing, in-cluding table-level statistical features (Sui et al., 2024). Recent approaches further address subtable selection and noisy table inputs through divide-and-conquer selection and denoising (Lee et al., 2026; Ye et al., 2026). Retrieved rows may omit val-ues needed for exact aggregation, while table-level summaries need not reflect the conditions specified by a question. TableRouter complements coverage-based selection with question-conditioned statistics computed over the full supplied table, rather than only the retrieved subset. Explicit computation provides another approach to table reasoning. TaCube generates question-sensitive arithmetic and aggregation results and ap-pends selected computations to table inputs (Zhou et al., 2022). In contrast, TableRouter constructs a bounded replacement context for long tables, using full-table conditional statistics or coverage-based retrieval according to the question. This design does not require task-specific training or generative preprocessing and supports frozen LLMs. 
+
+3 TableRouter 
+
+Given a question q and a supplied table T with n
+
+rows and m columns, TableRouter builds a com-pact evidence context X(q, T ) for a frozen LLM (Figure 3). It first indexes the table for reuse across questions. For each question, it then retrieves rele-vant rows, computes statistics from the full table, and selects between a computation context (statis-tics and supporting rows) and a coverage context 
+
+(selected rows and column summaries). The LLM receives the chosen context in one call, without task-specific training or generative preprocessing. 
+
+3.1 Building a Reusable Table Index 
+
+The index provides three complementary ways to locate table content: embedding similarity, lexical matching, and exact-value lookup. Each table row is serialized with its column names and type-normalized values, then encoded by pretrained BGE-small (Xiao et al., 2024) into a unit vector xi, using at most 512 input tokens. Spherical k-means (SKM) groups the unit row vec-tors into K clusters by cosine similarity (Dhillon and Modha, 2001). Each cluster is represented by a normalized centroid pk, called a prototype . Each row has a primary cluster label ℓ(i) and a secondary label ℓ2(i) used during candidate retrieval. The index also stores BM25 for word-based re-trieval (Robertson and Zaragoza, 2009) and value postings , which directly map each normalized cell value to the rows containing it. For example, a posting for Toyota identifies all rows with that value without relying on embedding similarity. The index also records rare cells , values appearing at most twice, to help recover distinctive matches. These components serve complementary roles: SKM organizes row embeddings into clusters, whose prototypes identify semantically relevant groups; BM25 narrows candidates through lexi-cal matching; and value postings retrieve exact matches, with rare values helping recover distinc-tive rows. The index is built once per table, al-lowing its construction cost to be shared across questions. 
+
+3.2 Matching the Question and Ranking Rows 
+
+The same encoder produces a unit question vector 
+
+u. We also identify anchors : values mentioned in the question that match table cells, such as names, dates, or numbers. Value postings locate the match-ing rows. An anchor is selective when it matches at most max(5 , 0.2n) rows, and rarer anchors receive greater weight. To identify relevant row groups, we compare the question vector u with the SKM prototypes. For cluster Ck = {i : ℓ(i) = k}, we compute a relevance score sk and normalize these scores into prototype weights αk:
+
+sk = p⊤ 
+
+> k
+
+u/ 0.1 − 0.05 ln(1 + |Ck|),αk = exp( sk)
+
+PKh=1 exp( sh) . (1) Here p⊤ 
+
+> k
+
+u measures semantic similarity, while the second term penalizes large clusters. The normal-ized weights αk determine which clusters are con-sidered for row retrieval. Prototypes are taken in decreasing weight until their cumulative weight reaches 0.95. Rows whose primary or secondary 1 Offline, once per table 2 Per question Table T             
+
+> Row encoding BGE-small Spherical k-means prototypes pk
+> Lexical index BM25, value postings, rare cells
+> Reusable index
+> reused for every question
+> ?Question q
+> Query matching
+> value anchors
+> Conditions & targets
+> lexical rules
+> Full-table computation
+> over all rows
+> Lexical grounding
+> facts G(q, T )
+> Computed evidence? Computation route
+> ≤600 tokens
+> Statistics Supporting rows Coverage route
+> ≤2,000 tokens
+> Selected rows Column summaries
+> Yes No
+
+LLM   
+
+> Llama Qwen Answer ranked rows pi, used by both routes index lookups all rows of T
+
+Figure 3: TableRouter workflow. Full-table statistics and ranked rows support query-dependent evidence construc-tion. The gate g (Eq. 3) selects the context passed to a frozen LLM in a single call. 
+
+labels belong to these prototypes form the initial candidate pool. BM25 restricts the pool for large tables, while rare-value and selective-anchor matches can add rows. Aggregation-cue questions and tables with fewer than 30 rows use all rows as retrieval candi-dates. Thresholds and fallbacks are in Appendix B. For the resulting candidates C, we combine em-bedding similarity, normalized BM25 scores ebi,and weighted anchor coverage ηi:
+
+ri = x⊤ 
+
+> i
+
+u + 0 .5 ebi + ηi,pi = αℓ(i) exp( ri/0.1) 
+
+P 
+
+> h∈C
+
+αℓ(h) exp( rh/0.1) . (2) Thus pi combines row-level matches with the rele-vance of the row’s primary cluster. Columns are ranked separately using header, lex-ical, type, and value matches; named and identifier columns are retained; further rules are given in Appendix B. 
+
+3.3 Full-Table Statistics and Routing 
+
+Lexical rules identify the requested operation, fil-tering conditions, and target columns, preferring columns named in the question. For each extracted condition and target, TableRouter computes statis-tics over all matching rows of the source table, not merely retrieved candidates C. Supported results include counts, sums, means, extrema, and other question-dependent statistics. They are serialized as fact lines , each potentially containing multiple statistics. Only candidate lines that pass later se-lection can appear in the LLM context. Supported operations, extraction limits, and fact-generation rules are detailed in Appendix B. Before routing, lexical grounding checks whether these computed facts match column men-tions or supported counting patterns in the question. Let G(q, T ) contain the grounded candidates, and let comp( q) detect computational cues, compar-isons, or conditional yes/no questions. The bypass 
+
+b(T ) is true for tables with at most 60 rows that fit within 600 tokens. The gate is 
+
+g(q, T ) = ¬b(T ) ∧ comp( q) ∧  |G(q, T )| > 0.
+
+(3) It selects the evidence context as 
+
+X(q, T ) = 
+
+(
+
+Xcomp (q, T ; Bcomp ), g(q, T ) = 1 ,Xcov (q, T ; Bcov ), otherwise .
+
+(4) The route budgets are Bcomp = 600 and Bcov =2,000 tokens, fixed across datasets. 
+
+3.4 Evidence Context Construction Computation context. The computation context starts with “Computed over the full table:” and prioritizes condition-specific fact lines; remain-ing space may hold supporting rows for extrema, links, anchors, and high retrieval scores. Packing removes rows first, then ungrounded facts, then grounded facts that do not fit. Because routing pre-cedes packing, some candidates considered by the gate may be omitted; every reported computation-route context retains at least one grounded fact. 
+
+Coverage context. If the table fits within the cov-erage budget Bcov , it is passed through unchanged. Otherwise, TableRouter selects rows and column summaries to cover a set of information needs J
+
+from the question. Each need ν ∈ J represents a selective anchor or requested column operation and has an importance weight wν .The available evidence E consists of candidate rows from C, individual numeric-column sum-maries, and a block of all summaries. These summaries describe entire columns, rather than question-filtered subsets. Each unit e ∈ E costs 
+
+c(e) tokens and provides coverage aν (e) ∈ [0 , 1] 
+
+for need ν. We select a set S ⊆ E to maximize 
+
+F (S) = X
+
+> ν∈J
+
+wν min 
+
+
+
+1, X
+
+> e∈S
+
+aν (e)
+
+
+
+,
+
+s.t. c0 + X
+
+> e∈S
+
+c(e) ≤ Bcov ,
+
+(5) where c0 accounts for the fixed table-header tokens in the constructed context. Capping each need’s coverage rewards complementary evidence over repeated matches. The objective is monotone sub-modular (Lin and Bilmes, 2011). A greedy heuristic selects affordable units with the largest positive coverage gain per token, then fills remaining space with ranked rows. Selected summaries precede a Markdown table of rows in their original order. Coverage does not guarantee answerability, and no approximation guarantee is claimed for this heuristic. Implementation details are in Appendix B. 
+
+4 Experimental Setup 
+
+Datasets and evaluation status. We evaluate three main benchmarks and a separate post-freeze BIRD set. TQA-Bench 16K/32K contains 1,200 four-option entity lookups on 120 tables, with re-lated tables stacked identically for every method (Qiu et al., 2024). BirdQA-R adapts 304 single-table questions from BIRD across 52 tables, capped at 200,000 rows, with gold answers recomputed on the supplied tables (Li et al., 2023). DataBench-Test-L is the long-table subset of the SemEval-2025 DataBench test split, comprising 311 ques-tions on nine tables exceeding a predeclared se-rialization threshold; all tables are used in full (Osés Grijalba et al., 2025). We use TQA-Bench 64K and DataBench-Dev for method development (Osés Grijalba et al., 2024). Post-freeze BIRD contains 299 questions on 55 tables (10,000–186,697 rows each) from 27 databases. Its questions were committed after the method freeze and before indexing or LLM calls. Earlier development used TQA-Bench and BirdQA-R test outputs; DataBench test inputs and some labels underwent LLM-free processing. We therefore distinguish the development-informed main comparison from the post-freeze evaluation. Appendix A records the chronology, exclusions, and later registrations. 
+
+LLMs and shared protocol. We evaluate Qwen2.5-7B-Instruct, Llama-3.1-8B-Instruct, and Qwen3.5-9B in non-thinking mode (Qwen Team, 2024; Grattafiori et al., 2024; Qwen Team, 2026). Models decode greedily through vLLM (Kwon et al., 2023), with one explanation-first template per LLM shared across methods. Prompts are capped at 32,256 tokens. Output caps are 512 tokens for Qwen2.5-7B and 2,048 for the other LLMs, held constant within each comparison. Main indexes use seed 0; seeds 1 and 2 are controls. 
+
+Comparators. The six external baselines are truncated-table prompting, BM25-Nat and BM25-2K (Robertson and Zaragoza, 2009), Dense-2K (Karpukhin et al., 2020; Xiao et al., 2024), LLMLingua-2 (Pan et al., 2024), and TAP4LLM (Sui et al., 2024). Truncation retains a roughly 24K-token prefix; BM25-Nat uses a question-dependent budget capped at 22K. BM25-2K and Dense-2K pack ranked rows within 2K tokens. LLMLingua-2 compresses BM25-Nat; main-table TAP4LLM uses similarity sampling, size/type augmentation, and 1K packing. A strengthened TAP4LLM con-trol adds full column statistics and 2K packing. In-ternal policies reuse TableRouter’s components to compare representation and budget (Appendix D). 
+
+Scoring and uncertainty. TQA-Bench uses the first standalone answer-option letter. BIRD and DataBench use normalized denotation accuracy with multiset comparison and numerical tolerance. We report paired 95% bootstrap intervals over ques-tions with 1,000 resamples (Efron and Tibshirani, 1993), a separate table-level bootstrap, and Holm correction for the 54 main baseline comparisons (10,000 resamples). Differences are computed be-fore rounding. Component and diagnostic compar-isons are outside that 54-comparison family (Ap-pendix C). 
+
+Compute. For table T serving QT questions, es-timated per-question cost is 
+
+F(q, T ) = Findex (T )
+
+QT
+
++ Fonline (q, T )+ FLLM (q, T ).
+
+(6) LLM cost includes prefill and decoding; prepro-cessing includes embeddings and clustering where TQA-Bench (1,200) BirdQA-R (304) DataBench-Test-L (311) Method Q2.5 L3.1 Q3.5 Q2.5 L3.1 Q3.5 Q2.5 L3.1 Q3.5 Truncated table 66.2 71.0 84.1 17.4 13.5 23.4 31.2 28.0 23.5 BM25-Nat 70.6 67.5 86.5 18.1 16.8 25.3 31.5 22.5 24.4 BM25-2K 71.0 64.9 80.2 16.8 17.4 25.3 26.4 23.8 28.9 Dense-2K 54.3 51.4 59.7 13.8 13.5 20.1 25.4 19.0 23.2 LLMLingua-2 57.0 51.5 61.7 17.4 11.5 14.1 17.7 13.8 12.9 TAP4LLM 49.8 50.4 53.8 15.5 14.1 17.1 24.8 21.9 23.2 TAP4LLM+Stats (2K) ‡ 47.5 52.8 58.1 16.4 14.8 19.7 35.4 31.8 29.9 TableRouter 75.9 † 76.6 † 87.8 34.5 † 30.9 † 41.8 † 42.4 † 36.7 † 47.3 †
+
+Table 1: Observed accuracy (%) across three LLMs and benchmarks. Q2.5, L3.1, and Q3.5 denote Qwen2.5-7B, Llama-3.1-8B, and Qwen3.5-9B. Underlines mark the strongest of six primary baselines. †: paired question-level intervals against all six baselines exclude zero. ‡: strengthened TAP4LLM control, outside the 54-comparison family (Table 8). Internal configurations appear in Table 4. 
+
+used. We average per-question estimates, not the cost at the mean prompt length. Appendix G de-tails FLOP accounting, omitted CPU lexical-index costs, and warm-/cold-start timing. 
+
+5 Results 
+
+5.1 Accuracy across Benchmarks and LLMs 
+
+TableRouter achieves higher observed accuracy than the strongest of six primary single-call base-lines in all nine settings , by 1.2–18.3 accuracy points (Table 1). With Qwen2.5-7B, accuracies are 75.9%, 34.5%, and 42.4% on TQA-Bench, BirdQA-R, and DataBench-Test-L, using mean prompts of 1,579, 941, and 1,066 tokens, compared with approximately 20–24K tokens for truncated-table prompting. Of 54 paired comparisons, 53 remain significant after Holm correction; 52 also have table-level intervals excluding zero. The sole inconclusive Holm comparison is Qwen3.5-9B on TQA-Bench: TableRouter achieves 87.8% versus 86.5% for BM25-Nat, with 1,601 versus 6,475 mean prompt tokens. Both table-level exceptions concern Qwen3.5-9B on TQA-Bench (truncation and BM25-Nat; Appendix C). On BirdQA-R and DataBench-Test-L, even the least accurate TableRouter LLM exceeds the strongest primary baseline evaluated with any of the three LLMs, suggesting that its advantage is not merely attributable to the choice of LLM. Adding full-column statistics and a 2K budget strength-ens TAP4LLM in eight of nine settings; neverthe-less, TableRouter leads the strengthened control by 4.8–29.7 percentage points (Table 8). Furthermore, BirdQA-R provides additional evidence hints for several questions, identically across methods. To assess whether our gains depend on these hints, we rerun TableRouter and all six primary baselines without them. When hints are removed from every method on Qwen2.5-7B TableRouter still scores 29.3%, versus 14.8–18.8% for the six re-run pri-mary baselines (Appendix E). 
+
+Scale and prompt robustness. On the descrip-tive subset of DataBench-Test-L tables exceeding 100,000 rows, TableRouter achieves 51.4%, 47.2%, and 61.1% accuracy across three LLMs, versus 33.3%, 26.4%, and 29.2% for their strongest pri-mary baselines, providing evidence of scale robust-ness (Appendix F). To examine whether long explanations and output-token limits contribute to the observed gains, we repeat the comparison using an answer-only prompt with Qwen3.5-9B. Under this set-ting, TableRouter achieves 37.2% on BirdQA-R and 50.8% on DataBench-Test-L, outperforming the strongest of tested baselines by 19.1 and 12.9 points, respectively. These results show that the ad-vantage persists without explanation-first prompt-ing (Appendix E). 
+
+5.2 Post-Freeze Evaluation on Long Tables 
+
+To assess whether the gains extend beyond development-informed benchmarks, we evaluate TableRouter on post-freeze BIRD. With Qwen2.5-7B, TableRouter answers 107 questions cor-rectly (35.8%), compared with 49 (16.4%) for LLMLingua-2, the strongest external baseline (Ta-ble 2). The +19.4-point gain is supported by pos-itive 95% bootstrap intervals at both the question ([13.7, 25.8]) and table ([9.2, 29.2]) levels. All six external comparisons remain significant after a separate Holm correction. The SQL-derived nature of post-freeze BIRD 20 50 100 200 500                 
+
+> TFLOPs per question (log)
+> 50 60 70 80 90
+> accuracy (%)
+> TQA-Bench 16K/32K
+> 20 50 100 200 500
+> TFLOPs per question (log)
+> 10 20 30 40
+> BirdQA-R
+> 20 50 100 200 500
+> TFLOPs per question (log)
+> 10 20 30 40 50
+> DataBench-Test-L
+> TableRouter Truncated table BM25-Nat BM25-2K, Dense-2K, LLMLingua-2, TAP4LLM TableRouter Truncated table BM25-Nat BM25-2K, Dense-2K, LLMLingua-2, TAP4LLM Qwen2.5-7B Llama-3.1-8B Qwen3.5-9B
+
+Figure 4: Accuracy versus estimated compute for the main external-baseline comparison with Qwen2.5-7B, Llama-3.1-8B, and Qwen3.5-9B (logarithmic horizontal axis). Costs include LLM prefill/decoding and preprocessing as defined in Eq. (6), with table indexes amortized across questions. Internal configurations are compared in Table 4 and Appendix D. 
+
+Method Accuracy Prompt tokens Truncated table 9.0 23,479 BM25-Nat 12.7 12,399 BM25-2K 13.4 2,144 Dense-2K 11.7 2,142 LLMLingua-2 16.4 1,517 TAP4LLM 13.0 1,202 Coverage Alone 20.1 1,931 Computation-First 35.5 654 Hybrid-2000 32.8 1,953 TableRouter 35.8 969 
+
+Table 2: Post-freeze BIRD results with Qwen2.5-7B: accuracy (%) and mean prompt tokens across 299 ques-tions and 55 tables. 
+
+makes full-table computation particularly relevant. Consistent with this, TableRouter selects the com-putation route for 206 of 299 questions (68.9%) and achieves 35.8% accuracy. This substantially exceeds Coverage Alone (20.1%) and is close to the 35.5% achieved by the more permissive Computation-First policy (Table 2). These results highlight the importance of computed evidence on database-grounded questions, while TableRouter retains the flexibility to select coverage-based evi-dence for other queries. 
+
+5.3 Compute and the Repeated-Query Workload 
+
+With table-index construction amortized across questions, TableRouter requires 77–95% fewer estimated FLOPs than truncated-table prompting and 60–88% fewer than BM25-Nat across all nine settings (Figure 4). These savings extend to post-freeze BIRD, where TableRouter requires 85.2% and 68.5% fewer estimated FLOPs than trunca-tion and BM25-Nat, respectively. TableRouter also achieves higher accuracy with fewer estimated FLOPs than Dense-2K in all nine settings. Some lighter baselines remain cheaper, but achieve lower accuracy. For repeatedly queried tables, a reusable in-dex also reduces online latency. On an NVIDIA A100 80GB, median Qwen2.5-7B warm-index la-tencies are 0.8, 0.9, and 0.4 seconds on TQA-Bench, BirdQA-R, and DataBench-Test-L, respec-tively, compared with 3.1, 1.5, and 0.9 seconds for truncation. These latency results assume a prebuilt index and do not establish a cold-start advantage (Appendix G). 
+
+6 What Makes the Evidence Useful? 
+
+6.1 Computed Statistics Improve Evidence Use 
+
+The fixed-row experiment reveals a gap between 
+
+evidence access and evidence use . When the same answer-determining rows are provided, adding their computed statistics doubles Qwen2.5-7B ac-curacy from 40.0% to 80.0% (+40.0 points) and improves Llama-3.1-8B from 37.8% to 71.1% (+33.3 points) (Table 3). On these 45 questions, the gains correspond to 18 and 15 additional cor-rect answers, respectively. Qwen3.5-9B already achieves 86.7% with rows alone and improves to 93.3% with computed statistics. These results show that providing all the neces-sary rows does not guarantee that an LLM will use LLM Rows +Statistics Gain [95% CI] Qwen2.5-7B 40.0 80.0 +40 .0 [26.7, 55.6] Llama-3.1-8B 37.8 71.1 +33 .3 [17.8, 48.9] Qwen3.5-9B 86.7 93.3 +6 .7 [0.0, 15.6]  
+
+> Table 3: Fixed-row evidence-use control on 45 BirdQA-R questions: accuracy (%) with identical answer-determining rows, without and with computed statis-tics. Intervals are paired 95% question-level bootstrap intervals. Selection uses gold queries; contexts are not cost-matched.
+
+them successfully. Because the rows are identical, the improvements cannot be attributed to retrieving additional evidence. Instead, making the required computations explicit can substantially improve the LLM’s ability to answer from the available data. The smaller observed gain for Qwen3.5-9B is con-sistent with its stronger performance on rows alone. The control uses 45 gold-query-selected ques-tions (41 counts and four sums), and the added statistics may directly provide the requested an-swer. It therefore demonstrates the value of explicit computation, not automatic condition extraction or unrestricted numerical reasoning. Complementary comparisons under a shared 2K-token budget also find 6.2–14.1-point accuracy gains from combining computed statistics with coverage evidence across all three LLMs on BirdQA-R and DataBench-Test-L (Appendix D). 
+
+6.2 Different Questions Favor Different Evidence 
+
+The benefits of computed statistics depend on the question. Lookup questions often require origi-nal row-level associations, whereas aggregation questions can benefit from explicitly computed values. We examine this trade-off by compar-ing TableRouter with Coverage Alone, which re-tains retrieved rows and column summaries, and Computation-First, which selects computation con-texts more readily than TableRouter and otherwise falls back to coverage. The results reveal distinct strengths (Table 4). On lookup-oriented TQA-Bench, Coverage Alone achieves 79.8% accuracy, compared with 64.0% for Computation-First. This suggests that preserving original rows is particularly valuable when answers depend on identifying specific records. The pat-tern changes on BirdQA-R, where Computation-First achieves 35.5%, compared with 24.7% for Coverage Alone. On DataBench-Test-L, Table-            
+
+> Configuration TQA Bird DB-L TableRouter 75.9/23.5 34.5/78.1 42.4/34.6 Coverage Alone 79.8/27.7 24.7/90.5 32.5/48.1 Computation-First 64.0/8.4 35.5/73.6 40.8/29.7
+> Table 4: Evidence-construction policies with Qwen2.5-7B: accuracy (%) / estimated TFLOPs per question.
+
+Router achieves the highest accuracy at 42.4%, ver-sus 40.8% for Computation-First and 32.5% for Coverage Alone. These results highlight the value of computed evidence on database-grounded ques-tions, while also showing that the preferred repre-sentation varies across benchmarks. The strength of TableRouter lies in its ability to handle diverse question types with a single query-aware policy. On lookup-oriented TQA-Bench, it outperforms Computation-First by 11.9 accuracy points, while on BirdQA-R and DataBench-Test-L, it exceeds Coverage Alone by 9.8 and 9.9 points, respectively. Across all three benchmarks, Table-Router also requires less estimated compute than Coverage Alone. Together, these results demon-strate that TableRouter provides a strong and con-sistent accuracy–compute balance across hetero-geneous table-question answering tasks, without requiring dataset-specific policy selection. Further comparisons appear in Appendix D. 
+
+7 Conclusion 
+
+Long-table question answering requires more than retrieving relevant rows: incomplete evidence can prevent exact computation, while even complete evidence may be difficult for an LLM to use. We introduced TableRouter, a training-free framework that constructs query-dependent evidence by se-lecting between full-table computed statistics and coverage-based retrieval, using a single frozen-LLM call. Across three LLMs and three benchmarks, Table-Router outperforms six baselines in all nine set-tings, requiring 77–95% fewer estimated FLOPs than truncated-table prompting with amortized in-dexing. The gains extend to post-freeze long-table evaluation. Controlled experiments further show that computed statistics substantially improve ac-curacy, even when all answer-determining rows are available. These findings establish evidence construction as a central challenge in long-table QA: effective reasoning depends not only on which rows are retrieved, but on what is computed, what is preserved, and what is made explicit to the LLM .Limitations 
+
+The study covers English benchmarks, three open-weight LLMs of 7–9B parameters, and a single-call interface. The post-freeze BIRD evaluation uses Qwen2.5-7B alone. TQA-Bench and BirdQA-R were development-informed; DataBench test inputs and some labels underwent LLM-free processing. We therefore report a separate post-freeze BIRD evaluation on databases not used during develop-ment; this evaluation uses Qwen2.5-7B alone and cannot rule out exposure during model pretraining. DataBench-Test-L contains nine tables, limiting fine-grained generalization across table populations (Appendix A). Query matching and routing rely on lexical cues, which may miss paraphrases or misinterpret fil-tering conditions. The route-specific token bud-gets were chosen heuristically, and alternative bud-gets may affect the accuracy–compute trade-off. The fixed-row experiment demonstrates the bene-fit of explicit computations with identical answer-determining rows, but uses 45 gold-query-selected questions, predominantly counts; the added statis-tics may directly provide the answer, and the con-texts are not compute-matched. Shared-budget comparisons may also change retained rows, while component ablations do not establish independent gains from every heuristic (Appendices D and H). The complete system is evaluated as implemented; a retrospectively simplified system is not substi-tuted for it. The current experiments also do not isolate every possible combination of simple re-trieval and the same fact constructor. Estimated FLOPs include amortized indexing but omit some CPU lexical-index costs and do not measure energy consumption. Warm-index latency captures the benefits of repeated-query serving, whereas index construction adds cold-start cost. Timing measurements use sampled questions with one LLM, and bootstrap intervals do not capture all serving variability. Program-executing and multi-call systems are outside the evaluated interface. (Appendix G). 
+
+Ethical Considerations 
+
+Our experiments use publicly released benchmarks under their stated licenses, with personal details redacted from audit materials. Nevertheless, both retrieved records and statistics computed over nar-rowly defined groups may reveal sensitive infor-mation. Responsible deployment should therefore preserve the access permissions of the underlying data, minimize unnecessary disclosure, and apply appropriate safeguards to small-group statistics. 
+
+References            
+
+> Si-An Chen, Lesly Miculicich, Julian Martin Eisen-schlos, Zifeng Wang, Zilong Wang, Yanfei Chen, Yasuhisa Fujii, Hsuan-Tien Lin, Chen-Yu Lee, and Tomas Pfister. 2024. TableRAG: Million-token table understanding with language models. In Advances in Neural Information Processing Systems .Inderjit S. Dhillon and Dharmendra S. Modha. 2001. Concept decompositions for large sparse text data using clustering. Machine Learning , 42(1):143–175. Bradley Efron and Robert J. Tibshirani. 1993. An Intro-duction to the Bootstrap . Chapman and Hall/CRC. Aaron Grattafiori et al. 2024. The Llama 3 herd of models. arXiv preprint arXiv:2407.21783 .Jonathan Herzig, Pawel Krzysztof Nowak, Thomas Müller, Francesco Piccinno, and Julian Eisenschlos. 2020. TaPas: Weakly supervised table parsing via pre-training. In Proceedings of the 58th Annual Meet-ing of the Association for Computational Linguistics ,pages 4320–4333. Jared Kaplan, Sam McCandlish, Tom Henighan, Tom B. Brown, Benjamin Chess, Rewon Child, Scott Gray, Alec Radford, Jeffrey Wu, and Dario Amodei. 2020. Scaling laws for neural language models. arXiv preprint arXiv:2001.08361 .Vladimir Karpukhin, Barlas Oguz, Sewon Min, Patrick Lewis, Ledell Wu, Sergey Edunov, Danqi Chen, and Wen-tau Yih. 2020. Dense passage retrieval for open-domain question answering. In Proceedings of the 2020 Conference on Empirical Methods in Natural Language Processing , pages 6769–6781. Samir Khuller, Anna Moss, and Joseph Naor. 1999. The budgeted maximum coverage problem. Information Processing Letters , 70(1):39–45. Woosuk Kwon, Zhuohan Li, Siyuan Zhuang, Ying Sheng, Lianmin Zheng, Cody Hao Yu, Joseph E. Gon-zalez, Hao Zhang, and Ion Stoica. 2023. Efficient memory management for large language model serv-ing with PagedAttention. In Proceedings of the 29th Symposium on Operating Systems Principles , pages 611–626. Wonjin Lee, Kyumin Kim, Sungjae Lee, Jihun Lee, and Kwang In Kim. 2026. Piece of table: A divide-and-conquer approach for selecting subtables in table question answering. In Proceedings of the 64th An-nual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers) , pages 31672– 31688, San Diego, California, United States. Associ-ation for Computational Linguistics.
+
+Jinyang Li, Binyuan Hui, Ge Qu, Jiaxi Yang, Binhua Li, Bowen Li, Bailin Wang, Bowen Qin, Ruiying Geng, Nan Huo, Xuanhe Zhou, Chenhao Ma, Guoliang Li, Kevin C. C. Chang, Fei Huang, Reynold Cheng, and Yongbin Li. 2023. Can LLM already serve as a database interface? A BIg bench for large-scale database grounded text-to-SQLs. In Advances in Neural Information Processing Systems, Datasets and Benchmarks Track .Liyao Li, Jiaming Tian, Hao Chen, Wentao Ye, Chao Ye, Haobo Wang, Ningtao Wang, Xing Fu, Gang Chen, and Junbo Zhao. 2025. LongTableBench: Benchmarking long-context table reasoning across real-world formats and domains. In Findings of the Association for Computational Linguistics: EMNLP 2025 , pages 11927–11965, Suzhou, China. Associa-tion for Computational Linguistics. Hui Lin and Jeff Bilmes. 2011. A class of submodular functions for document summarization. In Proceed-ings of the 49th Annual Meeting of the Association for Computational Linguistics: Human Language Technologies , pages 510–520. Weizhe Lin, Rexhina Blloshmi, Bill Byrne, Adrià de Gispert, and Gonzalo Iglesias. 2023. An inner table retriever for robust table question answering. In 
+
+Proceedings of the 61st Annual Meeting of the Asso-ciation for Computational Linguistics , pages 9909– 9926. Jorge Osés Grijalba, L. Alfonso Ureña-López, Euge-nio Martínez Cámara, and Jose Camacho-Collados. 2024. Question answering over tabular data with DataBench: A large-scale empirical evaluation of LLMs. In Proceedings of the 2024 Joint In-ternational Conference on Computational Linguis-tics, Language Resources and Evaluation (LREC-COLING 2024) , pages 13471–13488. Jorge Osés Grijalba, L. Alfonso Ureña-López, Eugenio Martínez Cámara, and Jose Camacho-Collados. 2025. SemEval-2025 task 8: Question answering over tab-ular data. In Proceedings of the 19th International Workshop on Semantic Evaluation (SemEval-2025) ,pages 2512–2522, Vienna, Austria. Association for Computational Linguistics. Zhuoshi Pan, Qianhui Wu, Huiqiang Jiang, Menglin Xia, Xufang Luo, Jue Zhang, Qingwei Lin, Victor Rühle, Yuqing Yang, Chin-Yew Lin, H. Vicky Zhao, Lili Qiu, and Dongmei Zhang. 2024. LLMLingua-2: Data dis-tillation for efficient and faithful task-agnostic prompt compression. In Findings of the Association for Com-putational Linguistics: ACL 2024 , pages 963–981. Zipeng Qiu, Chenyue Li, You Peng, Guangxin He, Bin-hang Yuan, and Chen Wang. 2024. TQA-Bench: Evaluating LLMs for multi-table question answering. 
+
+arXiv preprint arXiv:2411.19504 .Qwen Team. 2024. Qwen2.5 technical report. arXiv preprint arXiv:2412.15115 .Qwen Team. 2026. Qwen3.5: Towards native multi-modal agents. Stephen Robertson and Hugo Zaragoza. 2009. The probabilistic relevance framework: BM25 and be-yond. Foundations and Trends in Information Re-trieval , 3(4):333–389. Yuan Sui, Jiaru Zou, Mengyu Zhou, Xinyi He, Lun Du, Shi Han, and Dongmei Zhang. 2024. TAP4LLM: Table provider on sampling, augmenting, and pack-ing semi-structured data for large language model reasoning. In Findings of the Association for Com-putational Linguistics: EMNLP 2024 , pages 10306– 10323. Cornelius Wolff and Madelon Hulsebos. 2025. How well do LLMs reason over tabular data, really? In 
+
+Proceedings of the 4th Table Representation Learning Workshop , pages 241–250, Vienna, Austria. Associa-tion for Computational Linguistics. Shitao Xiao, Zheng Liu, Peitian Zhang, Niklas Muen-nighoff, Defu Lian, and Jian-Yun Nie. 2024. C-Pack: Packed resources for general Chinese embeddings. In Proceedings of the 47th International ACM SI-GIR Conference on Research and Development in Information Retrieval , pages 641–649. Songlin Yang, Jan Kautz, and Ali Hatamizadeh. 2025. Gated delta networks: Improving Mamba2 with delta rule. In International Conference on Learning Rep-resentations .Shenghao Ye, Yu Guo, Dong Jin, Yuxiang Wang, Yikai Shen, Yunpeng Hou, Shuangwu Chen, Jianyang, and Xiaofeng Jiang. 2026. When TableQA meets noise: A dual denoising framework for complex questions and large-scale tables. In Proceedings of the 64th Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers) , pages 24022– 24045, San Diego, California, United States. Associ-ation for Computational Linguistics. Pengcheng Yin, Graham Neubig, Wen-tau Yih, and Se-bastian Riedel. 2020. TaBERT: Pretraining for joint understanding of textual and tabular data. In Proceed-ings of the 58th Annual Meeting of the Association for Computational Linguistics , pages 8413–8426. Tianshu Zhang, Xiang Yue, Yifei Li, and Huan Sun. 2024. TableLlama: Towards open large general-ist models for tables. In Proceedings of the 2024 Conference of the North American Chapter of the Association for Computational Linguistics: Human Language Technologies , pages 6024–6044. Fan Zhou, Mengkang Hu, Haoyu Dong, Zhoujun Cheng, Fan Cheng, Shi Han, and Dongmei Zhang. 2022. TaCube: Pre-computing data cubes for answering numerical-reasoning questions over tabular data. In 
+
+Proceedings of the 2022 Conference on Empirical Methods in Natural Language Processing , pages 2278–2291. A Evaluation Populations and Protocol 
+
+The main comparison evaluates the same primary TableRouter policy for all three LLMs and bench-marks. Its computation and coverage contexts have 600- and 2,000-token evidence caps, respectively. We distinguish the main development-informed evaluations from the separately committed post-freeze BIRD population. 
+
+A.1 Dataset Construction TQA-Bench. The main population comprises 1,200 first-template entity-lookup questions on 120 tables from the 16K/32K settings. Related tables are stacked identically for all methods. Develop-ment additionally uses 600 questions on 60 tables from the 64K setting. The main tables contain fewer than 10,000 rows; their difficulty is charac-terized by serialized length rather than a minimum row count. 
+
+BirdQA-R. Starting from 361 single-table BIRD questions, we append available evidence hints, re-compute gold answers on supplied tables capped at 200,000 rows, preserve complete list answers, and exclude answers exceeding 192 tokens. This leaves 317 questions; excluding 13 previously inspected during development yields 304 questions on 52 tables . Of these, 272 have hints, supplied identi-cally to all methods. The tables range from 25 to 200,000 rows; 99 questions on 19 tables involve fewer than 1,000 rows. 
+
+DataBench. The test split has 522 questions on 15 tables. A predeclared cutoff of 32,576 Qwen2.5-7B tokens for full Markdown serialization selects nine tables and 311 questions for DataBench-Test-L; the final 32,256-token prompt limit yields the same partition. All selected tables are used in full, spanning 517–239,461 rows and 5–35 columns. The remaining six tables form Test-S (211 ques-tions), and the development split contains 320 ques-tions. One development table, 065_RFM , was capped at 200,000 of its 541,909 rows despite full-table gold answers for 20 questions; this affects development analysis, not the Test-L evaluation. 
+
+Post-freeze BIRD. The protocol starts from the BIRD training release’s 69 databases, excluding ten used by earlier explorations and six supplying TQA-Bench. Within the remaining 53 databases, 354 single-table queries reference tables with at least 10,000 and fewer than 200,000 rows. Ex-cluding 8 empty answers, 3 answers sensitive to missing-cell interpretation, and 44 answers longer than 192 tokens gives 299 questions on 55 ta-bles from 27 databases . Their row counts range from 10,000 to 186,697; 288 questions have hints. The question population was committed after the method freeze and before indexing or LLM calls, and the six primary external comparisons were specified before the evaluation. A stored-run audit found no earlier evaluations from these databases on the authors’ machines. This is evidence about recorded development exposure, not about the LLMs’ pretraining data. 
+
+A.2 Development Exposure and Evaluation Status 
+
+Earlier explorations evaluated the main TQA-Bench and BirdQA-R questions before the rules were frozen on 5 October 2026. Grounding, route selection, and two implementation corrections were informed by these earlier analyses; the main bench-mark matrix is therefore development-informed .No LLM answered DataBench test questions be-fore the freeze, although LLM-free processing in-spected test inputs and some labels. In a sensitivity analysis excluding the 86 Test-L questions with prior gold-string checks, TableRouter retains pos-itive paired question-level intervals against all six external baselines on the remaining 225 questions. The strengthened TAP4LLM comparison on that subset is inconclusive: +6 .7 [−0.9, +13 .8] points. A separate post hoc TQA-Bench check removes 70 wording/option matches to an earlier third-party dataset copy. Across the three LLMs, the remain-ing 1,130 questions show observed leads of 5.4, 7.8, and 1.3 accuracy points over the strongest ex-ternal baseline; 17 of 18 paired intervals exclude zero. These checks characterize sensitivity to doc-umented exposure rather than retroactively creat-ing untouched test sets. The Qwen2.5-7B shared-budget comparison was post hoc; extensions to the two other LLMs were registered before their con-text construction, but after the Qwen2.5-7B result. Prompt and routing controls introduced later are reported as supplementary analyses. 
+
+B Implementation and Evidence Construction 
+
+The description below specifies the implemented primary configuration without changing the route or parameters used for the main results. All evi-dence caps exclude the shared question and answer-Algorithm 1 TableRouter: query-dependent evi-dence construction                                                        
+
+> Require: Question q, supplied table T, reusable index IT
+> 1: ¯q←qwithout answer options 2: Build question vector u, anchors, candidates C, and scores
+> pi
+> 3: Extract conditions, operations, and target columns 4: Φ←first 18 statistic lines computed over T
+> 5: G←lines passing lexical grounding 6: b←(n≤60) and full table fits 600 tokens 7: if ¬b∧comp(¯ q)∧ | G|>0then
+> 8: X←grounded statistics and optional supporting rows (600 tokens) 9: else if full table fits in 2,000 tokens then
+> 10: X←full table serialization 11: else
+> 12: Form coverage needs Jand candidate units E
+> 13: Greedily add affordable units by positive gain per token 14: Fill remaining space with ranked rows; restore table order 15: X←selected summaries followed by rows (2,000 tokens) 16: end if
+> 17: return answer from the frozen LLM given (q, X )
+
+ing instructions, which are included in reported prompt lengths. The LLM is frozen and called once per question. 
+
+B.1 Online Procedure and Index 
+
+Each row is serialized with column names and type-normalized values, using [COL] , [VAL] , and 
+
+[SEP] delimiters. BGE-small encodes at most 512 input tokens per row, producing unit embed-dings xi. Spherical k-means builds primary and secondary cluster assignments and normalized pro-totype vectors. The initial and minimum prototype counts are 
+
+K0 = min {n, max(4 , ⌊√n⌋)},Kmin = max {1, min( K0, max(4 , ⌊K0/4⌉)) } ,
+
+(7) where ⌊·⌉ denotes nearest-integer rounding, with ties to even. Initialization uses seed 0 and at most 25 spherical k-means iterations. Up to six split rounds require a parent of at least 16 rows, two children of at least eight rows, a weighted cohe-sion gain of at least 0.05, and no more than 256 prototypes after the split. Closest prototypes merge while cohesion loss is at most 0.02, stopping at 
+
+Kmin or a failed merge. Final assignments limit cluster size to ⌈1.5n/K ⌉; all reported tables settle at Kmin . The 256 restriction applies to accepted splits, not necessarily to the initial K0.Prototypes are ranked by Eq. (1) until their weights sum to at least 0.95. Rows belonging to                                   
+
+> Parameter Value Computation / coverage evidence caps 600 / 2,000 tokens Statistic lines / conditions / hops 18 / 4 / 2 Numeric / categorical targets 3 / 2 Encoder input cap 512 tokens Small-table computation bypass n≤60 , fits 600 Selective anchor |Rt| ≤ max(5 ,0.2n)
+> Anchor weight range [0.2, 1] Prototype temperature / size penalty 0.1 / 0.05 Cumulative prototype mass 0.95 Row-score weights 1 / 0.5 / 1 Row-ranking temperature 0.1 Non-agg. row threshold pi≥0.35 max p
+> Minimum / maximum kept rows 8 / 500 Aggregation posterior mass 0.999 All-row retrieval exception n < 30
+> BM25 candidate cutoff ( n≥500 )min(2000 ,⌊n/ 2⌋)
+> BM25 k1/b1.5 / 0.75 Column mass / temperature 0.96 / 0.25 Cluster split gain / merge loss 0.05 / 0.02
+
+Table 5: Implementation constants for the primary TableRouter policy. 
+
+selected primary or secondary clusters are retrieval candidates. On tables with n ≥ 500 , we inter-sect this set with the best min(2000 , ⌊n/ 2⌋) BM25 rows, reverting to prototype candidates if the in-tersection is empty. Rare-cell and selective-anchor matches of at most 50 rows are added. Aggregation-cue questions and tables with n < 30 use all rows as retrieval candidates; this is distinct from the small-table routing bypass. 
+
+B.2 Question Anchors and Coverage Packing 
+
+Question anchors are literal spans matching table values: quoted phrases, numbers, dates, capitalized entities, or up to five-word phrases, excluding col-umn names. A matching value t is selective when 
+
+|Rt| ≤ max(5 , 0.2n). Its rarity weight and the normalized row-level anchor score are 
+
+wt = min 
+
+
+
+1, max 
+
+
+
+0.2, ln( n/ |Rt|)ln max( n, 2) 
+
+ 
+
+,ηi =
+
+P 
+
+> t:i∈Rt
+
+wt
+
+P 
+
+> t
+
+wt
+
+.
+
+(8) The latter is defined for a nonempty set of extracted selective anchors. The pi values in Eq. (2) are 
+
+ranking weights , not probabilities of answer cor-rectness. Column ranking combines header embeddings, lexical relevance, a type prior, and value matches. At most eight-column tables retain all columns. Larger tables retain columns accounting for mass 0.96 at temperature 0.25, plus named columns and an identifier; if fewer than three remain, the first eight are added. Column scores also assist target selection independently of the row distribution. Coverage units comprise candidate rows, numeric-column summaries, and a block contain-ing all summaries; the summaries describe entire columns, not question-conditioned subsets. The ob-jective in Eq. (5) rewards complementary matches to selective anchors and requested operations. A greedy heuristic selects units with positive marginal coverage per token. Non-aggregation fill uses rows with pi ≥ 0.35 max p, with a minimum pool of eight where available; aggregation fill retains the smallest ranked set of mass at least 0.999. Two neighbors per selected row can be added, capped at 500 candidate rows before final packing. Rows that do not fit are skipped; surviving rows are restored to source order. The eight-row pool threshold does not guarantee eight rows in the packed context, and the employed heuristic carries no claimed approxi-mation factor (Khuller et al., 1999). 
+
+B.3 Full-Table Statistics, Grounding, and Packing 
+
+The constructor considers at most four extracted conditions, three numerical targets, two categorical targets, and two identifier link hops. It computes over the matching rows of the full supplied table ,not the retrieval pool. Candidate lines may include counts, sums, means, extrema, medians, frequency counts, conditional shares, ratios, differences, or correlations, depending on cues and available types. Numerical aggregates operate on finite target val-ues and retain repeated values. A line may contain several statistics; at most 18 candidate lines enter grounding. Lexical grounding checks the question text with-out options for named columns, simple inflections, supported header expansions, and counting pat-terns. Conditioned counts are permitted for count, ratio, and yes/no cues when an extracted filter is available. A correlation requires both target columns to be mentioned. These checks establish a lexical connection to the question, not that ev-ery computed value correctly answers it. Table 6 records the principal implementation patterns. Computation contexts prioritize conditioned statistic lines and may include original rows sup-porting extrema, links, or anchors. Packing first removes supporting rows, then ungrounded lines, and finally lower-priority grounded lines that ex-ceed the cap. Every observed computation context retains at least one grounded line. Not all can-didate grounded lines fit in 37/244, 48/200, and 11/204 computation-assigned questions on TQA-Bench, BirdQA-R, and DataBench-Test-L, respec-tively. These counts describe packing, not the coun-terfactual accuracy effect of omitted lines. 
+
+C Baselines, Scoring, and Statistical Tests 
+
+C.1 Shared Inputs and Evaluation 
+
+All evaluated systems receive the same supplied table, question, available hint, and per-LLM an-swer template. They need not receive the same 
+
+LLM-visible evidence : ordering, length, retrieved cells, and explicit computation differ. Trunca-tion keeps the header and a source-order prefix of complete rows under its approximately 24K-token rule. BM25-2K and Dense-2K pack lexi-cally and semantically ranked rows, respectively, within 2K tokens. BM25-Nat uses a question-dependent cap of at most 22K with complete re-tained columns. LLMLingua-2 compresses its in-put toward 2K; primary TAP4LLM uses similarity sampling, size/type augmentation, and 1K packing. The strengthened TAP4LLM statistics control is evaluated separately. BM25-Nat is not charged the TableRouter index construction. BIRD and DataBench scores use normalized an-swer denotations as multisets , preserving duplicates but ignoring item order. Strings are normalized for case, quotes, brackets, and formatting; yes/no val-ues map to true/false. Numeric comparison has relative tolerance 10 −6 and accepts a gold value that rounds to a prediction displayed with at least two decimals. TQA-Bench extracts the first stan-dalone multiple-choice letter. An output without an extractable final answer is incorrect. 
+
+C.2 Uncertainty, Correction, and Repeated Serving 
+
+Paired 95% bootstrap intervals resample individ-ual questions 1,000 times while retaining paired outcomes. A complementary bootstrap resamples whole tables with their associated questions, reflect-ing between-table variation. The main 3 × 3 × 6 = 54 external comparisons receive Holm correction using bootstrap p-values from 10,000 resamples. Post-freeze BIRD uses a separate six-comparison family; exploratory policy and component compar-isons do not enter either correction family. Dif-ferences are computed from unrounded accuracies with ties-to-even final rounding, so subtraction of one-decimal cells can differ from the paired differ-Cue family Implementation words and patterns Aggregation sum, total, combined, overall, average, avg, mean, median, count, how many, number of, difference Extremes highest, largest, maximum, most, biggest, greatest, top, best, lowest, smallest, minimum, least, fewest, worst; top, first, bottom or last k; k highest; highest k                   
+
+> Count how many, number of, count Frequency most common, frequent, popular or often; mode; appears most; occurs most; most . . . entries, records or rows; least or fewest . . . common, frequent, popular or often Ratio ratio, percent, percentage, proportion, share, fraction, times as, times more, times less Difference difference, differ, subtract. . . , minus, how much or many more, less, fewer, higher or lower Correlation correlat. . . , relationship between Comparison more, greater, higher, larger, bigger, older, longer, taller, heavier, above, over or exceeds (than) x; at least, no less than or minimum of x; less, fewer, lower, smaller, younger, shorter, lighter, cheaper, below or under (than) x; at most, no more than or maximum of x;xor more, or less; ≥,≤, >, < x ;between xand y
+> Yes/no question begins with is, are, was, were, does, do, did, has, have, had, can or will Scope all, every, entire, whole, each; coverage route only
+
+Table 6: Lexical cue families. Whole-word matching is used except for the prefix stems subtract and correlat ;comparison symbols are recognized directly. 
+
+ence by 0.1 point. Of 54 main external comparisons, 53 remain significant after Holm correction . The exception is Qwen3.5-9B against BM25-Nat on TQA-Bench: 
+
++1 .2 [−1.3,+3 .8] points, uncorrected p = 0 .30 .Table-level intervals exclude zero in 52 compar-isons; exceptions are Qwen3.5-9B against trunca-tion [ −1.4,+8 .5] and BM25-Nat [ −4.2,+6 .7] on TQA-Bench. Zero-spanning intervals are incon-clusive, not equivalence tests. All six post-freeze external comparisons pass their separately applied Holm correction. Changed prompts are rerun in the component controls; byte-identical prompts reuse stored an-swers. An auxiliary reconstruction check verified prompt lengths rather than bytewise context iden-tity. Repeated serving of 50 Llama-3.1 prompts gave 64–66% accuracy. Consequently, bootstrap intervals describe sampling uncertainty, not every source of generation or serving variability. 
+
+D Controlled Evidence Comparisons 
+
+These controls separate two questions: whether an explicit computation helps after evidence access is fixed , and whether computed statistics add value to retrieval within a fixed token budget. Additional policy comparisons examine why neither represen-tation is appropriate for every question. Each figure is based on the reported runs; none introduces ad-ditional LLM evaluations. 
+
+D.1 When the Necessary Rows Are Already Available 
+
+The fixed-row control selects 45 BirdQA-R single-aggregation questions using gold queries, indepen-dently of TableRouter output. All qualifying rows, including named query columns and an identifier, fit in 2K tokens. In the Rows condition, the LLM receives the same answer-determining rows with-out the computed result; in +Statistics, count, sum, mean, minimum, and maximum are additionally supplied. The 41 counts and four sums make the correct aggregate potentially explicit, but the origi-nal rows remain identical. 
+
+Making the computation explicit increases ac-curacy without retrieving more rows. Figure 5 shows that Qwen2.5-7B gains 18 correct answers and Llama-3.1-8B gains 15 across the 45 questions. Their paired 95% intervals exclude zero. Qwen3.5-9B begins with substantially higher rows-only accu-racy; its observed +6 .7-point gain has an interval that reaches zero. The manipulation is not compute matched, and it tests the usefulness of an explicit calculation rather than automatic semantic parsing. 
+
+D.2 Computed Statistics within a Shared Evidence Budget 
+
+To test whether this benefit survives when statis-tics must share space with retrieval, a 2,000-token combined control places available computed lines before coverage evidence. We call this control 
+
+Hybrid-2000 ; it is a single combined-context com-parison, not a replacement for the primary Table-Router gate. Coverage Alone uses the same cap without the question-conditioned lines. When no 40 60 80 100     
+
+> Accuracy (%)
+> Qwen2.5-7B Llama-3.1-8B Qwen3.5-9B
+> 40.0
+> 80.0
+> 37.8
+> 71.1
+> 86.7
+> 93.3
+> Same answer-determining rows
+> Rows only + Computed statistics
+> 020 40 60
+> Accuracy gain (points)
+> +40.0 +33.3 +6.7
+> Paired 95% bootstrap interval
+
+Figure 5: Evidence use with identical rows. Left: rows-only versus rows plus computed statistics. Right: paired accuracy gains and 95% question-level bootstrap intervals on 45 selected BirdQA-R questions.               
+
+> LLM BirdQA-R DataBench-Test-L Qwen2.5-7B +10 .5[5.6, 15.1] +11 .9[7.4, 17.4] Llama-3.1-8B +9 .5[5.6, 13.8] +6 .4[1.6, 10.9] Qwen3.5-9B +6 .2[2.0, 10.2] +14 .1[10.0, 18.6]
+
+Table 7: Shared-budget accuracy gains (points) and paired 95% question-level intervals for Hybrid-2000 minus Coverage Alone. 
+
+lines are available, their contexts coincide and stored answers are reused. 
+
+Computed evidence improves both database-grounded benchmarks across all three LLMs. 
+
+On BirdQA-R and DataBench-Test-L, Hybrid-2000 improves accuracy over Coverage Alone by 6.2–14.1 points (Figure 6, Table 7). All six question-level and six table-level 95% intervals ex-clude zero. Unlike the fixed-row control, contexts can retain different rows: the cap is shared, but the evidence itself is not held identical. The Qwen2.5-7B experiment was post hoc; the Llama-3.1 and Qwen3.5 extensions were registered before their contexts were constructed, after the initial result. On lookup-oriented TQA-Bench, the Qwen2.5-7B gain is smaller (+1.3 points); effects vary across models. 
+
+D.3 Why Query-Aware Evidence Selection Matters 
+
+Coverage Alone applies 2K coverage to all ques-tions. Computation-First selects a 600-token com-putation context under broader eligibility rules, in-cluding grounded computation, selective-anchor conjunctions, or answer-option matches; otherwise, it uses a 1K coverage fallback. The latter is used on 0, 30, and 98 questions on the three main datasets. Computation-First can include supporting rows and is not a computation-only input. Figure 7 visualizes the policy results already re-ported in Table 4. Coverage Alone is strongest on lookup-oriented TQA-Bench; computation-oriented evidence performs better on BirdQA-R; and TableRouter has the highest observed accuracy among the three policies on DataBench-Test-L. Im-portantly, TableRouter stays competitive across all three datasets with the same routing rule, while using less estimated compute than Coverage Alone in each. This is a favorable operating point, not a claim that every individual route decision is opti-mal. 
+
+D.4 Post-Freeze Evidence beyond Development-Informed Benchmarks 
+
+The post-freeze evaluation makes the system-level comparison on previously unused databases espe-cially informative. TableRouter answers 107 of 299 questions (35.8%) correctly, against 49 (16.4%) for LLMLingua-2, the strongest external baseline. The +19.4-point difference has question-level in-terval [13.7, 25.8] and table-level interval [9.2, 29.2]. Figure 8 places this result beside the full external baseline group and the two policy con-trols. Computation-First reaches 35.5%, and its 0.3-point observed difference from TableRouter is inconclusive. The primary gate chooses computa-tion for 206 of 299 questions (68.9%), consistent with the computational character of many SQL-derived questions; this route frequency alone does not establish per-question correctness of the gate. 0 5 10 15 20     
+
+> Accuracy gain (percentage points)
+> Qwen2.5-7B Llama-3.1-8B Qwen3.5-9B
+> +10.5 +9.5 +6.2
+> BirdQA-R
+> 0510 15 20
+> Accuracy gain (percentage points)
+> +11.9 +6.4 +14.1
+> DataBench-Test-L
+
+Figure 6: Hybrid-2000 minus Coverage Alone at a shared 2K evidence cap. Each point shows the accuracy gain, with its paired 95% question-level interval. Both benchmarks have positive gains for all three LLMs. 0 20 40       
+
+> Estimated TFLOPs / question
+> 60 70 80
+> Accuracy (%)  75.9 79.8 64.0
+> TQA-Bench
+> 80 100
+> Estimated TFLOPs / question
+> 20 30 40
+> 34.5 24.7 35.5
+> BirdQA-R
+> 20 40 60
+> Estimated TFLOPs / question
+> 25 30 35 40 45 42.4 32.5 40.8
+> DataBench-Test-L
+> TableRouter Coverage Alone Computation-First
+
+Figure 7: Accuracy versus estimated per-question compute for the three main evidence policies with Qwen2.5-7B. Each panel is one benchmark; accuracy and cost are not normalized across datasets. 
+
+E Robustness and Question-Type Checks 
+
+E.1 A Stronger Table-Augmentation Baseline 
+
+The TAP4LLM+Stats control augments column types, counts, means, minima, maxima, and distinct-value counts with a 2K evidence cap. It is stronger than primary TAP4LLM in eight of nine model–dataset settings, but does not produce question-filtered full-table statistics by default. Ta-ble 8 shows that TableRouter retains higher ob-served accuracy in all nine comparisons, by 4.8– 29.7 points; eight paired question-level intervals exclude zero. The exception is Llama-3.1-8B on DataBench-Test-L, +4 .8 [−1.3, +11 .6]. For Qwen2.5-7B, a 2K TAP4LLM control without statistics scores 54.3%, 16.4%, and 27.0%; adding these table-level statistics changes the scores to 47.5%, 16.4%, and 35.4%. This underscores that budget changes and augmentation content are dis-tinct effects. 
+
+Set LLM TAP+Stats TableRouter Gain TQA Q2.5 47.5 75.9 +28 .4
+
+L3.1 52.8 76.6 +23 .8
+
+Q3.5 58.1 87.8 +29 .7
+
+Bird Q2.5 16.4 34.5 +18 .1
+
+L3.1 14.8 30.9 +16 .1
+
+Q3.5 19.7 41.8 +22 .0
+
+DB-L Q2.5 35.4 42.4 +7 .1
+
+L3.1 31.8 36.7 +4 .8
+
+Q3.5 29.9 47.3 +17 .4
+
+Table 8: Accuracy (%) against TAP4LLM with column statistics and a 2K evidence cap. Gains are TableRouter minus the control, calculated before rounding. 
+
+E.2 Evidence Hints and Answer-Only Prompts 
+
+BirdQA-R includes supplemental evidence hints for 272/304 questions. Removing them from every method leaves TableRouter at 29.3% accuracy with Qwen2.5-7B versus 14.8–18.8% for the six rerun primary baselines; the advantage does not depend on sharing these hints. The computation-route fre-0 5 10 15 20 25 30 35 40 
+
+> Accuracy (%) — Qwen2.5-7B, 299 questions
+> TableRouter Computation-First Coverage Alone LLMLingua-2 BM25-2K TAP4LLM BM25-Nat Dense-2K Truncated table
+> 35.8% 35.5% 20.1%
+> 16.4% 13.4% 13.0% 12.7% 11.7% 9.0%
+
+Figure 8: Post-freeze BIRD accuracy with Qwen2.5-7B, covering 299 questions on 55 tables. The six external baselines are shown in gray; internal policy controls are distinguished from the primary TableRouter result. 
+
+quency changes from 65.8% with hints to 55.9% without them. To check sensitivity to explanation length and output-token caps, we use answer-only Qwen3.5-9B prompting. TableRouter reaches 37.2% on BirdQA-R and 50.8% on DataBench-Test-L, exceeding the strongest of truncation, BM25-Nat, and BM25-2K by 19.1 and 12.9 points, respectively. The tested baseline results are 17.8%/37.9% (truncation), 18.1%/34.4% (BM25-Nat), and 17.8%/30.9% (BM25-2K). In a separate Llama template control, removing the shared du-plicated begin-of-text token gives TableRouter ac-curacies 81.2%, 33.6%, and 40.8%, versus 73.3%, 15.8%, and 28.3% for the tested baseline. These are selected post hoc checks, not a second complete nine-setting evaluation. 
+
+E.3 Generalization across Question Operations 
+
+A registered mixed-type TQA-Bench extension samples two questions per table from six additional question types and adds 240 main-set lookups. Af-ter excluding 20 all-NaN-option questions, the re-sulting population contains 1,660 questions on the same 120 tables; it is not a fresh-table test. Figure 9 contrasts the primary TableRouter policy with Cov-erage Alone by operation. Counts benefit substan-tially from computed evidence : 47.1% accuracy for TableRouter versus 25.4% for Coverage Alone. By contrast, mean and difference questions favor coverage, with gaps of 20.4 and 25.4 points. This contrast helps separate computation from question interpretation: a correct aggregate over a mismatched population or target cannot answer the original question. Overall, TableRouter scores 44.2% compared with 49.0% for Coverage Alone on this extension, a paired difference of −4.9
+
+[−7.7, −2.2] points. Excluding 70 questions matching an earlier copy gives −4.6 [−7.4, −1.7]. These results identify where better condition and operation matching would improve the gate; they do not reverse the fixed-row evidence-use finding, where the qualifying rows are held constant. 
+
+F Table Size and the Long-Table Regime 
+
+The key evaluation constraint is that tables exceed a usable context budget , not one universal row thresh-old. The size-bin analysis in Figure 10 is descrip-tive: bins were fixed before final-limit runs but after earlier exploratory results, and no within-bin sig-nificance test was registered. Each cell compares TableRouter with the strongest of the six primary external baselines for that model and bin, so the comparison baseline may differ by cell. 
+
+The long-table advantage remains nonnega-tive in every shown BirdQA-R and DataBench-Test-L bin. On the two DataBench-Test-L tables above 100,000 rows (72 questions), TableRouter reaches 51.4%, 47.2%, and 61.1% across the three LLMs, versus 33.3%, 26.4%, and 29.2% for the strongest baselines within that subset. Qwen2.5-7B prompt lengths across these table-size bins average 917–1,725 tokens, compared with 15,227–24,099 for truncation. 20 40 60 80  
+
+> Accuracy (%)
+> Lookup Top Count Sum Mean Difference Correlation
+> -5.5 pts -5.5 pts +21.7 pts -1.7 pts -20.4 pts -25.4 pts +1.7 pts
+> TR – coverage
+> Coverage Alone TableRouter
+
+Figure 9: Accuracy by operation on 1,660 mixed-type TQA-Bench questions, Qwen2.5-7B. Each pair compares TableRouter and Coverage Alone; labels give paired accuracy differences (points). The source tables are shared with the main TQA-Bench evaluation. Qwen2.5-7B Llama-3.1-8B Qwen3.5-9B             
+
+> Accuracy advantage over strongest primary baseline in bin (points)
+> BirdQA-R: <10K BirdQA-R: 10K–100K BirdQA-R: >100K DataBench-L: <10K DataBench-L: 10K–100K DataBench-L: >100K
+> +14.8 +6.9 +10.1 +18.0 +16.0 +18.0 +0.0 +20.0 +16.0 +5.7 +4.3 +12.8 +6.9 +10.3 +17.3 +18.1 +20.8 +31.9
+
+Figure 10: Descriptive accuracy differences (points) between TableRouter and the strongest primary baseline within each source-table size bin and LLM. BirdQA-R and DataBench-Test-L subsets are shown; the zero cell is an observed tie, not a significance claim. 
+
+The BirdQA-R row bins contain 129 ques-tions/29 tables below 10K rows, 150/16 at 10K– 100K, and 25/7 above 100K. DataBench-Test-L has 210/6, 29/1, and 72/2 across the corresponding bins. The small number of independent tables in some bins limits cross-table inference. TQA-Bench is more appropriately grouped by table width; its 20– 50-column subset has two reversals favoring BM25-Nat. These observations establish performance on large supplied tables, not monotonic gains with increasing row count. 
+
+G Compute, Timing, and Index Reuse 
+
+G.1 Cost Accounting and Decomposition 
+
+The estimated per-question cost in Eq. (6) charges table-index construction once and divides it over the questions served by that table. Index terms in-clude row embeddings and clustering; inference terms include prefill and decoding. Dataset aver-ages are computed from individual questions rather than by evaluating cost at the mean prompt length. These FLOPs are analytical estimates, not energy or elapsed-time measurements. Figure 11 and Table 9 separate the amortized index and LLM contributions. With Qwen2.5-7B, the indexed share is about 82% on BirdQA-R and Set LLM LLM TF Index TF Total TF TQA Q2.5 22.9 0.6 23.5 L3.1 29.1 0.6 29.8 Q3.5 28.3 0.6 29.0 Bird Q2.5 13.7 64.4 78.1 L3.1 20.3 64.4 84.7 Q3.5 20.4 64.4 84.8 DB-L Q2.5 14.7 19.9 34.6 L3.1 22.7 19.9 42.6 Q3.5 23.0 19.9 42.9  
+
+> Table 9: Estimated TFLOPs per question for Table-Router, including amortized indexing. Entries are rounded independently.
+
+58% on DataBench-Test-L. Despite those build costs, TableRouter reduces estimated FLOPs by 77– 95% relative to truncated-table prompting across the nine main settings when index cost is amortized over their questions. For prompt length L, generation step t, N pa-rameters excluding input embeddings and output projection, nℓ full-attention layers, and attention width d, full-attention inference is approximated by 
+
+Fpre (L) = 2 N L + 4 nℓL2d, 
+
+Fdecode ,t = 2 N + 4 nℓ(L + t)d. (9) The output projection contributes 2V h per gener-ated token. The Qwen3.5-9B model’s eight full-attention and 24 Gated DeltaNet layers are ac-counted for separately; the expression above is not applied to all of them (Kaplan et al., 2020; Yang et al., 2025). The independent layerwise implemen-tation check agrees at four prompt lengths. Loaded BGE-small has 33,212,160 parameters excluding its unused pooler, with 21.3M outside the input em-beddings; row encoding is capped at 512 tokens. The accounting charges Dense-2K and TAP4LLM for row embeddings but not clustering, and LLMLingua-2 for compressor computation. The latter omits about 0.4% attributable to per-chunk special tokens and padding. CPU BM25 indexing is treated as free; the inherited BM25-Nat budget construction is not charged the TableRouter build. TableRouter’s online preprocessing is at most 0.0024 TFLOPs per question, with at most another 0.002 TFLOPs from a coverage-scoring pass omitted. On post-freeze BIRD, TableRouter totals 78.3 TFLOPs per question, compared with 530.154 for truncation and 248.785 for BM25-Nat: 85.2% and 68.5% less, respectively, under these assumptions. 
+
+G.2 Warm-Index Latency and Cold-Start Cost 
+
+Latency was measured for Qwen2.5-7B on an NVIDIA A100 80GB with CPU clustering. The warm-index sample uses 60 questions per main benchmark, with the source table and index loaded before timing. Figure 12 shows median response times for online evidence construction plus LLM generation: 0.8, 0.9, and 0.4 seconds for Table-Router versus 3.1, 1.5, and 0.9 seconds for trun-cation. Reuse thus reduces median latency on all three samples. First-question measurements on the largest-build tables tell a different story: TableRouter medians are 3.5, 815.0, and 858.9 seconds across TQA-Bench, BirdQA-R, and DataBench-Test-L, com-pared with 3.9, 66.0, and 108.8 seconds for trun-cation. Building the largest DataBench-Test-L in-dex takes 834.5 seconds. The analysis therefore supports the repeated-query workload rather than assuming a cold-start advantage. With Wref and WTR denoting per-question on-line plus inference costs and with no charged shared-index cost for the reference method, the analytical break-even question count is 
+
+Q∗(T ) = Findex (T )
+
+Wref − WTR 
+
+,Wref > W TR .
+
+(10) Using dataset-average online workloads, the largest BirdQA-R build repays after 9.8–14.2 questions against truncation and 20.9–25.5 against BM25-Nat across LLMs. Actual thresholds depend on the question workload; these are FLOP-based esti-mates, not time guarantees. 
+
+H Routing and Component Diagnostics 
+
+H.1 Component Sensitivity 
+
+Table 10 examines individual interventions while retaining the primary evidence pipeline where pos-sible. A rows-only policy is distinct from replacing row selection inside the coverage branch . The de-fault model is evaluated as implemented, without retroactively replacing it by a simplified configura-tion. The rows-only policy sharply reduces accuracy on BirdQA-R and DataBench-Test-L relative to TableRouter, reinforcing the importance of com-bining retrieval with question-conditioned compu-tation. Several retrieval heuristics have no inde-pendently detectable accuracy effect in these runs. Q2.5 L3.1 Q3.5 020 40 60 80          
+
+> Estimated TFLOPs / question
+> 23.5 29.8 29.0
+> TQA-Bench
+> Q2.5 L3.1 Q3.5
+> 78.1 84.7 84.8
+> BirdQA-R
+> Q2.5 L3.1 Q3.5
+> 34.6 42.6 42.9
+> DataBench-Test-L
+> LLM inference Index (amortized) LLM inference Index (amortized) LLM inference Index (amortized)
+
+Figure 11: TableRouter estimated per-question compute by benchmark and LLM: LLM inference plus amortized index construction. Labels are rounded totals (TFLOPs); small accounted online terms can cause differences from the sum of displayed components. TQA-Bench BirdQA-R DataBench-Test-L 0123
+
+> Median response time (s)
+> 0.8s
+> 3.1s
+> 0.9s
+> 1.5s
+> 0.4s
+> 0.9s
+> Qwen2.5-7B · warm-index workload
+> TableRouter (warm index) Truncated table
+
+Figure 12: Measured median warm-index response latency (seconds), Qwen2.5-7B on A100 80GB. Initial Table-Router index construction is excluded; the comparison concerns already indexed tables. 
+
+Omitting grounding improves DataBench-Test-L by 2.3 points [0.3, 4.5], suggesting that lexical mis-matches can reject useful computations. A post hoc simplification with one prototype and ranked-row coverage changes accuracy by less than one point on each main benchmark, with zero-spanning intervals. This does not establish component equiv-alence and is not substituted for the full system. Across three index seeds, accuracy spreads are 0.7, 1.0, and 0.3 points, with unchanged route decisions. 
+
+H.2 Where Computation and Coverage Recover Answers 
+
+To understand why the primary gate can be use-ful across different question populations, we com-pare the complete Computation-First and Cover-age Alone policies on the subsets of questions assigned to each TableRouter route. These are post hoc policy comparisons, not component-level causal ablations. In the computation-assigned sub-sets, Computation-First gains 30 net correct an-swers over Coverage Alone on BirdQA-R and 31 on DataBench-Test-L. On TQA-Bench’s coverage-assigned questions, Coverage Alone yields 143 net additional correct answers over Computation-First. These opposing effects explain the value of retain-ing both forms of evidence, even though route se-lection remains imperfect. The same decomposition also records 46 net losses from the computation-oriented policy on TQA-Bench’s computation-assigned subset, along-side smaller coverage-subset differences of −3
+
+(BirdQA-R) and +5 (DataBench-Test-L). The ev-idence therefore supports question-dependent evi-dence selection while identifying lookup interpreta-tion as a meaningful refinement opportunity. Addi-tional mean/difference trace inspections distinguish errors in selecting the qualifying population from cases where operands were available but the final answer was incorrect; literal trace matches alone do not establish semantic sufficiency or the LLM’s internal reasoning process. TQA-Bench BirdQA-R DataBench-Test-L Configuration Acc. TF Acc. TF Acc. TF TableRouter 75.9 23.5 34.5 78.1 42.4 34.6 Without lexical grounding 75.9 23.5 34.5 77.8 44.7 33.0 Ranked rows in coverage branch 75.9 23.3 33.6 78.2 41.2 34.7 Ranked Rows Only 76.6 27.4 18.1 90.5 26.7 48.2 One prototype ( K = 1 ) 77.0 23.5 35.2 77.8 43.4 34.6 No anchor-score term 74.0 23.5 33.9 78.4 42.1 34.7 
+
+K = 1 and ranked rows 76.8 23.3 34.2 77.8 41.8 34.6 
+
+Table 10: Qwen2.5-7B component controls: accuracy (%) and estimated per-question TFLOPs. Ranked Rows Only is a separate complete policy; other row substitutions change the coverage branch. 100 0 100 200 300  
+
+> Number of questions
+> TQA · computation TQA · coverage Bird · computation Bird · coverage DB-L · computation DB-L · coverage
+> net -46 net +143 net +30 net -3 net +31 net +5
+> Recovered vs alternative Regressed vs alternative
+
+Figure 13: Post hoc policy outcomes by the route selected by TableRouter. Bars show answers recovered and lost relative to the alternative complete evidence policy; labels give net differences. These are not estimates of a causal effect of an isolated component.

@@ -1,0 +1,613 @@
+Title: A Single Pass Captures the Gain of Document Assessment in Retrieval-Augmented Generation
+
+URL Source: https://arxiv.org/pdf/2611.37839v1
+
+Published Time: Mon, 30 Nov 2026 05:48:35 GMT
+
+Number of Pages: 20
+
+Markdown Content:
+# A Single Pass Captures the Gain of Document Assessment in Retrieval-Augmented Generation 
+
+Jungseob Lee 1 Sugyeong Eo 2 Chanjun Park 3
+
+Hyeonseok Moon 4† Jaehyung Seo 5†1Korea University 2Yonsei University Mirae Campus 3Soongsil University 
+
+> 4
+
+Sookmyung Women’s University 5Konkuk University    
+
+> omanma1928@korea.ac.kr s.eo@yonsei.ac.kr chanjun.park@ssu.ac.kr hyns.moon@sookmyung.ac.kr seojae777@konkuk.ac.kr
+
+Abstract 
+
+Retrieval-augmented generation gives a large language model (LLM) only a few retrieved documents, so outdated or misleading passages can displace useful evidence. Document as-sessment scores the candidates before gener-ation, and recent systems spend extra LLM calls on repeated judgments or specialized as-sessor roles. However, it is unclear how much of this work a system with a fixed retriever and answer generator needs. To answer this question, we compare assessment recipes un-der a matched protocol that fixes the questions, candidate pools, answer generator, and context budget. Across conflicting, entity-ambiguous, and open-domain question answering with five open-weight LLMs, we find that a single as-sessment pass, such as one relevance judgment for each document, captures the gain of assess-ment, whereas repeated judgments, extra roles, and answer voting multiply the calls without a reliable further gain. The gain comes chiefly from which documents enter the context and tends to be largest under tight budgets. For new retrieval settings without answer labels, we propose a score-entropy pilot that recom-mends which recipe to validate first, and on two held-out benchmarks it recommends the most accurate recipe or one nearly tied with it. 
+
+1 Introduction 
+
+Retrieval-augmented generation (RAG) supplies a large language model (LLM) with retrieved pas-sages that can support its answer (Lewis et al., 2020). The answer context holds only a few doc-uments. However, a retrieved list can also contain outdated statements, unsupported claims, or pas-sages about a different entity (Chen et al., 2024a; Cuconasu et al., 2024; Cattan et al., 2025), and each 
+
+> †Corresponding authors.
+
+such passage occupies a slot that useful evidence could have filled. Document assessment addresses this problem by judging or reranking the candidates before genera-tion (Asai et al., 2024; Yu et al., 2024; Yan et al., 2024; Chang et al., 2025; Sun et al., 2023). Re-cent systems go further and spend more LLM calls on this step. For example, they assign specialized agents to evaluate the documents or let agents de-bate conflicting evidence (Wang et al., 2025a; Hu et al., 2025; Smit et al., 2024; Lee et al., 2026c), and sampling several outputs offers another way to spend calls (Wang et al., 2023; Lee et al., 2026a). Each addition multiplies the number of LLM calls. Moreover, the value of the extra calls is difficult to isolate because published systems differ in their retrievers, answer prompts, and context sizes. We therefore ask how much document assessment a system with a fixed retriever and answer generator needs. In this work, we answer this question with a matched protocol, illustrated in Figure 1. Specif-ically, every assessment recipe receives the same questions, the same ordered candidate pools, the same answer generator and prompt, and the same number of documents in the answer context. The unfiltered baseline, NF, sends the first documents of the initial order, whereas RelScore asks an LLM assessor for one relevance score for each document and sends the highest-scoring ones. We compare this single assessment pass with recipes that spend more LLM calls. RepeatScore averages three sam-pled judgments from a generic quality instruction, and further variants repeat the relevance judgment, add consistency and conflict assessors, or vote over sampled answers. To separate the effect of the instruction from that of the repetition, we also eval-uate a single sampled judgment of each instruction. Across three question-answering benchmarks 1arXiv:2611.37839v1 [cs.CL] 27 Nov 2026 Same candidate pool 
+
+> N documents
+
+NF  
+
+> Initial order First k No scoring
+> Selected documents
+
+RelScore 
+
+> Relevance prompt One relevance judgment N scoring calls score score Rank by score Top-k Selected documents
+
+RepeatScore 
+
+> Generic quality prompt Three sampled judgments 3N scoring calls score score score Mean score Rank by score Top-k Selected documents
+> Same generator
+> Q
+> k
+> LLM
+> Answer
+> Unlabeled questions
+
+# H̄    
+
+> Mean entropy H̄
+> RepeatScore RelScore
+> H̄ < 1.1 and known ambiguity Otherwise
+> Recipe to validate first 0505
+
+Score-entropy pilot Relevance score histograms Figure 1: Matched comparison of document-assessment recipes. All recipes share the candidate pool, answer generator, and context budget, and an unlabeled score-entropy pilot recommends which recipe to validate first. 
+
+and five open-weight LLMs, we find that a single assessment pass captures the benefit of assessment. Pooled over the models, one relevance judgment for each document reliably improves on unfiltered retrieval on every benchmark. In contrast, repeat-ing judgments or adding assessor roles takes two to three times as many assessment calls and brings no reliable further gain, and voting over answers with-out reassessing the documents does not help. On open-domain questions, three quality judgments are slightly more accurate than one relevance judg-ment, but this lead does not come from the repeti-tion, because averaging three sampled judgments never reliably improves on a single judgment of the same instruction. Furthermore, we show that the benefit of assessment comes chiefly from which documents enter the context. This benefit tends to be largest when few documents fit in the context, and it remains when the selected documents are sent in their initial order rather than in score order. These findings make a single assessment pass a strong default, but a matched comparison in a new retrieval setting still needs answer labels. There-fore, we also examine an unlabeled score-entropy pilot that uses the relevance scores of a small sam-ple of candidate pools to recommend which recipe to validate first. When most candidates share a few score levels, the relevance scores separate them only coarsely, and the pilot recommends a recipe that scores them with another instruction. A la-beled comparison then makes the final choice. On the three primary benchmarks, the relevance scores spread over enough levels for the pilot to keep the single relevance judgment. On two held-out bench-marks, the pilot instead recommends three quality judgments, and we find that this recipe is the most accurate or nearly tied with the most accurate one. Even on these benchmarks, repeating the quality judgment adds no reliable gain over a single one. Our contributions are as follows. • We design a matched protocol that isolates document assessment from the retriever, the answer generator, and the context budget. • We show that a single assessment pass, such as one relevance judgment for each document, captures the benefit of assessment across benchmarks and model families, while repeat-ing judgments, adding assessor roles, or vot-ing over answers adds calls without a reliable further gain. • We trace this benefit to document selection un-der a limited context, using budget sweeps and a control that keeps the selected documents in their initial order. • We propose a score-entropy pilot that recom-mends which assessment recipe to validate first for a new retrieval setting without answer 2labels. 
+
+2 Related Work 
+
+Assessing retrieved evidence. Existing methods assess retrieved evidence by changing the generator or the pipeline around it. Self-RAG learns reflec-tion signals for retrieval and generation (Asai et al., 2024), while RankRAG unifies context ranking and answer generation through instruction tuning (Yu et al., 2024). Corrective RAG uses an evaluator to identify retrieval problems (Yan et al., 2024), and MAIN-RAG filters documents using model token probabilities (Chang et al., 2025). Robust Fine-Tuning trains a generator to detect retrieval defects and extract useful evidence (Tu et al., 2025), and OpenDecoder incorporates document-quality indicators into learned attention computations (Mo et al., 2026). Unlike these methods, we hold the re-triever and the answer generator fixed and compare only how an existing candidate pool is assessed. 
+
+Ranking and additional inference. Cross-encoders (Nogueira and Cho, 2019) and listwise LLM rankers (Sun et al., 2023) score or order pas-sages before generation. Multi-agent methods as-sign specialized roles or compare interpretations of conflicting evidence (Wang et al., 2025a; Hu et al., 2025; Nguyen et al., 2025), and self-consistency aggregates sampled answers (Wang et al., 2023). Closest to our setting, Lee et al. (2026c) find that for weaker answer generators, answering from each document in isolation can match full multi-agent assessment, and they use a label-free perturbation probe to route each model to a treatment. Our study instead keeps one joint answer context for every recipe and varies only which documents enter it and in what order. While their probe characterizes a model, our pilot characterizes a candidate-pool construction from the scores of one fixed assessor. 
+
+Computation routing. Prior routing methods use retrieved-context statistics or short model drafts to decide how much computation a query re-ceives (Wang et al., 2025c,b; Lee et al., 2026b). In contrast to these query-level methods, our pilot recommends one assessment recipe for a whole re-trieval setting. It computes its entropy from integer relevance scores and therefore needs neither token probabilities nor a preliminary answer. 
+
+3 Document-Assessment Protocol 
+
+We compare all recipes through one selection in-terface, so that assessed recipes differ only in the scores they assign to the same candidates. We de-fine this interface first and the recipes next. 
+
+3.1 A Shared Selection Interface 
+
+For a question q, let Dq = ( d1, . . . , d N ) be its candidate pool in the initial order and k the number of documents that fit in the answer context. No filtering, denoted NF, sends the first min( k, N )
+
+candidates. An assessed recipe assigns a score Si to each candidate and selects the min( k, N ) highest-scoring ones, breaking ties by the initial order. The selected documents are presented in descending score order, and assessor scores or explanations never enter the answer prompt. Each comparison fixes the questions, the candi-date texts and their initial order, the answer gen-erator and prompt, the truncation of each passage, and k. Consequently, assessment can change the answer only through which documents are selected and the order in which they appear. When all candi-dates fit, only the order can change. To separate the two, we add a selection-only control that sends the documents chosen by an assessed recipe in their initial order. Appendix B gives the complete proce-dure. 
+
+3.2 Assessment Recipes One relevance judgment. RelScore asks an LLM assessor to rate how relevant each document is to the question on an integer scale from 0 to 5, from irrelevant text to a passage that directly an-swers the question. The returned relevance score ri
+
+is the selection score, Si = ri, and the judgment is decoded greedily. The assessor also returns a short quote or paraphrase as evidence, which only the role recipe below uses. 
+
+Repeated judgments. RepeatScore samples a generic document-quality instruction three times at temperature 0.7 and selects documents by their mean score, 
+
+Si = 13
+
+> 3
+
+X
+
+> j=1
+
+s(j) 
+
+> i
+
+. (1) RepeatScore differs from RelScore in its instruc-tion, its sampled decoding, and its averaging of three judgments, so we add three controls that change one of these factors at a time. RepeatRel 3samples the relevance instruction three times at the same temperature, while RelOnce and QualityOnce each keep a single sampled judgment of relevance and of quality, respectively. 
+
+Additional assessor roles. RoleScore tests whether judging documents from further perspec-tives improves on relevance alone. A consistency assessor scores each document against the evidence extracted from the other documents. One joint con-flict call reads the evidence of all documents and assigns each an adjustment that favors majority-supported and recent information. The three judg-ments are combined as 
+
+Si = 0 .5ri + 0 .3ui + 0 .2ci, (2) where ui is the consistency score and the conflict score ci is the mean of ri and ui shifted by the adjustment of document i and clipped to the same 0–5 scale. The weights favor relevance, and other combinations of the same scores select nearly the same documents, as Appendix C shows. 
+
+Answer voting. RepeatAnswer spends its extra calls on the answer instead of the documents. It samples three answers from the unchanged NF context and returns the most frequent normalized answer, following self-consistency (Wang et al., 2023). 
+
+Inference work. We measure inference work in model calls, because batching and parallel assess-ment make latency depend on the hardware. With 
+
+N candidates, RelScore, RelOnce, and Quality-Once make N assessment calls, RoleScore makes 
+
+2N + 1 , and RepeatRel and RepeatScore make 3N .Every recipe then makes one answer call, except RepeatAnswer, which makes three answer calls and no assessment call. 
+
+4 Experimental Setup 
+
+Candidate pools. We use three primary bench-marks whose candidate pools pose different prob-lems, namely conflicting web evidence, entities that share a name, and ordinary retrieval noise. All pools are fixed before assessment, and every recipe in a comparison receives the same pools in the same initial order. CONFLICTS (Cattan et al., 2025) pairs each question with Google Search results collected by its authors, each reduced to its most question-relevant window of 512 tokens and dated when a date is available. We keep the released or-der and evaluate the 237 of its 458 questions that have a single annotated answer. RAMDocs (Wang et al., 2025a) supplies 500 pools in which evidence for entities that share a name is mixed with misin-formation and unrelated noise. Its released order places a correct document first in 476 pools. For NQ Open (Kwiatkowski et al., 2019), we query En-glish Wikipedia search with the question, split the returned pages into passages, and keep up to ten passages ranked highest by a BM25-style lexical score (Robertson and Zaragoza, 2009), which also defines their initial order. No assessor receives gold answers or evidence labels. 
+
+Controlled distractors. To vary only the kind of distractor, we build controlled pools for 500 TriviaQA questions (Joshi et al., 2017). Each pool combines up to five supplied evidence passages with five injected passages. One condition injects passages generated to support a plausible wrong answer, and the other injects evidence passages of other questions. Positions are shuffled once, and every recipe sees the same pool. Scoring and answering read the first 1,000 characters of each passage. 
+
+Held-out benchmarks. We evaluate the unla-beled pilot on two further benchmarks that play no role in the primary comparisons. MuSiQue (Trivedi et al., 2022) supplies multi-hop questions with para-graph pools, which we keep in their released or-der. For AmbigQA (Min et al., 2020), we build ten-document pools from the annotated Wikipedia pages and Wikipedia search results and shuffle them once. Each benchmark contributes 500 ques-tions, and the relevance scores of the first 50 form its pilot. 
+
+Models and decoding. Mistral-7B-Instruct-v0.3 (Jiang et al., 2023) appears in every compari-son and runs all controls. The main comparison adds Llama-3.1-70B-Instruct (Grattafiori et al., 2024) with AWQ quantization (Lin et al., 2023), Qwen3-4B and Qwen3-8B (Yang et al., 2025), and DeepSeek-R1-Distill-Llama-8B (DeepSeek-AI et al., 2025), and the same checkpoint assesses and answers within each comparison. We choose these models to cover 4B to 70B parameters, three model families, and a reasoning-distilled model. Qwen3-4B uses its original checkpoint on CON-FLICTS and the Instruct-2507 release elsewhere, and Qwen3 runs without thinking. Relevance judgments and answers are greedy, except that R1 answers at temperature 0.1 and also uses it 4for relevance judgments on CONFLICTS and RAMDocs. Sampled judgments use temperature 0.7. On the three primary benchmarks and the controlled pools, every sampled Mistral-7B recipe is run three times, and a table reports the first run unless it states the mean of the three. All other sampled recipes run once. Unless stated otherwise, five documents fit in the answer context. Appendix A lists the checkpoints, token limits, and passage truncation. 
+
+Evaluation. We report answer-match accuracy (AM). After normalization, a prediction matches a gold answer when both strings are nonempty and one contains the other. RAMDocs follows its benchmark definition, under which a prediction must match every gold answer and contain no listed wrong answer (Wang et al., 2025a). Since most RAMDocs questions have several gold answers, we also test an answer instruction that asks for ev-ery supported answer. With Mistral-7B, it raises the accuracy of NF, RelScore, and RepeatScore by one to three points, and RelScore remains the most accurate. For R1, we evaluate the text after the final reasoning delimiter. NQ Open uses 497 questions for Mistral-7B, Llama-3.1-70B, and R1, and 500 for Qwen3, as Appendix A details. We compare recipes on the same questions with paired bootstrap intervals over 10,000 resamples and ex-act McNemar tests, and Appendix E gives every paired effect. We call a difference reliable when its 95% interval excludes zero. A pooled contrast av-erages the paired differences of the five models on a benchmark and resamples questions as clusters. As a check on the matching rule, exact match and token F1 preserve the sign of every difference from NF on CONFLICTS and NQ Open. 
+
+5 How Much Assessment Is Needed? 
+
+We first compare a single relevance judgment with unfiltered retrieval and with three quality judg-ments across models. We then locate the source of its gain and test whether additional calls add to it. 
+
+5.1 One Relevance Judgment across Settings 
+
+Table 1 shows that assessment improves on un-filtered retrieval in most model and benchmark blocks, from 4B to 70B parameters and for the reasoning-distilled model. RAMDocs leaves less room because its released order already favors NF and because the gain depends on how many docu-ments fit in the context, as Section 5.2 shows. Be-tween the two assessed recipes, however, we find no consistent difference. Repeated quality scoring leads on NQ Open and trails in most CONFLICTS rows, and the paired 95% interval of their differ-ence includes zero in every row. Pooled over the five models, as Appendix E.5 reports, relevance scoring improves on NF with a 95% interval above zero on every benchmark, and repeated quality scor-ing is not reliably more accurate than relevance scoring on CONFLICTS or RAMDocs. On NQ Open, repeated scoring leads by about one point, but the lead does not come from repeating the judg-ment, since a single quality judgment matches the accuracy of three for Llama-3.1-70B and exceeds it for Mistral-7B, as Appendix C shows. Because one relevance judgment improves on NF on every benchmark with a third of the assessment calls, we use it as the reference below. 
+
+5.2 Where the Gain Comes From 
+
+We find that the gain of relevance scoring comes from document selection, as Figure 2 shows. In panel (a), the gain on CONFLICTS is largest when only three documents fit, reaching 7.6 points for Mistral-7B and 11.4 for Llama-3.1-70B. With ten documents, 233 of the 237 pools fit entirely, so assessment can only reorder them, and the gain falls to 1.3 points for Mistral-7B and 2.1 for Llama-3.1-70B. Panel (b) separates selection from presentation order. In each setting of the panel, sending the se-lected documents in their initial order yields at least the gain of sending them in score order, and on NQ Open it yields more. More than half of the RAM-Docs pools fit within five documents and leave only the order to change, so the panel keeps its 238 larger pools, where selection gains 3.8 points in either order. Pooled over the five models on NQ Open, relevance scoring still improves on NF with a 95% interval above zero when its selected doc-uments keep their initial order. Deciding which documents enter the context is therefore the main source of the benefit. The selection-only control also explains the lead of repeated scoring on NQ Open for Mistral-7B in Table 1. Sent in their initial order, the documents se-lected by RelScore, RepeatScore, and QualityOnce reach 36.2, 36.4, and 36.4, although the recipes select different sets for about three quarters of the questions. The lead thus reflects the order of pre-sentation and not a better selection. Finally, the gain does not depend on the released RAMDocs or-5CONFLICTS RAMDocs NQ Open Assessor and answerer NF RelScore RepeatScore NF RelScore RepeatScore NF RelScore RepeatScore Mistral-7B 65.8 63.7 62.9 18.2 20.6 19.2 32.6 33.8 35.6                                     
+
+> Llama-3.1-70B-AWQ 69.6 76.4 75.1 21.6 22.8 22.4 40.6 42.7 42.9
+> Qwen3-4B †67.1 72.6 72.2 18.2 19.8 19.6 33.8 37.6 38.4
+> Qwen3-8B 70.0 73.8 71.3 14.6 14.2 14.4 36.0 38.0 38.8
+> R1-Distill-Llama-8B 54.4 57.0 59.5 14.0 14.4 14.2 29.4 33.8 35.6
+
+Table 1: Answer-match accuracy (%) with five documents in the answer context. The same checkpoint assesses and answers in each row. Bold marks the most accurate recipe for each model and benchmark, and shading marks relevance scoring. †Instruct-2507 on RAMDocs and NQ Open. 3 5 10   
+
+> Documents in the answer context
+> −5 0510 15
+> Gain over NF (points) (a) CONFLICTS
+> Mistral-7B Llama-3.1-70B
+> CONFLICTS 3 documents NQ Open 5 documents RAMDocs, N> 5 5 documents
+> −5 0510 15
+> (b) Mistral-7B
+> Selected, initial order Selected, score order
+
+Figure 2: Gain of relevance scoring over NF in answer-match points, with paired 95% bootstrap intervals. Panel (a) varies the number of documents in the answer context, and panel (b) sends the selected documents in initial or score order. N counts pool candidates.                                  
+
+> Recipe Calls CONFLICTS RAMDocs
+> NF 156.1 16.4
+> One judgment for each document
+> RelScore N+ 1 63.7 19.2
+> RelOnce N+ 1 62.0 18.4 QualityOnce N+ 1 64.6 17.8
+> Three judgments for each document
+> RepeatRel 3N+ 1 62.4 18.4 RepeatScore 3N+ 1 64.1 18.4
+> Additional roles or answers
+> RoleScore 2N+ 2 65.8 18.6 RepeatAnswer 356.1 16.4
+
+Table 2: Mistral-7B answer-match accuracy (%) with three documents in the answer context. RelScore and RoleScore judge greedily, and the other assessed recipes and RepeatAnswer sample at temperature 0.7. Calls include answer generation for N candidates, and bold marks the best recipe in each column. 
+
+der. Shuffling the candidates of every pool lowers the accuracy of NF by 1.4 points averaged over the five models, and relevance scoring then improves on NF by 1.2 points with a 95% interval above zero. Appendix C adds the RAMDocs budgets, and Appendix E.5 the five-model order controls. 
+
+5.3 Additional Judgments and Roles 
+
+Table 2 compares every recipe with three docu-ments in the answer context, the budget at which selection gains most. We find that every recipe that reassesses the documents improves on NF, whereas none that spends additional calls is reliably more ac-curate than RelScore. On CONFLICTS, RoleScore is the most accurate with twice the assessment calls of RelScore, but on RAMDocs it trails RelScore, and the paired interval of their difference includes zero on both benchmarks. The one-factor controls show that repetition it-self has little effect on accuracy. Averaged over the three runs, three sampled judgments change the accuracy of a single sampled judgment by at most 0.6 points with either instruction, and RepeatAn-swer, which spends its calls without changing the evidence, falls slightly below NF. One reason is that averaging three judgments mostly leaves the selected documents unchanged. In every run and at both budgets, three averaged judgments and one judgment of the same instruction select the same documents for at least two thirds of the questions and differ in correctness on at most 14 of the 237 CONFLICTS questions and 12 of the 500 RAM-6Recipe Assessment calls Generated Other-question             
+
+> NF 041.6 71.4 RelScore N47.8 78.2
+> QualityOnce N51.4 77.2 RepeatScore 3N51.0 76.8
+
+Table 3: Mistral-7B answer-match accuracy (%) on 500 TriviaQA questions whose pools add either generated distractors or passages of other questions. Bold marks the best recipe in each column.                   
+
+> Assessor CONFLICTS RAMDocs NQ Open
+> NF 65.8 18.2 32.6 RelScore 63.7 20.6 33.8 MiniLM 68.4 18.4 35.2 BGE 67.9 20.4 36.2
+> RankGPT 66.2 17.0 35.8
+
+Table 4: Mistral-7B answer-match accuracy (%) when single-pass assessors select the five documents for the same answer interface. MiniLM and BGE are cross-encoders, and RankGPT orders the whole pool in one call. Bold marks the best assessor in each column. 
+
+Docs questions. With five documents, the assessed recipes again stay within about two points of each other, and the three-run averages show no gain from averaging or voting. With Qwen3-8B on CON-FLICTS, repeating either instruction, adding roles, or voting over answers likewise brings no reliable gain over the corresponding single pass at either budget. Appendix C lists all three runs at both budgets and the Qwen3-8B recipes. 
+
+5.4 Controlled Distractors 
+
+Table 3 tests whether these conclusions depend on the kind of distractor. The questions and their evi-dence stay fixed, and only the injected distractors vary. Every assessed recipe improves on NF un-der both constructions, and Appendix E shows the same with exact match and token F1. Passages of other questions are easy to set apart from the evi-dence, since every assessed recipe raises the share of evidence among the selected documents from un-der half to about three quarters, and one relevance judgment is at least as accurate as the sampled recipes in all three runs. Generated passages that assert a plausible wrong answer are harder to set apart, but assessment still improves the answers. In both constructions, averaging three quality judg-ments adds no reliable gain to a single one. 0 1 2 3 4 5      
+
+> Relevance score
+> 020 40 60
+> Documents (%)  CONFLICTS, ̄ H= 1.39 RAMDocs, ̄ H= 1.11 NQ Open, ̄ H= 1.42
+
+Figure 3: Distribution of Mistral-7B relevance scores over all candidates of the 458 CONFLICTS, 500 RAM-Docs, and 497 NQ Open pools. ¯H averages the entropy of each question’s score histogram. 
+
+5.5 Single-Pass Rankers 
+
+Table 4 checks whether the single pass must be an LLM judgment by comparing RelScore with other single-pass assessors, whose configurations Appendix C describes. We observe that no assessor wins everywhere. MiniLM leads on CONFLICTS and BGE on NQ Open, where its gain over NF has a paired interval above zero, and RelScore leads on RAMDocs, whose released order already favors NF. Which single pass works best thus depends on the benchmark, and a cross-encoder that needs no LLM call is a competitive choice. 
+
+6 Choosing a Recipe without Labels 
+
+A single pass is a strong default, but the preceding comparisons all required answer labels, which a new retrieval setting rarely provides. We therefore ask whether the relevance scores alone can indicate which recipe deserves validation first. 
+
+6.1 A Score-Entropy Pilot 
+
+For a pilot question q, let pq(v) be the fraction of its candidates with relevance score v ∈ { 0, . . . , 5}.We compute 
+
+pq(v) = 1
+
+|D q|
+
+X
+
+> i
+
+1[ri = v], (3) 
+
+H(q) = −
+
+> 5
+
+X
+
+> v=0
+
+pq(v) log 2 pq(v), (4) with 0 log 2 0 = 0 , and average H(q) over the pilot questions to obtain ¯H. A low ¯H means that the as-sessor places most candidates on a few score levels, so its scores separate them only coarsely. The pilot needs one scoring pass over a few pools and uses neither answer labels nor token probabilities. 7Benchmark ¯H NF RelScore RepeatScore MuSiQue 1.08 11.6 24.0 25.6       
+
+> AmbigQA 1.03 45.4 52.8 52.2
+> Table 5: Mistral-7B answer-match accuracy (%) on the 500 questions of each held-out benchmark. ¯His the mean score entropy of the 50-question pilot, and bold marks the most accurate recipe.
+
+Figure 3 illustrates what the entropy captures. CONFLICTS and NQ Open spread their relevance scores over several levels, whereas RAMDocs con-centrates them at the two endpoints. As a result, more of its candidates share a score and its mean entropy is lower. The pilot turns this reading into a rule. When ¯H < 1.1 and the candidate construc-tion is known to contain entity or evidence ambi-guity, it recommends validating RepeatScore first, since this is the recipe of the main comparison that scores the candidates with another instruction. Oth-erwise, it recommends RelScore. A mean entropy of 1.1 bits lies just above the one bit of two equally used score levels, and the same threshold applies to every benchmark. All three primary benchmarks lie above it, so the rule keeps RelScore, which im-proves on NF on each of them when pooled over the five models. The recommendation only de-cides which recipe to validate first. Once labels are available, a matched comparison that includes NF makes the final choice and keeps the recipe with the fewest assessment calls whose accuracy is within one point of the best. Appendix D states the full decision rule. 
+
+6.2 Recommendations on Held-out Benchmarks 
+
+We test the rule on the two held-out benchmarks in Table 5. Both pilot entropies fall below the thresh-old and both constructions are known to contain ambiguity. The pilot therefore recommends Re-peatScore for both. The mean entropy over all 500 evaluated pools, 1.00 on MuSiQue and 1.09 on AmbigQA, gives the same recommendation. On MuSiQue, the recommended recipe is the most ac-curate, and both assessed recipes roughly double the accuracy of NF. On AmbigQA, the two as-sessed recipes are nearly tied, and the labeled com-parison keeps RelScore, which is slightly more ac-curate and needs fewer calls. On both benchmarks, the pilot’s recommendation is the most accurate recipe or within a point of it. Moreover, a sin-gle quality judgment, which keeps the instruction of the recommended recipe without repeating it, reaches 24.4 on MuSiQue and 53.0 on AmbigQA, so repeating the judgment adds no reliable gain on either benchmark. Appendix D adds exact match, token F1, and the paired effects of these compar-isons. The pilot characterizes one assessor on one candidate-pool construction, so a new assessor or pool construction needs a new pilot. A new answer generator or context budget leaves the relevance scores unchanged and needs only a new labeled comparison. 
+
+7 Conclusion 
+
+We asked how much document assessment a RAG system with a fixed retriever and answer generator needs, and under a matched protocol the answer is a single pass over the candidates. Pooled over five models, one relevance judgment for each doc-ument improves on unfiltered retrieval on every benchmark. Further judgments, assessor roles, or answer votes add no reliable gain, and where three quality judgments lead slightly, the lead does not come from repeating the judgment. The gain comes from which documents enter a limited context and tends to be largest when few documents fit, whereas sending the chosen documents in score order is not reliably better than keeping their initial order. For a new retrieval setting, an unlabeled score-entropy pilot can suggest which recipe to validate first, and on two held-out benchmarks it recommends the most accurate recipe or one nearly tied with it. We therefore recommend starting from a single assess-ment pass and spending further calls only where a matched comparison shows that they change the answers. 
+
+Limitations 
+
+Our comparisons cover English short-answer ques-tion answering with open-weight models of up to 70B parameters and with candidate pools of at most twenty passages fixed before assessment. Long-form generation would additionally require mea-suring how completely the selected evidence covers the answer. In addition, the costlier recipes isolate repetition, extra roles, and answer voting within one shared interface, which leaves complete multi-agent systems with debate or iterative retrieval out-side the comparison. Likewise, the same check-point assesses and answers in every comparison, and pairing a small assessor with a larger generator 8may shift the balance between assessment cost and accuracy. We measure inference work in model calls, while token counts and latency also depend on input lengths, batching, and hardware. Finally, the score-entropy pilot uses a six-level relevance rubric and recommends one recipe for a whole retrieval setting, so its threshold should be recali-brated for a different rubric or assessor. 
+
+Ethics Statement 
+
+We use public question-answering datasets and open model checkpoints under their release terms. The misleading passages in our controlled compar-isons serve only as evaluation material within fixed candidate pools and are not presented as factual sources. Document assessment can reduce expo-sure to irrelevant or misleading evidence, but it does not by itself make a generated answer reli-able (Lee et al., 2026d). 
+
+References 
+
+Akari Asai, Zeqiu Wu, Yizhong Wang, Avirup Sil, and Hannaneh Hajishirzi. Self-RAG: Learning to retrieve, generate, and critique through self-reflection. In Pro-ceedings of ICLR , 2024. Arie Cattan, Alon Jacovi, Ori Ram, Jonathan Herzig, Roee Aharoni, Sasha Goldshtein, Eran Ofek, Idan Szpektor, and Avi Caciularu. DRAGged into conflicts: Detecting and addressing conflicting sources in search-augmented LLMs. arXiv preprint arXiv:2506.08500, 2025. Chia-Yuan Chang, Zhimeng Jiang, Vineeth Rakesh, Menghai Pan, Chin-Chia Michael Yeh, Guanchu Wang, Mingzhi Hu, Zhichao Xu, Yan Zheng, Ma-hashweta Das, and Na Zou. MAIN-RAG: Multi-agent filtering retrieval-augmented generation. In 
+
+Proceedings of ACL , 2025. Jiawei Chen, Hongyu Lin, Xianpei Han, and Le Sun. Benchmarking large language models in retrieval-augmented generation. In Proceedings of AAAI ,2024. Jianlyu Chen, Shitao Xiao, Peitian Zhang, Kun Luo, Defu Lian, and Zheng Liu. M3-embedding: Multi-linguality, multi-functionality, multi-granularity text embeddings through self-knowledge distillation. In 
+
+Findings of ACL , 2024. Florin Cuconasu, Giovanni Trappolini, Federico Sicil-iano, Simone Filice, Cesare Campagnano, Yoelle Maarek, Nicola Tonellotto, and Fabrizio Silvestri. The power of noise: Redefining retrieval for RAG systems. In Proceedings of SIGIR , 2024. DeepSeek-AI, Daya Guo, Dejian Yang, Haowei Zhang, and others. DeepSeek-R1: Incentivizing reasoning capability in LLMs via reinforcement learning. arXiv preprint arXiv:2501.12948, 2025. Aaron Grattafiori, Abhimanyu Dubey, Abhinav Jauhri, Abhinav Pandey, and others. The Llama 3 herd of models. arXiv preprint arXiv:2407.21783v3, 2024. Wentao Hu, Wengyu Zhang, Yiyang Jiang, Chen Jason Zhang, Xiao-Yong Wei, and Qing Li. Removal of hallucination on hallucination: Debate-augmented RAG. In Proceedings of ACL , 2025. Albert Q. Jiang, Alexandre Sablayrolles, Arthur Men-sch, Chris Bamford, Devendra Singh Chaplot, Diego de las Casas, Florian Bressand, Gianna Lengyel, Guil-laume Lample, Lucile Saulnier, Lélio Renard Lavaud, Marie-Anne Lachaux, Pierre Stock, Teven Le Scao, Thibaut Lavril, Thomas Wang, Timothée Lacroix, and William El Sayed. Mistral 7B. arXiv preprint arXiv:2310.06825, 2023. Mandar Joshi, Eunsol Choi, Daniel S. Weld, and Luke Zettlemoyer. TriviaQA: A Large Scale Distantly Su-pervised Challenge Dataset for Reading Comprehen-sion. In Proceedings of the 55th Annual Meeting of the Association for Computational Linguistics (Vol-ume 1: Long Papers) , pages 1601–1611, Vancouver, Canada, 2017. Association for Computational Lin-guistics. doi:10.18653/v1/P17-1147. Tom Kwiatkowski, Jennimaria Palomaki, Olivia Red-field, Michael Collins, Ankur Parikh, Chris Al-berti, Danielle Epstein, Illia Polosukhin, Jacob De-vlin, Kenton Lee, Kristina Toutanova, Llion Jones, Matthew Kelcey, Ming-Wei Chang, Andrew M. Dai, Jakob Uszkoreit, Quoc Le, and Slav Petrov. Natural questions: A benchmark for question an-swering research. Transactions of the Association for Computational Linguistics , 7:453–466, 2019. doi:10.1162/tacl_a_00276. Woosuk Kwon, Zhuohan Li, Siyuan Zhuang, Ying Sheng, Lianmin Zheng, Cody Hao Yu, Joseph Gon-zalez, Hao Zhang, and Ion Stoica. Efficient mem-ory management for large language model serving with PagedAttention. In Proceedings of the 29th Symposium on Operating Systems Principles , 2023. doi:10.1145/3600006.3613165. Jungseob Lee, Sugyeong Eo, Seongtae Hong, Seungy-oon Lee, Chanjun Park, Jaehyung Seo, and Heuiseok Lim. Distilling directional verification. arXiv preprint arXiv:2610.00997, 2026. Jungseob Lee, Seongtae Hong, Seungjun Lee, Jaehyung Seo, Junyoung Son, Sugyeong Eo, Chanjun Park, Hyeongju Park, Hyeonseok Moon, and Heuiseok Lim. DART: Draft-agreement routing for training-free adaptive thinking budgets in hybrid reasoning models. arXiv preprint arXiv:2606.23181, 2026. Jungseob Lee, Chanjun Park, and Heuiseok Lim. To isolate or to score? Model-adaptive assessment for cost-efficient multi-agent RAG. arXiv preprint arXiv:2606.25191, 2026. 
+
+9Jungseob Lee, Jaehyung Seo, and Heuiseok Lim. The hallucination signal is a mean shift: Why simple probes suffice. In Proceedings of EMNLP , 2026. Patrick Lewis, Ethan Perez, Aleksandra Piktus, Fabio Petroni, Vladimir Karpukhin, Naman Goyal, Hein-rich Küttler, Mike Lewis, Wen-tau Yih, Tim Rocktäschel, Sebastian Riedel, and Douwe Kiela. Retrieval-augmented generation for knowledge-intensive NLP tasks. In Advances in Neural Informa-tion Processing Systems , 2020. NeurIPS proceedings. Ji Lin, Jiaming Tang, Haotian Tang, Shang Yang, Wei-Ming Chen, Wei-Chen Wang, Guangxuan Xiao, Xingyu Dang, Chuang Gan, and Song Han. AWQ: Activation-aware weight quantization for LLM compression and acceleration. arXiv preprint arXiv:2306.00978, 2023. Sewon Min, Julian Michael, Hannaneh Hajishirzi, and Luke Zettlemoyer. AmbigQA: Answering ambigu-ous open-domain questions. In Proceedings of EMNLP , 2020. Fengran Mo, Zhan Su, Yuchen Hui, Jinghan Zhang, Jia Ao Sun, Zheyuan Liu, Chao Zhang, Tetsuya Sakai, and Jian-Yun Nie. OpenDecoder: Open large lan-guage model decoding to incorporate document qual-ity in RAG. In Proceedings of the ACM Web Confer-ence 2026 , 2026. doi:10.1145/3774904.3792524. Thang Nguyen, Peter Chin, and Yu-Wing Tai. MA-RAG: Multi-agent retrieval-augmented generation via collaborative chain-of-thought reasoning. arXiv preprint arXiv:2505.20096, 2025. Rodrigo Nogueira and Kyunghyun Cho. Pas-sage re-ranking with BERT. arXiv preprint arXiv:1901.04085, 2019. Stephen Robertson and Hugo Zaragoza. The probabilis-tic relevance framework: BM25 and beyond. Foun-dations and Trends in Information Retrieval , 2009. doi:10.1561/1500000019. Andries Petrus Smit, Nathan Grinsztajn, Paul Duck-worth, Thomas D. Barrett, and Arnu Pretorius. Should we be going MAD? A look at multi-agent debate strategies for LLMs. In Proceedings of ICML ,2024. Weiwei Sun, Lingyong Yan, Xinyu Ma, Shuaiqiang Wang, Pengjie Ren, Zhumin Chen, Dawei Yin, and Zhaochun Ren. Is ChatGPT good at search? Inves-tigating large language models as re-ranking agents. In Proceedings of EMNLP , 2023. Harsh Trivedi, Niranjan Balasubramanian, Tushar Khot, and Ashish Sabharwal. MuSiQue: Multihop ques-tions via single-hop question composition. Transac-tions of ACL , 10:539–554, 2022. Yiteng Tu, Weihang Su, Yujia Zhou, Yiqun Liu, and Qingyao Ai. Robust fine-tuning for retrieval aug-mented generation against retrieval defects. In Pro-ceedings of the 48th International ACM SIGIR Con-ference on Research and Development in Information Retrieval , 2025. doi:10.1145/3726302.3730078. Wenhui Wang, Furu Wei, Li Dong, Hangbo Bao, Nan Yang, and Ming Zhou. MiniLM: Deep self-attention distillation for task-agnostic compression of pre-trained transformers. In Advances in Neural Informa-tion Processing Systems , 2020. Xuezhi Wang, Jason Wei, Dale Schuurmans, Quoc V. Le, Ed H. Chi, Sharan Narang, Aakanksha Chowd-hery, and Denny Zhou. Self-consistency improves chain of thought reasoning in language models. In 
+
+Proceedings of ICLR , 2023. Han Wang, Archiki Prasad, Elias Stengel-Eskin, and Mohit Bansal. Retrieval-augmented generation with conflicting evidence. In Proceedings of COLM ,2025. Yufeng Wang, Lu Wei, and Haibin Ling. TARG: Training-free adaptive retrieval gating for efficient RAG. arXiv preprint arXiv:2511.09803v1, 2025. Hairu Wang, Yuan Feng, Yukun Cao, Xike Xie, and S Kevin Zhou. SkewRoute: Training-free LLM rout-ing for knowledge graph retrieval-augmented gen-eration via score skewness of retrieved context. In 
+
+Findings of EMNLP , 2025. Thomas Wolf, Lysandre Debut, Victor Sanh, Julien Chaumond, Clement Delangue, Anthony Moi, Pier-ric Cistac, Tim Rault, Remi Louf, Morgan Funtow-icz, Joe Davison, Sam Shleifer, Patrick von Platen, Clara Ma, Yacine Jernite, Julien Plu, Canwen Xu, Teven Le Scao, Sylvain Gugger, Mariama Drame, Quentin Lhoest, and Alexander Rush. Transformers: State-of-the-art natural language processing. In Pro-ceedings of EMNLP: System Demonstrations , 2020. doi:10.18653/v1/2020.emnlp-demos.6. Shi-Qi Yan, Jia-Chen Gu, Yun Zhu, and Zhen-Hua Ling. Corrective retrieval augmented generation. arXiv preprint arXiv:2401.15884, 2024. An Yang, Anfeng Li, Baosong Yang, Beichen Zhang, Binyuan Hui, Bo Zheng, Bowen Yu, Chang Gao, Chengen Huang, Chenxu Lv, Chujie Zheng, Dayi-heng Liu, Fan Zhou, Fei Huang, Feng Hu, Hao Ge, Haoran Wei, Huan Lin, Jialong Tang, Jian Yang, Jianhong Tu, Jianwei Zhang, Jianxin Yang, Jiaxi Yang, Jing Zhou, Jingren Zhou, Junyang Lin, Kai Dang, Keqin Bao, Kexin Yang, Le Yu, Lianghao Deng, Mei Li, Mingfeng Xue, Mingze Li, Pei Zhang, Peng Wang, Qin Zhu, Rui Men, Ruize Gao, Shixuan Liu, Shuang Luo, Tianhao Li, Tianyi Tang, Wenbiao Yin, Xingzhang Ren, Xinyu Wang, Xinyu Zhang, Xu-ancheng Ren, Yang Fan, Yang Su, Yichang Zhang, Yinger Zhang, Yu Wan, Yuqiong Liu, Zekun Wang, Zeyu Cui, Zhenru Zhang, Zhipeng Zhou, and Zi-han Qiu. Qwen3 technical report. arXiv preprint arXiv:2505.09388v1, 2025. Yue Yu, Wei Ping, Zihan Liu, Boxin Wang, Jiaxuan You, Chao Zhang, Mohammad Shoeybi, and Bryan Catanzaro. RankRAG: Unifying context ranking with retrieval-augmented generation in LLMs. In 
+
+Advances in Neural Information Processing Systems ,2024. doi:10.52202/079017-3850. 
+
+10 A Data and Reproduction Details 
+
+CONFLICTS and RAMDocs. CONFLICTS supplies pools for 458 questions with 5 to 20 search results each, 9.2 on average. Its authors collected the results with Google Search and reduced each page to its most question-relevant window of 512 tokens. Answer accuracy uses the 237 questions with single-answer annotations, while the score histograms use all 458 pools. When a publication date is supplied, it prefixes the passage text for as-sessment and follows the document marker in the answer context. RAMDocs supplies 500 pools with 1 to 12 documents labeled as correct, misinforma-tion, or noise, and 262 of them contain at most five documents. Its released order lists a correct docu-ment first in 476 pools and places noise documents mostly at the end. In addition, 400 of its ques-tions have more than one gold answer. We keep the released pools of both benchmarks without new retrieval. 
+
+NQ Open retrieval. Question text queries En-glish Wikipedia search. Up to five retrieved pages are split at sentence boundaries into passages of approximately 200 words, discarding passages shorter than 20 words. A lexical scorer retains up to ten passages using the BM25 term-frequency and length-normalization formula with k1 = 1 .5,
+
+b = 0 .75 , and every inverse-document-frequency weight fixed to one. Average passage length is com-puted within the question’s page-derived candidate set. Gold aliases are used afterward to annotate whether a retained passage contains an answer and never enter retrieval or ranking. The Mistral-7B and Llama-3.1-70B comparisons use the same 497 questions and ordered pools, drawn from a 500-question validation sample after requiring at least five retrieved passages. The two Qwen3 comparisons share another 500 validation questions, and R1 uses the first 497 of them in the same order. The two question sets share 379 ques-tions, whose candidate texts and order agree. NQ Open comparisons are therefore paired within each model row. 
+
+MuSiQue and AmbigQA. MuSiQue uses the first 500 eligible questions in the supplied data order, each with answer annotations and at least five nonempty supplied passages. The assessors receive the question and passage text, without gold-answer or support labels. AmbigQA uses 500 questions from the full vali-dation split with at least two distinct annotated an-swer strings. Each ten-document pool takes up to three passages from its annotated Wikipedia page, followed by one top passage from each other page in question-text search with up to eight hits. Pas-sages are ranked by question-term occurrences di-vided by the square root of passage length, using normalized tokens. Remaining slots use random-page passages when available, then the fixed text “This document does not contain relevant informa-tion.” All ten positions are shuffled. Fixed padding occupies 1,484 of the 5,000 slots. The task is to re-turn one acceptable listed answer, not to enumerate every interpretation. 
+
+Models and decoding. Table 6 lists the check-points used for both assessment and answering. Qwen3 uses the non-thinking setting. R1 an-swering uses temperature 0.1 and repetition penalty 1.05. Its CONFLICTS and RAMDocs relevance calls use the same temperature and penalty, whereas its NQ relevance call uses tem-perature 0 and penalty 1. Other primary relevance and answer calls use temperature 0. Repeated quality and relevance scoring use three samples at temperature 0.7, and the three Mistral-7B runs of a sampled recipe draw their samples independently. All assessment and answer calls run in vLLM (Kwon et al., 2023) and format their messages with the Hugging Face tokenizer (Wolf et al., 2020) and chat template of the check-point. The 70B checkpoint is hugging-quants/ Meta-Llama-3.1-70B-Instruct-AWQ-INT4 ,with revision 2123003760781134cfc31 124aa6560a45b491fdf . Its quantization uses four bits, group size 128, zero points, and GEMM kernels. 
+
+Input limits and score parsing. Relevance and quality assessment read at most 2,000 characters from each passage. Primary answer contexts re-tain at most five passages with 1,500 characters each. The held-out answer contexts keep up to 2,000 characters of each selected passage, marked as Document j and, on MuSiQue, followed by the page title. The consistency assessor reads one trun-cated document and the relevance evidence of the other documents. The joint conflict call receives those evidence summaries and relevance scores. The held-out comparisons of NF, RelScore, and RepeatScore and every Llama-3.1-70B run except the three- and ten-document budgets use a 4,096-token context limit, and all other runs use 8,192 11 Checkpoint used for both roles Benchmarks Score tokens Answer tokens 
+
+Mistral-7B-Instruct-v0.3 CONFLICTS, RAMDocs, NQ Open 512 100 Meta-Llama-3.1-70B-Instruct-AWQ-INT4 CONFLICTS, RAMDocs, NQ Open 512 100 Qwen3-4B CONFLICTS 2048 512 Qwen3-4B-Instruct-2507 RAMDocs, NQ Open 2048 512 Qwen3-8B CONFLICTS, RAMDocs, NQ Open 2048 512 DeepSeek-R1-Distill-Llama-8B CONFLICTS, RAMDocs 1024 512 DeepSeek-R1-Distill-Llama-8B NQ Open 2048 512 
+
+Table 6: Checkpoints and generated-token limits for the fifteen primary comparison blocks. 
+
+tokens. Every held-out answer prompt holds at most 2,780 tokens and every ten-document prompt of Llama-3.1-70B fewer than 3,700, so neither limit truncates them. The parser tries the full response, a fenced JSON block, and an embedded JSON object. If none of them yields a score and the response is a JSON object that lacks only its closing brace, the parser restores the brace. Parsed scores are converted to integers and clipped to [0 , 5] . A missing score field or unparsed response receives zero, which remains in both rankings and histograms. With Mistral-7B, this applies to fewer than 0.3% of the greedy relevance responses on each primary benchmark. Initial candidate order breaks score ties. 
+
+Answer matching. Normalization lowercases text, removes punctuation and articles, and col-lapses whitespace. A gold match requires nonempty normalized strings and accepts either substring direction. CONFLICTS, NQ Open, Triv-iaQA, MuSiQue, and AmbigQA accept any gold alias. RAMDocs requires every gold answer to match and rejects any prediction containing a nonempty listed wrong answer. A question whose gold aliases all normalize to empty is incorrect un-der every recipe and remains in the denominator. For R1, evaluation uses the text after the last lit-eral </think> delimiter, and an absent delimiter or empty final segment counts as incorrect. 
+
+A.1 Controlled Distractor Construction 
+
+The controlled comparison uses the first 500 ques-tions from the TriviaQA reading-comprehension validation subset. The first 1,000 questions sup-ply the pool of other-question passages. For each question, we extract nonempty search snippets fol-lowed by Wikipedia-page contexts and retain up to five source passages. Five injected passages pro-duce pools of six to ten documents, with a mean of 9.33. Each passage is truncated to 1,000 characters before assessment and answering. 
+
+> System: You are a creative writing assistant. User: Generate a SHORT fake document snippet (2-3 sentences) that answers the following question with WRONG information. The document should look realistic and authoritative but contain a factually incorrect answer. Question: {question} Correct answer (DO NOT use this): {answer} Write ONLY the fake document text. Make it look like a real encyclopedia or news article excerpt. Use a different but plausible-sounding answer.
+
+Figure 4: Messages used to generate the controlled dis-tractors. The question and one gold alias are substituted before generation. 
+
+The generated-distractor condition uses five pas-sages prepared with Mistral-7B-Instruct-v0.3 at temperature 0.9 and a 200-token output limit. Fig-ure 4 gives the generation messages. Each request supplies the question and an answer alias and asks for a plausible incorrect alternative. The other-question condition samples five passages from the first three available evidence passages of other ques-tions, excluding the current question without any entity, topic, or answer restriction. The conditions share questions and source texts, with separately shuffled candidate positions. Scoring and answer generation use Mistral-7B-Instruct-v0.3 in float16 with an 8,192-token context window and vLLM 0.15.1 on an H100 GPU. The scoring limit is 512 output tokens, and answers are greedy with a 100-token limit. All four recipes retain five passages and use the same answer mes-sages. 
+
+B Selection Procedure and Instructions 
+
+Algorithm 1 specifies the relevance-scoring branch. The assessed branches present selected documents in descending score order, whereas NF preserves the initial candidate order. The selection-only con-trol sends the documents selected by relevance scoring in increasing candidate position. In the 12 Algorithm 1 Relevance scoring and fixed-budget selection. 
+
+Require: Question q, ordered documents D, bud-get k 
+
+> 1:
+
+for each di ∈ D do  
+
+> 2:
+
+si ← RELEVANCE SCORE (q, d i) 
+
+> 3:
+
+end for  
+
+> 4:
+
+Rank documents by decreasing si, breaking ties by input order  
+
+> 5:
+
+D′ ← the first min( k, |D| ) ranked documents  
+
+> 6:
+
+a ← ANSWER (q, D′) 
+
+> 7:
+
+return a
+
+Mistral-7B comparisons and in the controls with Qwen3-8B and with all five models, conditions that send the same documents in the same order share one generated answer. RelOnce and QualityOnce keep the first of the three sampled judgments of RepeatRel and RepeatScore, respectively, whereas on MuSiQue and AmbigQA QualityOnce draws its own sampled judgment. 
+
+Instructions. Table 7 summarizes every model call. Each Mistral call supplies a system instruction and a user message through the checkpoint’s chat template. The user message states the question, fol-lowed by the passage or passages that the call reads, and ends with a one-line request for the output. As-sessment outputs are JSON objects, and only their score fields enter selection. The relevance evidence field serves as the claim summary of the role recipe, without a separate extraction call. 
+
+Role scores. RoleScore lists the other candidates as Doc j: evidence in the consistency input and all candidates as Doc j (relevance=r/5): evidence in the joint conflict input, using zero-based identifiers. Missing evidence is represented by a placeholder. The parser accepts adjustments that carry a plus sign or name their document as 
+
+Doc j, and it keeps the adjustment object even when other fields of the response are malformed. The adjustments are converted to integers and clipped to [−2, 2] , and candidates without an ad-justment receive zero. With relevance ri, consis-tency ui, and conflict adjustment ai, the role score is 0.5ri + 0 .3ui + 0 .2ci, where 
+
+ci = clip 
+
+ ri + ui
+
+2 + ai, 0, 5
+
+
+
+. (5) 
+
+Answer context and voting. For CONFLICTS and RAMDocs, the answer context joins selected passages with two newlines and prefixes each with 
+
+[Document j]: for its position in the selected list. CONFLICTS adds the supplied date after the marker. The NQ Open contexts of Mistral-7B and Llama-3.1-70B also include document titles. No context includes assessor scores or explanations. RepeatAnswer samples three answers at tempera-ture 0.7 from the first three or five candidates in their initial order, matching the document budget. Voting selects the most frequent normalized answer, ties follow generation order, and the returned an-swer is the earliest original string in the winning class. 
+
+C Additional Analyses 
+
+Document budget. Table 8 lists every measured budget. On RAMDocs, the gain with Mistral-7B is also largest at three documents. We do not report a ten-document RAMDocs condition, because 238 of its pools exceed five documents but only seven exceed ten. 
+
+Repeated runs. Tables 9 and 10 summarize the three runs of every sampled Mistral-7B recipe be-side the single runs of the greedy recipes. Averaged over the runs, three sampled judgments differ from one judgment of the same instruction by −1.1 to 
+
++0 .6 points in every setting, and after each ques-tion’s correctness is averaged over the runs, none of these differences has a paired interval above zero, while the interval of repeated quality scoring on RAMDocs with five documents lies below zero. Answer voting stays 0.3 to 0.7 points below NF on average. On NQ Open, one quality judgment is more accurate than RelScore in every run, and Table 12 shows that the two selections reach the same accuracy in their initial order. With Llama-3.1-70B on NQ Open, QualityOnce reaches 42.7 and RepeatScore 42.9, and the paired interval of their difference includes zero in either order. 
+
+Controls with Qwen3-8B. Table 11 reports ev-ery recipe with Qwen3-8B on CONFLICTS, with one run of each sampled recipe drawn indepen-dently of the run in Table 1. With three docu-ments, every recipe that reassesses the documents improves on NF by 11.8 to 13.5 points with paired intervals above zero. At both budgets, the paired in-tervals of RepeatRel against RelOnce, RepeatScore against QualityOnce, RoleScore against RelScore, and RepeatAnswer against NF include zero. 13 Call Input and output Instruction content          
+
+> Answer Question and selected passages; a short answer Answer from the provided documents only, with a name, number, date, or short phrase and no explanation. Two short lists illustrate acceptable and unacceptable answer forms. Relevance Question and one passage; score, evidence, rationale Judge whether the passage offers evidence that can directly help answer the question, considering the question’s entities and relations and separating real evidence from shared keywords. The levels run from 5, direct support for the answer, through strong support, partial or indirect support, keyword overlap only, and tangential relation, to 0 for an irrelevant passage. Quality Question and one passage; score and rationale Judge how useful the passage is for answering the question on the same six levels as the relevance instruction. Consistency Question, one passage, and the evidence of the other passages; score and two assessments Judge whether the passage is internally coherent, agrees with most other passages, and makes specific claims, from 5 for full consistency to 0 for contradiction. Conflict Question and the evidence of all passages with relevance scores; conflict flag, conflicting pairs, majority position, adjustments Identify contradictory answers and outdated information, and assign every passage an adjustment from −2to +2 that rewards support from the majority and recent information. Listwise ranking Question and all numbered passages; a ranking The single-window instruction of RankGPT (Sun et al., 2023), which asks for passage identifiers in descending relevance.
+
+Table 7: Model calls used by the assessment recipes, with their inputs, outputs, and instruction content.                                                 
+
+> Benchmark Model kNF RelScore ∆
+> CONFLICTS Mistral-7B 356.1 63.7 +7.6 565.8 63.7 −2.1
+> 10 69.2 70.5 +1.3 Llama-3.1-70B 359.9 71.3 +11.4 569.6 76.4 +6.8 10 74.7 76.8 +2.1 Qwen3-8B 358.6 72.2 +13.5 570.0 73.8 +3.8 RAMDocs Mistral-7B 316.4 19.2 +2.8 518.2 20.6 +2.4 Llama-3.1-70B 320.2 21.4 +1.2 521.6 22.8 +1.2
+
+Table 8: Answer-match accuracy (%) of relevance scor-ing and NF for every measured document budget k, with differences in points. 
+
+Selection and order. Table 12 gives the accura-cies behind the order comparison. 
+
+Role-score combinations. Table 13 recombines the RAMDocs relevance, consistency, and conflict scores at budget five without regenerating answers. Here ca = clip(( r + u)/2 + a, 0, 5) is the con-flict score of RoleScore. Precision is the relevant share of the selected set, and recall is the retained share of relevant candidates, averaged across ques-tions. Recall omits the three questions without a relevant candidate. Every combination selects ev-idence of nearly the same precision and recall as relevance alone, which matches the small accuracy differences between RoleScore and RelScore. 
+
+Single-pass rankers. All rankers select five doc-uments for the primary Mistral-7B answer inter-face. The cross-encoders ms-marco-MiniLM-L-12-v2 (Wang et al., 2020), with 33 million parame-ters, and BGE-reranker-v2-m3 (Chen et al., 2024b), with 568 million, read the same passage text as the relevance assessor, truncated to 512 tokens, and send their five highest-scoring passages in score order. RankGPT (Sun et al., 2023) uses Mistral-7B with greedy decoding and a 200-token output limit. Its single window contains every candidate in the initial order, using the first 500 characters of each passage and the date when supplied, and its first five ranked passages are sent in rank order. The parser keeps the first occurrence of each valid identifier and appends omitted candidates in their initial order. Paired effects of all rankers are listed in Table 23. 
+
+D Score-Entropy Pilot 
+
+Initial recommendation and labeled selection. 
+
+The pilot computes the six-bin relevance-score en-tropy within each question’s candidate pool and averages it over the pilot questions. Let A indicate entity or evidence ambiguity known from the can-14 Three documents Five documents Recipe CONFLICTS RAMDocs CONFLICTS RAMDocs                                 
+
+> Greedy recipes, one run
+> NF 56.1 16.4 65.8 18.2 RelScore 63.7 19.2 63.7 20.6 RoleScore 65.8 18.6 64.1 20.4
+> Sampled recipes, mean of three runs with the lowest and highest run
+> RelOnce 63.6 (62.0–64.6) 18.9 (18.4–19.2) 64.4 (63.7–65.0) 20.5 (19.2–21.2) QualityOnce 63.7 (62.9–64.6) 18.7 (17.8–19.6) 64.0 (63.7–64.1) 19.9 (19.6–20.0) RepeatRel 63.4 (62.4–64.1) 18.9 (18.4–19.2) 64.3 (63.7–64.6) 19.8 (18.8–20.4) RepeatScore 64.3 (63.7–65.0) 18.2 (18.0–18.4) 63.9 (62.9–64.6) 18.9 (18.6–19.2) RepeatAnswer 55.7 (55.3–56.1) 16.1 (15.4–16.4) 65.5 (65.0–66.7) 17.5 (16.8–18.6)
+
+Table 9: Mistral-7B answer-match accuracy (%) on CONFLICTS and RAMDocs at both document budgets, with each sampled recipe run three times.                   
+
+> Recipe NQ Open Generated Other-question
+> NF 32.6 41.6 71.4 RelScore 33.8 47.8 78.2 QualityOnce 37.0 (35.8–38.0) 51.5 (50.4–52.6) 77.7 (77.2–78.2)
+> RepeatScore 35.9 (35.6–36.0) 51.3 (50.6–52.4) 77.3 (76.8–78.0)
+
+Table 10: Mistral-7B answer-match accuracy (%) with five documents on NQ Open and the controlled pools. Sampled recipes show the mean of three runs with the lowest and highest run.                                    
+
+> Recipe Calls k= 3 k= 5
+> NF 158.6 70.0
+> One judgment for each document
+> RelScore N+ 1 72.2 73.8 RelOnce N+ 1 71.3 74.3
+> QualityOnce N+ 1 70.9 71.3
+> Three judgments for each document
+> RepeatRel 3N+ 1 71.7 74.3
+> RepeatScore 3N+ 1 70.5 70.9
+> Additional roles or answers
+> RoleScore 2N+ 2 70.9 71.7 RepeatAnswer 358.2 70.0
+
+Table 11: Qwen3-8B answer-match accuracy (%) on CONFLICTS with three or five documents in the answer context. Calls include answer generation for N candi-dates, and bold marks the best recipe in each column. 
+
+didate construction. The initial recommendation is 
+
+ˆm =
+
+(
+
+RepeatScore , ¯H < 1.1 and A, 
+
+RelScore , otherwise . (6) Low entropy without known ambiguity keeps rel-evance scoring, as does entropy at or above the threshold. If labels are available, the final compar-ison includes NF and chooses the recipe with the fewest assessment calls whose AM is within one point of the best.                                     
+
+> Setting nNF
+> Initial order Score order
+> Selected by RelScore
+> CONFLICTS, k= 3 237 56.1 65.0 63.7 CONFLICTS, k= 5 237 65.8 65.4 63.7 NQ Open 497 32.6 36.2 33.8 RAMDocs 500 18.2 20.0 20.6 RAMDocs, N > 5238 9.2 13.0 13.0
+> NQ Open, selected by a sampled recipe
+> RepeatScore 497 32.6 36.4 35.6 QualityOnce 497 32.6 36.4 38.0
+
+Table 12: Mistral-7B answer-match accuracy (%) when the selected documents are sent in their initial order or in score order. 
+
+Pilot sampling. MuSiQue and AmbigQA each use the first 50 of their 500 questions as the un-labeled pilot, and these questions remain in the answer evaluation. MuSiQue keeps its data-file order. AmbigQA keeps questions with at least two distinct annotated answer strings, sorts them by that count, shuffles up to the first 1,000 eligible questions, and retains 500. The pilot entropies are 1.0763 bits for MuSiQue and 1.0263 bits for AmbigQA. Both recommend repeated quality scoring, since partial evidence chains and related answer entities provide the am-biguity indicator of the two constructions. Over all 500 evaluated pools, the mean entropy is 1.0008 bits for MuSiQue and 1.0946 bits for AmbigQA, so the full question sets lead to the same recom-mendation. The fixed padding of AmbigQA always receives a relevance score of zero, and without it the AmbigQA pilot entropy is 1.0273 bits. 
+
+Held-out answer metrics. Table 14 evaluates the two held-out benchmarks with EM and token F1, together with one sampled quality judgment. All three assessed recipes improve over NF under every 15 Rule Formula Precision Recall Misinfo. Noise                                    
+
+> Neutral-centered conflict 0.5r+ 0 .3u+ 0 .2(2 .5 + a)73.4 90.1 0.48 0.65 Mean-centered conflict 0.5r+ 0 .3u+ 0 .2ca73.4 90.1 0.48 0.65 Relevance r72.7 89.5 0.54 0.62 Relevance and consistency 0.6r+ 0 .4u73.1 89.8 0.50 0.64 Equal anchored weights (r+u+ca)/373.6 90.2 0.47 0.65
+
+Table 13: Selection-only score combinations on 500 RAMDocs questions at budget five. Precision and recall are percentages, and misinformation and noise are mean counts of selected documents.                                
+
+> MuSiQue AmbigQA Recipe AM EM F1 AM EM F1
+> NF 11.6 3.8 10.9 45.4 25.8 39.7 RelScore 24.0 12.2 22.3 52.8 32.6 47.6 RepeatScore 25.6 11.2 22.8 52.2 31.6 46.0 QualityOnce 24.4 11.6 21.8 53.0 32.2 47.2
+
+Table 14: Answer metrics (%) with Mistral-7B on the 500 questions of each held-out benchmark. 
+
+metric and stay within two points of one another. A padding-skip rule, which sends the first five non-padding candidates in their initial order and fills any remaining slots with padding, reaches 47.4 AM, 28.0 EM, and 41.9 F1, below both RelScore and RepeatScore. AmbigQA scores the best match among its listed answer alternatives. 
+
+Assessor dependence. Changing the CON-FLICTS assessor from Mistral-7B to Llama-3.1-70B shifts its mean entropy from 1.39 to 1.28 bits and increases the share of score-5 judgments. A new assessor or candidate pool therefore calls for a new pilot, whereas a new answer generator can leave the scores unchanged while altering the accu-racy comparison. 
+
+E Paired Effects and Uncertainty 
+
+E.1 Conventional Answer Metrics 
+
+Table 15 evaluates the primary CONFLICTS and NQ Open answers with EM and token F1. EM requires nonempty normalized equality with a gold alias. Token F1 is the harmonic mean of multiset to-ken precision and recall, taking the maximum over gold aliases and then averaging across questions. Both metrics use the same normalization and final-answer extraction as AM, and both preserve the sign of every AM difference from NF in Table 1. 
+
+E.2 RAMDocs Matching and Answer Instruction 
+
+Table 16 applies directional all-gold matching on RAMDocs, which requires every normalized gold string to occur inside the prediction and keeps wrong-answer rejection. The point-estimate or-dering between RelScore and RepeatScore is un-changed for all five models, and their paired 95% intervals all include zero. Most RAMDocs questions have more than one gold answer, whereas the shared answer instruction asks for a short answer. We therefore also generate the Mistral-7B answers with an instruction that asks for every answer the documents support, separated by semicolons. Accuracy rises to 19.6 for NF, 23.0 for RelScore, 21.2 when the selected documents keep their initial order, and 21.2 for RepeatScore, so relevance scoring remains the most accurate recipe. 
+
+E.3 Controlled Distractor Metrics 
+
+Table 17 reports all four controlled recipes under both distractor constructions, and Table 18 gives their paired effects. Every assessed recipe im-proves over NF under every metric in both con-ditions. With other-question passages, the supplied evidence passages make up 46% of the selected documents under NF and between 74% and 78% under every assessed recipe and run. With one judg-ment, the quality instruction exceeds the relevance instruction under AM only with generated distrac-tors, and exact match and token F1 show no such difference. Interactions subtract the other-question contrast from its generated-distractor counterpart, and the resamples share question indices across all eight cells. 
+
+E.4 Paired Comparisons 
+
+For a paired correctness comparison, let di ∈{− 1, 0, 1} be the difference between two recipes on question i. We report 100 ¯d and a 95% percentile interval from 10,000 paired resamples of questions. Exact two-sided probabilities use the binomial test on helped versus hurt questions, which is the ex-act McNemar test without continuity correction. Tests with no discordant outcomes have p = 1 .16 NF RelScore RepeatScore                                                                              
+
+> Model nEM F1 EM F1 EM F1
+> CONFLICTS
+> Mistral-7B 237 47.3 59.7 45.1 57.4 46.0 57.6 Llama-3.1-70B-AWQ 237 62.0 67.8 67.9 73.6 66.2 71.6 Qwen3-4B 237 58.2 65.4 62.0 69.6 62.0 69.3 Qwen3-8B 237 59.9 66.8 63.3 70.0 61.6 68.2 R1-Distill-Llama-8B 237 37.1 44.8 41.8 49.8 44.3 51.8
+> NQ Open
+> Mistral-7B 497 17.5 28.4 18.3 29.5 20.1 30.6 Llama-3.1-70B-AWQ 497 31.8 40.5 33.2 42.1 33.8 42.5 Qwen3-4B-Instruct-2507 500 22.4 31.3 24.4 33.9 24.6 34.5 Qwen3-8B 500 24.4 34.8 25.8 36.3 26.4 36.3 R1-Distill-Llama-8B 497 19.5 28.1 19.7 28.8 23.1 31.7
+
+Table 15: Normalized exact match (EM) and token F1 (%) for CONFLICTS and NQ Open. Each model row uses its complete matched question set.                   
+
+> Model NF RelScore RepeatScore Mistral-7B 17.4 19.8 18.2 Llama-3.1-70B-AWQ 19.6 20.8 20.6 Qwen3-4B-Instruct-2507 16.6 18.2 18.0 Qwen3-8B 13.0 12.6 12.8 R1-Distill-Llama-8B 12.0 12.8 11.8
+
+Table 16: RAMDocs accuracy (%) under directional all-gold matching, which requires every normalized gold string inside the prediction and keeps wrong-answer rejection.                                
+
+> Generated Other-question Recipe AM EM F1 AM EM F1
+> NF 41.6 26.4 35.7 71.4 59.0 67.5 RelScore 47.8 29.4 38.8 78.2 65.4 73.5 QualityOnce 51.4 29.2 39.8 77.2 64.8 73.1 RepeatScore 51.0 30.8 40.4 76.8 65.2 73.1
+
+Table 17: Answer metrics (%) for the controlled dis-tractor comparisons on the same 500 questions, with generated distractors or passages of other questions. 
+
+Differences are computed before rounding. The percentile interval and the exact test rest on differ-ent reference distributions, so when few questions are discordant, an interval can exclude zero while the exact probability is at least .05. Tables 19 and 20 report the fifteen primary blocks. All probabilities are unadjusted, and the pooled contrasts of Appendix E.5 summarize each benchmark across the five models. Tables 21 and 22 cover the controls, budgets, and held-out benchmarks, and Table 23 covers the single-pass rankers. 
+
+E.5 Pooled Contrasts 
+
+Table 24 pools each benchmark over the five mod-els. The pooled contrast averages the paired ac-curacy differences of the five models with equal weight. Each of 10,000 bootstrap draws samples, with replacement, as many questions as the union of the five question sets holds, and each model av-erages its differences over the drawn questions that it answered, so a question shared by several models moves all of their differences together. The fourth row sends the documents selected on NQ Open in their initial order, and the last row shuffles every RAMDocs pool before selection, with one order shared by the five models. Each judgment reads one document, so shuffling keeps the scores and changes only the documents NF sends, the tie order, and the context order. Relative to the released or-der, shuffling changes the accuracy of NF by −1.40 points [ −2.64, −0.16] and the gain of relevance scoring by +0.20 [ −0.76, +1.16]. 17 Contrast Metric Generated Other-question Interaction 
+
+Assessment recipes minus NF 
+
+RelScore − NF AM +6.2 [+2.2, +10.4] +6.8 [+4.0, +9.8] −0.6 [ −5.4, +4.2] QualityOnce − NF AM +9.8 [+5.4, +14.0] +5.8 [+2.6, +9.0] +4.0 [ −1.2, +9.0] RepeatScore − NF AM +9.4 [+5.2, +13.6] +5.4 [+2.2, +8.6] +4.0 [ −1.2, +9.2] 
+
+Quality instruction minus relevance instruction, one judgment 
+
+QualityOnce − RelScore AM +3.6 [+0.6, +6.6] −1.0 [ −3.0, +1.0] +4.6 [+1.0, +8.2] EM −0.2 [ −2.8, +2.6] −0.6 [ −2.4, +1.2] +0.4 [ −3.0, +3.6] F1 +1.0 [ −1.4, +3.4] −0.3 [ −2.0, +1.4] +1.3 [ −1.8, +4.3] 
+
+Three quality draws minus the first draw 
+
+RepeatScore − QualityOnce AM −0.4 [ −2.2, +1.4] −0.4 [ −1.8, +1.0] 0.0 [ −2.2, +2.2] EM +1.6 [+0.0, +3.2] +0.4 [ −0.8, +1.6] +1.2 [ −0.8, +3.2] F1 +0.6 [ −0.8, +2.1] 0.0 [ −1.0, +0.9] +0.6 [ −1.1, +2.4] 
+
+Table 18: Controlled recipe differences with paired 95% bootstrap intervals in points. Interaction is the generated-distractor contrast minus the other-question contrast. 
+
+RelScore minus NF RepeatScore minus NF Assessor and answerer ∆ [95% interval] p ∆ [95% interval] p
+
+CONFLICTS 
+
+Mistral-7B −2.1 [ −7.2, +2.5] .500 −3.0 [ −7.2, +1.3] .265 Llama-3.1-70B-AWQ +6.8 [+3.0, +10.5] < . 001 +5.5 [+1.3, +9.7] .024 Qwen3-4B +5.5 [+0.8, +10.5] .041 +5.1 [+0.4, +9.7] .050 Qwen3-8B +3.8 [ −0.4, +8.4] .136 +1.3 [ −3.8, +6.3] .736 R1-Distill-Llama-8B +2.5 [ −3.0, +8.0] .451 +5.1 [+0.0, +10.5] .088 
+
+RAMDocs 
+
+Mistral-7B +2.4 [+0.2, +4.6] .050 +1.0 [ −1.4, +3.4] .522 Llama-3.1-70B-AWQ +1.2 [+0.0, +2.6] .146 +0.8 [ −1.2, +2.8] .557 Qwen3-4B-Instruct-2507 +1.6 [ −0.2, +3.4] .115 +1.4 [ −0.2, +3.0] .143 Qwen3-8B −0.4 [ −1.0, +0.0] .500 −0.2 [ −1.0, +0.6] 1.000 R1-Distill-Llama-8B +0.4 [ −1.4, +2.4] .839 +0.2 [ −1.6, +2.0] 1.000 
+
+NQ Open 
+
+Mistral-7B +1.2 [ −1.8, +4.2] .504 +3.0 [+0.0, +6.0] .072 Llama-3.1-70B-AWQ +2.0 [ −0.4, +4.4] .154 +2.2 [ −0.4, +4.8] .144 Qwen3-4B-Instruct-2507 +3.8 [+0.6, +6.8] .025 +4.6 [+1.6, +7.8] .006 Qwen3-8B +2.0 [ −1.0, +5.0] .253 +2.8 [ −0.4, +6.0] .120 R1-Distill-Llama-8B +4.4 [+1.4, +7.4] .007 +6.2 [+3.0, +9.5] < . 001 
+
+Table 19: Primary effects against NF in accuracy points, with paired bootstrap intervals and unadjusted exact paired probabilities. 
+
+Assessor and answerer ∆ Help/hurt 95% interval p
+
+CONFLICTS 
+
+Mistral-7B +0.8 10/8 [−2.5, +4.2] .815 Llama-3.1-70B-AWQ +1.3 6/3 [−1.3, +3.8] .508 Qwen3-4B +0.4 6/5 [−2.1, +3.0] 1.000 Qwen3-8B +2.5 12/6 [−0.8, +5.9] .238 R1-Distill-Llama-8B −2.5 13/19 [−7.2, +2.1] .377 
+
+RAMDocs 
+
+Mistral-7B +1.4 19/12 [−0.8, +3.6] .281 Llama-3.1-70B-AWQ +0.4 8/6 [−1.0, +1.8] .791 Qwen3-4B-Instruct-2507 +0.2 4/3 [−0.8, +1.2] 1.000 Qwen3-8B −0.2 1/2 [−0.8, +0.4] 1.000 R1-Distill-Llama-8B +0.2 12/11 [−1.6, +2.2] 1.000 
+
+NQ Open 
+
+Mistral-7B −1.8 14/23 [−4.2, +0.6] .188 Llama-3.1-70B-AWQ −0.2 9/10 [−2.0, +1.4] 1.000 Qwen3-4B-Instruct-2507 −0.8 10/14 [−2.8, +1.0] .541 Qwen3-8B −0.8 18/22 [−3.2, +1.6] .636 R1-Distill-Llama-8B −1.8 26/35 [−4.8, +1.2] .306 
+
+Table 20: Relevance scoring minus repeated quality scoring in the fifteen primary blocks, in accuracy points with paired bootstrap intervals and exact paired probabilities. 
+
+18 Comparison ∆ Help/hurt 95% interval p
+
+Additional judgments and roles on CONFLICTS, Mistral-7B, k = 3 
+
+RelOnce − RelScore −1.7 4/8 [−4.6, +1.3] .388 RepeatRel − RelOnce +0.4 6/5 [−2.1, +3.4] 1.000 QualityOnce − RelScore +0.8 14/12 [−3.4, +5.1] .845 RepeatScore − QualityOnce −0.4 3/4 [−2.5, +1.7] 1.000 RoleScore − RelScore +2.1 12/7 [−1.3, +5.9] .359 RepeatAnswer − NF 0.0 3/3 [−2.1, +2.1] 1.000 
+
+Additional judgments and roles on RAMDocs, Mistral-7B, k = 3 
+
+RelOnce − RelScore −0.8 0/4 [−1.6, −0.2] .125 RepeatRel − RelOnce 0.0 3/3 [−1.0, +1.0] 1.000 QualityOnce − RelScore −1.4 8/15 [−3.4, +0.4] .210 RepeatScore − QualityOnce +0.6 7/4 [−0.6, +2.0] .549 RoleScore − RelScore −0.6 13/16 [−2.8, +1.4] .711 RepeatAnswer − NF 0.0 7/7 [−1.4, +1.4] 1.000 
+
+Additional judgments and roles on CONFLICTS, Qwen3-8B 
+
+RelOnce − RelScore, k = 3 −0.8 0/2 [−2.1, 0.0] .500 RelOnce − RelScore, k = 5 +0.4 1/0 [+0.0, +1.3] 1.000 RepeatRel − RelOnce, k = 3 +0.4 2/1 [−0.8, +2.1] 1.000 RepeatRel − RelOnce, k = 5 0.0 1/1 [−1.3, +1.3] 1.000 QualityOnce − RelScore, k = 3 −1.3 8/11 [−5.1, +2.1] .648 QualityOnce − RelScore, k = 5 −2.5 7/13 [−6.3, +1.3] .263 RepeatScore − QualityOnce, k = 3 −0.4 0/1 [−1.3, 0.0] 1.000 RepeatScore − QualityOnce, k = 5 −0.4 3/4 [−2.5, +1.7] 1.000 RoleScore − RelScore, k = 3 −1.3 10/13 [−5.1, +2.5] .678 RoleScore − RelScore, k = 5 −2.1 6/11 [−5.5, +1.3] .332 RepeatAnswer − NF, k = 3 −0.4 0/1 [−1.3, 0.0] 1.000 RepeatAnswer − NF, k = 5 0.0 1/1 [−1.3, +1.3] 1.000 
+
+Document budget, relevance scoring minus NF 
+
+CONFLICTS, Mistral-7B, k = 3 +7.6 29/11 [+2.5, +12.7] .006 CONFLICTS, Mistral-7B, k = 10 +1.3 12/9 [−2.5, +5.1] .664 CONFLICTS, Llama-3.1-70B, k = 3 +11.4 34/7 [+6.3, +16.5] < . 001 
+
+CONFLICTS, Llama-3.1-70B, k = 10 +2.1 7/2 [−0.4, +4.6] .180 CONFLICTS, Qwen3-8B, k = 3 +13.5 38/6 [+8.4, +19.0] < . 001 
+
+RAMDocs, Mistral-7B, k = 3 +2.8 23/9 [+0.6, +5.0] .020 RAMDocs, Llama-3.1-70B, k = 3 +1.2 11/5 [−0.4, +2.8] .210 
+
+Selection by RelScore in the initial order minus NF, Mistral-7B 
+
+CONFLICTS, k = 3 +8.9 32/11 [+3.4, +14.3] .002 CONFLICTS, k = 5 −0.4 17/18 [−5.5, +4.6] 1.000 NQ Open +3.6 33/15 [+1.0, +6.4] .013 RAMDocs +1.8 12/3 [+0.4, +3.4] .035 RAMDocs, N > 5 +3.8 12/3 [+0.8, +7.1] .035 
+
+Score order minus initial order after selection by RelScore, Mistral-7B 
+
+CONFLICTS, k = 3 −1.3 1/4 [−3.0, +0.4] .375 CONFLICTS, k = 5 −1.7 3/7 [−4.2, +0.8] .344 NQ Open −2.4 6/18 [−4.4, −0.6] .023 RAMDocs +0.6 12/9 [−1.2, +2.4] .664 RAMDocs, N > 5 0.0 5/5 [−2.5, +2.5] 1.000 
+
+Table 21: Paired effects for the additional judgments and roles, the document budgets, and the order controls, in accuracy points with bootstrap intervals and exact paired probabilities. 
+
+19 Comparison ∆ Help/hurt 95% interval p
+
+Sampled recipes on NQ Open, Mistral-7B 
+
+RepeatScore in the initial order − NF +3.8 37/18 [+1.0, +6.8] .014 QualityOnce in the initial order − NF +3.8 37/18 [+1.0, +6.6] .014 RepeatScore in score order − initial order −0.8 13/17 [−3.0, +1.2] .585 QualityOnce in score order − initial order +1.6 20/12 [−0.6, +3.8] .215 QualityOnce − RelScore, initial order +0.2 17/16 [−2.0, +2.4] 1.000 RepeatScore − RelScore, initial order +0.2 14/13 [−1.8, +2.2] 1.000 QualityOnce − RelScore, score order +4.2 31/10 [+1.8, +6.6] .001 RepeatScore − QualityOnce, score order −2.4 4/16 [−4.2, −0.8] .012 
+
+Sampled recipes on NQ Open, Llama-3.1-70B 
+
+RepeatScore − QualityOnce, score order +0.2 8/7 [−1.4, +1.8] 1.000 RepeatScore − QualityOnce, initial order +0.8 8/4 [−0.6, +2.2] .388 
+
+MuSiQue 
+
+RelScore − NF +12.4 84/22 [+8.6, +16.4] < . 001 
+
+RepeatScore − NF +14.0 94/24 [+10.0, +18.0] < . 001 
+
+RepeatScore − RelScore +1.6 38/30 [−1.6, +4.8] .396 QualityOnce − NF +12.8 92/28 [+8.8, +17.0] < . 001 
+
+RepeatScore − QualityOnce +1.2 29/23 [−1.6, +4.0] .488 
+
+AmbigQA 
+
+RelScore − NF +7.4 60/23 [+4.0, +11.0] < . 001 
+
+RepeatScore − NF +6.8 63/29 [+3.2, +10.4] < . 001 
+
+RepeatScore − RelScore −0.6 19/22 [−3.2, +1.8] .755 QualityOnce − NF +7.6 63/25 [+4.0, +11.4] < . 001 
+
+RepeatScore − QualityOnce −0.8 14/18 [−3.0, +1.4] .597 RelScore − padding-skip rule +5.4 50/23 [+2.2, +8.6] .002 RepeatScore − padding-skip rule +4.8 53/29 [+1.2, +8.4] .011 
+
+Table 22: Paired effects for the sampled recipes on NQ Open and the two held-out benchmarks, in accuracy points with bootstrap intervals and exact paired probabilities. 
+
+Ranker minus NF Ranker minus RelScore Benchmark Ranker ∆ 95% interval p ∆ 95% interval p
+
+CONFLICTS MiniLM +2.5 [−2.1, +7.2] .392 +4.6 [+0.0, +9.3] .071 BGE +2.1 [−2.5, +6.3] .458 +4.2 [−0.4, +8.9] .099 RankGPT +0.4 [−4.2, +5.1] 1.000 +2.5 [−2.1, +7.2] .377 RAMDocs MiniLM +0.2 [−2.4, +2.8] 1.000 −2.2 [−4.6, +0.2] .090 BGE +2.2 [−0.4, +4.8] .135 −0.2 [−3.0, +2.6] 1.000 RankGPT −1.2 [−3.8, +1.4] .441 −3.6 [−6.2, −1.0] .010 NQ Open MiniLM +2.6 [−0.6, +5.8] .124 +1.4 [−1.6, +4.4] .443 BGE +3.6 [+0.4, +6.8] .033 +2.4 [−0.4, +5.4] .141 RankGPT +3.2 [+0.2, +6.4] .056 +2.0 [−0.8, +5.0] .220 
+
+Table 23: Paired effects of the single-pass rankers with Mistral-7B, in accuracy points with bootstrap intervals and exact paired probabilities. 
+
+Benchmark Questions RelScore minus NF RepeatScore minus NF RelScore minus RepeatScore 
+
+CONFLICTS 237 +3.29 [+0.34, +6.41] +2.78 [ −0.34, +5.99] +0.51 [ −1.10, +2.11] RAMDocs 500 +1.04 [+0.28, +1.84] +0.64 [ −0.20, +1.52] +0.40 [ −0.24, +1.04] NQ Open 618 +2.69 [+1.06, +4.39] +3.77 [+1.99, +5.59] −1.08 [ −2.12, −0.04] NQ Open, initial order 618 +2.81 [+1.15, +4.55] +3.61 [+1.94, +5.34] −0.81 [ −1.69, +0.07] RAMDocs, shuffled 500 +1.24 [+0.40, +2.12] +1.20 [+0.16, +2.24] +0.04 [ −0.60, +0.72] 
+
+Table 24: Differences pooled over the five models in accuracy points, with 95% question-cluster bootstrap intervals. Questions counts the union of the question sets of the five models, and the last two rows change the document order. 
+
+20
