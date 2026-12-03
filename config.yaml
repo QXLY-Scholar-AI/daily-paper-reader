@@ -25,3 +25,48 @@ subscriptions:
     stage: A
     diff_threshold_pct: 15
   keyword_recall_mode: or
+  intent_profiles:
+    - tag: long-doc-qa
+      description: 追踪长文档问答中改善证据检索或重排的方法，优先关注有公开评测或消融实验的论文。
+      enabled: true
+      paper_sources:
+        - arxiv
+      keywords:
+        - keyword: long document question answering
+          keyword_cn: 长文档问答
+          query: methods for answering questions over long documents with retrieved evidence
+        - keyword: passage reranking
+          keyword_cn: 段落重排
+          query: passage-level reranking models for long document question answering
+        - keyword: context selection
+          keyword_cn: 上下文选择
+          query: selecting relevant context from long documents for question answering
+      intent_queries:
+        - query: >-
+            Find papers that improve evidence retrieval for long document question answering and report public benchmark
+            results.
+          query_cn: 寻找改善长文档问答证据检索并报告公开基准结果的论文。
+          enabled: true
+          source: manual
+          note: ''
+        - query: Find retrieval planning methods for multi hop evidence gathering in long document question answering.
+          query_cn: 寻找长文档问答中用于多跳证据收集的检索规划方法。
+          enabled: true
+          source: manual
+          note: ''
+      updated_at: '2026-12-03T02:47:01.772Z'
+source_backends:
+  arxiv:
+    papers_table: arxiv_papers
+    use_vector_rpc: true
+    vector_rpc: match_arxiv_papers
+    vector_rpc_exact: match_arxiv_papers_exact
+    use_bm25_rpc: true
+    bm25_rpc: match_arxiv_papers_bm25
+    sync_table: arxiv_sync_status
+    sync_success_value: success
+    schema: public
+    kind: supabase
+    enabled: true
+    url: https://lyucdwgefyfbmaiopjbk.supabase.co
+    anon_key: sb_publishable_lX-oi64Uxyd7SIVv3_w2Uw_MTOojeKq
