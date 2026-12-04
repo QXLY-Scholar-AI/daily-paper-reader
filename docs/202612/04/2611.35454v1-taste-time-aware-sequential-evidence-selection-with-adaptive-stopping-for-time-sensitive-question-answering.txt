@@ -1,0 +1,1065 @@
+TASTE: Time-Aware Sequential Evidence
+Selection with Adaptive Stopping for
+Time-Sensitive Question Answering
+Lulu Chen1†, Yiliu Yang2†, Yue Sun1, and Siyu Wang1⋆
+1 Gusu Laboratory of Materials, Suzhou, China
+{chenlulu2021,sunyue2021,wangsiyu2022}@gusulab.ac.cn
+2 Jiangnan University, Wuxi, China
+yyangyiliu@outlook.com
+Abstract. Time-sensitive question answering needs evidence that sup-
+ports a complete answer under temporal constraints. Temporally relevant
+candidates may repeat the same information while missing other answer
+parts, and fixed top-k selection cannot adapt to evidence sufficiency.
+We propose TASTE (Time-Aware Sequential Evidence Selection), which
+jointly learns what evidence to select next and when to stop. Its policy
+uses semantic and temporal features together with the selected evidence
+to favor complementary support, stop when support is sufficient, or re-
+turn an empty set when no supporting evidence is available. Supervised
+warm-start and reinforcement learning encourage sufficient, temporally
+matched, compact evidence sets. Experiments on two fixed-pool datasets
+show higher sufficiency and useful rates than ranking baselines at matched
+evidence counts, lower temporal conflict rates, and cross-dataset transfer.
+TASTE returns empty sets for 80.9% of unanswerable test questions in
+TempPool-TimeQA.
+Keywords: Time-sensitive question answering · Evidence selection ·
+Sequential decision-making · Adaptive stopping · Retrieval-augmented
+generation.
+1
+Introduction
+Many real-world facts change over time, such as who holds a position. Time-
+sensitive questions therefore require answers valid for the queried time [4,17,31].
+Retrieval-augmented generation (RAG) supplies external evidence to address
+outdated or missing model knowledge [14,26]. This makes it useful for time-
+sensitive QA. However, evidence relevant to the question’s topic need not be
+valid for the queried period. When a question spans multiple periods or requires
+multiple answers, a single relevant passage is often insufficient. Time-sensitive
+RAG needs a compact evidence set that matches the topic and time constraint
+and supports a complete answer.
+†Equal contribution.
+⋆Corresponding author.
+arXiv:2611.35454v1  [cs.AI]  26 Nov 2026
+
+
+2
+L. Chen et al.
+“What was the unit supply price of the SG-200 industrial sensor in H1 2025?”
+Query
+Evidence returned by semantic retrieval (ranked by similarity, top-5)
+From 2025-01-01, the unit supply price of the 
+SG-200 industrial sensor is raised from 90 to 95 
+RMB/unit (★ gold, covering Jan–Mar)
+1
+From 2025-01-01 the supply price of the SG-200 
+sensor is raised to 95 RMB/unit; sales to align 
+contracts (paraphrase of ①, duplicate)
+2
+From this month the SG-200 sensor adopts the 
+new supply price 95 RMB/unit; customers 
+confirmed … (cites ①, duplicate)
+3
+In H1 2025, SG-200 sensor sales grew 12% YoY 
+with stable margin and healthy inventory
+(literal time match, no price)
+4
+From 2025-07-01, the supply price of the SG-
+200 sensor is set to 100 RMB/unit
+(wrong period, after Jun)
+5
+From 2025-04-01, driven by raw-material costs, the SG-
+200 supply price is further raised to 98 RMB/unit
+(★gold, covering Apr–Jun)
+6
+Required April–June evidence is excluded by top-5 selection
+Select one January–March item, add the April–June item, then STOP.
+Fig. 1. Illustrative example of fixed top-k selection for time-sensitive QA.
+Many methods rank candidate passages and keep the top-k for a preset
+k. Semantic ranking methods score each passage by its relevance to the ques-
+tion [3,7,33]. Time-aware methods such as MRAG also use temporal relevance [32].
+However, a fixed k may keep redundant passages or miss necessary evidence.
+Set selection methods consider how passages jointly support the answer [13].
+Adaptive-count methods adjust how many passages to return for each ques-
+tion [22,23]. For time-sensitive QA, these decisions are closely linked. The value
+of another passage depends on its temporal validity and the evidence already
+selected. The selector must decide whether the passage adds needed support or
+whether selection should stop.
+Figure 1 illustrates why time-sensitive QA must consider both which evidence
+to select and when to stop. The question asks for the SG-200 sensor’s price in the
+first half of 2025. The top-five passages include repeated January evidence, an
+irrelevant summary, and a July update, but miss the April–June evidence ranked
+sixth. Increasing k to six recovers this evidence but retains redundant, irrelevant,
+and temporally invalid passages. Two challenges follow. (1) Selecting evidence
+that adds missing support. After selecting January–March evidence, the
+selector should add April–June evidence. (2) Stopping at the right time.
+Here, the selector should stop after selecting one supporting item per period. If
+no supporting evidence exists, it should stop immediately and return an empty
+set.
+We propose TASTE (Time-Aware Sequential Evidence Selection) to jointly
+learn what to select next and when to stop under temporal constraints.
+TASTE combines semantic and temporal features with attention across candidates.
+Its policy uses the selected evidence, temporal hits, redundancy, and remaining
+budget to choose a candidate or STOP. Supervised warm-start initializes candidate
+scoring. Reinforcement learning then jointly trains evidence selection and stopping.
+We construct two fixed-pool datasets from TimeQA [4] and TempRAGEval’s
+
+
+TASTE: Time-Aware Sequential Evidence Selection
+3
+SituatedQA subset [32]. At matched evidence counts, TASTE achieves higher
+sufficiency and useful rates than ranking baselines on both datasets. It also has
+lower temporal conflict rates than all baselines. TASTE returns empty sets for
+80.9% of unanswerable test questions in TempPool-TimeQA.
+2
+Related Work
+Time-sensitive QA datasets. TimeQA [4], SituatedQA [31], and TempRAG-
+Eval [32] evaluate time-sensitive QA. Other resources study temporal knowl-
+edge [5], reasoning over text or knowledge graphs [28,20], and evolving informa-
+tion [8,10,15].
+Time-aware retrieval and reranking. TempRetriever [1] embeds query dates
+and document timestamps. TempRALM [6] combines semantic and temporal
+relevance. TA-RAG [11] parses temporal windows. MRAG [32] combines semantic
+and temporal sentence scores. TimeR4 [18] retrieves temporal knowledge-graph
+facts.
+Evidence selection for RAG. DynamicRAG [22] learns ordering and counts
+through reinforcement learning. Adaptive-k [23] determines counts from similarity
+scores. SetR [13] selects passages that jointly meet information needs. Reflective
+and multi-step methods control retrieval [2,21,24]. Sufficient Context [9] studies
+context sufficiency and abstention. TASTE learns selection and STOP from
+temporal features and selected-set state within a fixed pool.
+3
+Method
+3.1
+Task Definition
+Input. The input is a time-sensitive question q and a fixed pool of N candidate
+passages, C = {ci}N
+i=1. The question is split into main content (MC) and a time
+constraint (TC). MC expresses the non-temporal content of the question. TC is
+a nonempty set of query intervals Tq = {[lk, rk]}|Tq|
+k=1. Finite endpoints use day
+granularity; left and right endpoints may be −∞and +∞, respectively. Each
+candidate ci contains text and a set of extracted time intervals Ti = {[li,j, ri,j]}|Ti|
+j=1.
+We set Ti = ∅when no time interval can be extracted.
+Output. The output is an evidence set S ⊆C, with |S| ≤K, where K is the
+maximum number of selected items. The output may be empty.
+Objective. The goal is to select a compact set that supports all required answer
+parts under TC, while limiting redundancy and temporal conflicts. If the pool
+contains no supporting evidence under TC, the selector should return an empty
+set.
+
+
+4
+L. Chen et al.
+Input question q
+Who held a position
+during a given period?
+Main content MC
+Time constraint TC
+Fixed candidate pool 𝑪
+(a) Time-aware representations
+Semantic stream
+hᵢ, 𝒗ᵢ
+Temporal stream
+τᵢ, μᵢ
+MC and candidate text only
+Interval matching
+Feature fusion
+Pool self-attention
+h̃₁
+h̃₂
+…
+h̃|𝐶|
+Shared candidate features
+𝑣ᵢ, τᵢ, μᵢ, h̃ᵢ
+(b) Sequential selection policy
+Current state sₜ
+Selected content / time hits / candidates / budget
+Candidate or STOP ?
+𝝅Φ(a | sₜ)
+× STOP
+✓Select cᵢ
+Update
+state
+Start empty, STOP allowed
+Evidence set 𝑺
+May be empty
+Generator
+Answer or abstain
+Fig. 2. TASTE: (a) time-aware representations; (b) sequential selection. The downstream
+generator is shown for context and is not evaluated.
+3.2
+Overview
+Figure 2 shows two modules. The time-aware representation module com-
+bines text, semantic, and temporal features through pool-level self-attention. The
+sequential decision module uses these representations and the selected-set
+state to score candidates and STOP. Supervised warm-start trains candidate
+scoring; reinforcement learning then trains selection and stopping.
+3.3
+Time-Aware Representation Module
+Semantic relevance. The encoder Enc maps text to an ℓ2-normalized vector in
+RD. We encode candidate ci and MC, then compute their cosine similarity:
+hi = Enc(ci),
+hMC = Enc(MC),
+vi = cos(hi, hMC).
+(1)
+We encode MC rather than the full question to separate semantic and temporal
+matching. Candidate text retains its temporal expressions.
+Temporal relevance. For candidate ci and query interval [lk, rk], we define the
+temporal hit:
+τi,k =
+
+
+
+
+
+0,
+if Ti = ∅,
+1,
+if ∃j ∈{1, . . . , |Ti|} : [li,j, ri,j] ∩[lk, rk]̸ = ∅,
+−1,
+otherwise.
+(2)
+Here, 1 denotes overlap, −1 denotes no overlap, and 0 denotes missing time
+information. Overlap alone does not imply answer support or full interval coverage.
+We collect the hits in τ i = [τi,1, . . . , τi,|Tq|]⊤. Their maximum is τ max
+i
+=
+maxk τi,k, where 1 ≤k ≤|Tq|. This maximum records whether the candidate
+overlaps any query interval. We pad τ i to length M for network input, giving
+¯τ i ∈RM. Padding is excluded from the maximum.
+
+
+TASTE: Time-Aware Sequential Evidence Selection
+5
+The flag µi = I[Ti = ∅] explicitly identifies untimed candidates. Here, I[·] is
+the indicator function.
+Feature fusion. We concatenate the candidate vector, semantic score, temporal
+hits, and missing-time flag. A linear projection gives
+xi = W[hi; vi; ¯τ i; µi],
+(3)
+where [ ; ] denotes concatenation, W ∈RD×(D+M+2), and xi ∈RD.
+We apply multi-head self-attention across the pool [25]. A residual connection
+and layer normalization give
+ehi = LN
+ xi + Attni(X)
+
+,
+(4)
+where X = [x⊤
+1 ; . . . ; x⊤
+N] ∈RN×D. Here, Attni(X) ∈RD is the attention output
+for candidate i, written as a column vector. LN denotes layer normalization.
+Self-attention lets each candidate incorporate information from the pool.
+These representations do not depend on the selected set. We compute them
+once per question and reuse them at every step.
+3.4
+Sequential Decision Module
+Decision state. The state at step t is st = (St, Rt, gt, mt, bt), where St is the
+selected set, Rt is the remaining set, gt represents the selected content, mt
+records temporal hits, and bt is the remaining budget. Initially, S0 = ∅. The
+remaining candidates and budget are Rt = C \ St and bt = K −|St|.
+We represent the selected content by the mean of the selected encoder repre-
+sentations:
+gt =
+
+
+
+
+
+0,
+if St = ∅,
+1
+|St|
+X
+ci∈St
+hi,
+otherwise.
+(5)
+For each query interval k, we record whether any selected candidate matches
+it:
+mt,k =
+
+
+
+
+
+0,
+if St = ∅,
+1,
+if ∃ci ∈St : τi,k = 1,
+−1,
+otherwise.
+(6)
+We collect these values into mt = [mt,1, . . . , mt,|Tq|]⊤. Here, −1 means no tempo-
+ral hit, including when all selected candidates are untimed. We pad mt to length
+M as ¯mt for network input.
+Candidate scoring. Each remaining candidate is scored using its own features and
+its relation to the selected evidence. We measure redundancy by the maximum
+cosine similarity to a selected candidate:
+dt,i =
+
+
+
+0,
+if St = ∅,
+max
+ci′∈St cos(hi, hi′),
+otherwise.
+(7)
+
+
+6
+L. Chen et al.
+We also compute a potential complementarity feature:
+ut,i =
+(
+max(vi, 0)
+ 1 −max(dt,i, 0)
+
+,
+if τ max
+i
+= 1,
+0,
+otherwise.
+(8)
+This heuristic favors relevant, temporally matched, non-redundant candidates
+without directly identifying missing answer parts. A zero value does not exclude
+the candidate; other features can still support its selection.
+For each ci ∈Rt, the scoring network receives
+ϕt,i = [vi; ¯τ i; µi; gt; ¯mt; ehi; dt,i; ut,i],
+(9)
+where ϕt,i ∈R2D+2M+4. The network produces
+zt,i = MLPsel(ϕt,i),
+pt,i = σ(zt,i),
+(10)
+where σ is the sigmoid function. The auxiliary score pt,i is used to compute
+statistics for STOP scoring. It is not the action probability.
+STOP scoring. At each nonterminal step, bt > 0 and Rt̸ = ∅. The policy
+scores all remaining candidates and STOP. The STOP network summarizes the
+remaining candidates using
+pmax
+t
+= max
+ci∈Rt pt,i,
+¯pt =
+1
+|Rt|
+X
+ci∈Rt
+pt,i,
+(11)
+and
+umax
+t
+= max
+ci∈Rt ut,i,
+¯ut =
+1
+|Rt|
+X
+ci∈Rt
+ut,i.
+(12)
+The STOP input combines these statistics with the selected content, temporal
+hits, and normalized budget:
+ψt = [gt; ¯mt; bt/K; pmax
+t
+; ¯pt; umax
+t
+; ¯ut].
+(13)
+Here, ψt ∈RD+M+5. The STOP score is zstop
+t
+= MLPstop(ψt).
+Action selection and state update. The available actions are At = {STOP} ∪Rt.
+No candidate is hard-filtered by temporal or semantic relevance. All unselected
+candidates remain available while the selection budget permits; the policy alone
+chooses a candidate or STOP. We jointly normalize their scores:
+πΦ(a | st) =
+exp(zt,a)
+exp(zstop
+t
+) + P
+ci∈Rt exp(zt,i)
+,
+a ∈At,
+(14)
+where zt,a = zstop
+t
+for STOP and zt,a = zt,i for candidate ci.
+During training, we sample actions from this distribution. At inference, we
+choose the action with the highest probability. Selecting ci gives St+1 = St ∪{ci}.
+
+
+TASTE: Time-Aware Sequential Evidence Selection
+7
+We then update the remaining set, selected-content representation, temporal hits,
+and budget.
+STOP leaves the set unchanged, St+1 = St, and returns it. At the first step,
+this returns an empty set. Selection also ends when the budget is exhausted, the
+pool is empty, or Tmax decisions have been made. After T decisions, the final
+output is S = ST .
+3.5
+Two-Stage Training
+Supervised warm-start initializes candidate scoring before reinforcement learning
+(RL), mitigating the sparse reward for covering all required answer parts.
+Stage 0: Supervised warm-start. We score all candidates at the initial state. At
+this state, the selected set is empty, so g0 = 0, m0 = 0, and d0,i = 0. We train
+the initial-state sigmoid scores p0,i with weighted binary cross-entropy:
+LBCE = −1
+N
+N
+X
+i=1
+[w+yi log p0,i + w−(1 −yi) log(1 −p0,i)] ,
+(15)
+where yi = 1 if ci is annotated as supporting at least one required answer part,
+and yi = 0 otherwise. We set w+ to the ratio of negative to positive candidates
+in the training set and w−= 1.
+This stage updates the encoder, feature fusion layer, self-attention layer,
+layer normalization, and candidate scoring network. It does not train the STOP
+network. We select the checkpoint with the highest mean average precision (MAP),
+computed by averaging per-question AP over answerable validation questions.
+Stage 1: Reinforcement learning. We initialize the candidate representation and
+scoring modules from Stage 0. The STOP network is randomly initialized and
+trained in Stage 1. For each training question, the policy samples a trajectory
+(s0, a0, . . . , sT −1, aT −1). After termination, the selected set S receives the reward
+Rterm(S) = λRqa(S) + ηRtime(S) + ξRcov(S) −γ Cost(S),
+(16)
+where λ, η, ξ, and γ are non-negative weights.
+Evidence sufficiency. An answerable question has L required answer parts: one
+per query interval for Singleton questions, and one per required answer entity
+for Set questions. Let Gg ⊆C contain alternative candidates supporting part g; a
+candidate may support multiple parts.
+The selected set is sufficient if it contains at least one candidate from every
+group:
+Rqa(S) =
+
+
+
+
+
+
+
+L
+Y
+g=1
+I[S ∩Gg̸ = ∅],
+if answerable,
+I[S = ∅],
+if unanswerable.
+(17)
+For unanswerable questions, only an empty output is correct. This reward uses
+evidence annotations, not generated answers.
+
+
+8
+L. Chen et al.
+Temporal matching. We encourage selected candidates to match the query time.
+The reward is the mean overall temporal hit:
+Rtime(S) =
+
+
+
+
+
+1
+|S|
+X
+ci∈S
+τ max
+i
+,
+if S̸ = ∅,
+0,
+otherwise.
+(18)
+This measures temporal matching, not factual consistency between candidates.
+Query-interval coverage. For answerable questions, we encourage the selected
+evidence to hit the query intervals. Each interval is counted once:
+Rcov(S) =
+1
+|Tq|
+|Tq|
+X
+k=1
+I [∃ci ∈S : τi,k = 1] .
+(19)
+This counts actual query intervals with any overlap, excluding padding; it does
+not measure full temporal coverage or answer sufficiency.
+For answerable questions whose gold evidence is entirely untimed, we set
+Rcov(S) = 0. For unanswerable questions, we instead set Rcov(S) = I[S = ∅].
+Thus, both Rqa and Rcov reward correct abstention on these questions.
+Selection cost. We use Cost(S) = |S|/K to penalize the number of selected items.
+Policy optimization. We use REINFORCE [29] with entropy regularization and
+a batch-mean baseline, ¯R = B−1 PB
+b=1 Rterm(S(b)). Here, B is the batch size and
+S(b) is the sampled output for question b. We sample one trajectory per question.
+The loss for one trajectory is
+LRL = −
+ Rterm(S) −¯R
+ T −1
+X
+t=0
+log πΦ(at | st)
+−β
+T −1
+X
+t=0
+H
+ πΦ(· | st)
+
+,
+(20)
+where Φ denotes all trainable model parameters, β is the entropy weight, and
+H(π) = −P
+a∈At π(a | st) log π(a | st) is policy entropy.
+Entropy regularization encourages exploration. Rewards and the baseline are
+detached; the batch-averaged loss updates all model parameters.
+We select the Stage 1 checkpoint with the highest mean validation reward.
+Validation and inference use greedy actions.
+4
+Experiments
+4.1
+Dataset Construction
+Each question has N = 20 candidate passages. TempPool-TimeQA follows
+TimeQA’s [4] train/dev/test splits; questions from the same fact stay in one
+
+
+TASTE: Time-Aware Sequential Evidence Selection
+9
+split. TempPool-SituatedQA uses TempRAGEval’s SituatedQA subset [32]
+for cross-dataset testing. Both training stages use only the TimeQA training split.
+Singleton questions require one answer group per query interval. Set questions
+require multiple distinct answer entities within one interval. Unanswerable
+questions have no supporting evidence under TC in the pool; their correct output
+is empty. Table 1 reports the final counts.
+TempPool-TimeQA. Each source fact records a subject’s relation-specific answer
+timeline and a Wikipedia page. We sample TC from the timeline and insert a
+temporal phrase into a relation template to form q. Removing the phrase gives
+MC. The timeline determines the required answers and question type; candidate
+passages come from Wikipedia pages.
+An LLM extracts candidate intervals from the passage and MC only, without
+TC, answers, or gold labels. Endpoints must be grounded in the passage; otherwise,
+it is treated as untimed. Separately, a passage is labeled gold if it matches an
+answer string, overlaps TC or is untimed, and passes LLM answer-support
+verification. We discard an answerable question if any required answer lacks gold
+support.
+We retain all gold and add negatives: subject-related but temporally conflicting
+passages (sibling), temporally overlapping passages without answer support (date-
+bait), and other same-page, untimed, or off-page passages. Pools are shuffled;
+questions with fewer than 20 candidates are discarded. Each fact yields at most
+one unanswerable question. We discard it if any candidate supports an answer
+under TC, regardless of whether time information is present. Unanswerable pools
+contain only non-supporting passages. TimeQA test pools average 1.51 gold, 2.64
+temporally conflicting, and 1.29 temporally overlapping non-gold items.
+TempPool-SituatedQA. We retain the wording of 500 source questions with
+temporal relations. MC precedes the last temporal relation. TC uses day-level
+intervals: as of/by/until include the date; before/after exclude it; since/from
+include the start date. Bounded ranges are closed; in/on/around/during denote
+the specified day or year. Gold passages must contain an annotated evidence
+sentence and pass temporal and LLM support checks. Questions missing required
+gold support are discarded, leaving 413. We retain their gold passages and fill
+the remaining pool slots with passages sampled randomly from other questions.
+Neither test set participates in training.
+4.2
+Experimental Setup
+We evaluate evidence quality, redundancy, and empty-set abstention on the same
+candidate pools. Evaluation uses evidence annotations rather than generated-
+answer accuracy.3
+3 Our code is available at https://github.com/alan-chll/TASTE.git.
+
+
+10
+L. Chen et al.
+Table 1. Number of questions per split and type after construction and filtering. Avg.
+gold: mean number of gold items across all pools, including unanswerable ones.
+TempPool-TimeQA
+TempPool-SituatedQA
+Train
+Dev
+Test
+Test
+Total
+7587
+1139
+2992
+413
+Singleton
+2004
+304
+791
+413
+Set
+3850
+580
+1536
+0
+Unanswerable
+1733
+255
+665
+0
+Avg. gold
+1.41
+1.37
+1.51
+1.61
+Baselines. Baselines form two groups. The first group comprises four ranking
+baselines that produce a total order over the same 20-item pool and have no
+STOP action:
+– Contriever [7]: dual-encoder similarity scores between full q and each pooled
+passage.
+– BGE [3]: BGE-reranker-v2-m3, a cross-encoder reranker with full q.
+– Qwen3 [33]: Qwen3-Reranker-4B, an LLM-based reranker with full q.
+– MRAG [32]: we apply its semantic–temporal scoring module to the fixed
+pools, rather than its full retrieval and summarization pipeline. Our imple-
+mentation uses NV-Embed-v2 [12] with temporal phrases removed from q,
+multiplied by a symbolic spline score over in-sentence years. This is a strong
+time-aware ranking baseline without selected-set conditioning or learned
+STOP. Percentile thresholds are our abstention protocol, not part of the
+original method.
+Two adaptive-count methods use official configurations and the specified
+pretrained models, without our explicit temporal features:
+– DynRAG [22]: DynamicRAG-8B as reranker; full q and 20 candidates are
+fed with the official prompt/chat template. The model generates selected
+IDs, or None when no evidence is needed. Decoding temperature 0.4; max
+generation length 100.
+– Adapt-k [23]: Adaptive-k with similarities from bge-large-en-v1.5 [30]
+between full q and candidates, sorted in descending order; the cut is placed
+at the largest adjacent-score drop among the top 90% candidates, and five
+extra items are kept (official setting).
+Model configuration. The encoder Enc in Eq. (1) is initialized from all-MiniLM-
+L6-v2 [19,27] (D = 384, max length 128, mean pooling) and fine-tuned during
+training. Attn in Eq. (4) uses 4 heads, and MLPsel and MLPstop are three-layer
+feed-forward networks with hidden size 256. We set the pool size N = 20, the
+maximum evidence count K = 10, the maximum number of decision steps
+Tmax = 11, and the maximum number of query intervals M = 4.
+
+
+TASTE: Time-Aware Sequential Evidence Selection
+11
+Training configuration. Reward coefficients λ = 1, η = 0.2, ξ = 0.2, and γ = 0.3
+are tuned on the validation set, and the entropy coefficient is β = 0.01. We use
+AdamW [16] with learning rates of 5 × 10−6 for Enc and 2 × 10−5 for the other
+parameters, weight decay 0.01, batch size 8, and gradient clipping at 1.0. Stage 0
+and Stage 1 train for up to 20 and 12 epochs, respectively, with early stopping
+after 4 and 3 epochs without validation improvement under the model selection
+criteria in Section 3.5. All training runs on a single NVIDIA A800 80GB GPU.
+Comparison protocols. For the main quality comparison, each ranking baseline
+returns as many items as TASTE selects for the same question and seed, in-
+cluding zero. This isolates selection quality at matched counts, conditional on
+TASTE’s count decisions. DynRAG and Adapt-k use their own output counts.
+For abstention, rankers instead use score-percentile thresholds computed over all
+candidate scores in the test set (Table 4); their matched-count outputs are not
+used.
+Reporting. TASTE uses training seeds 0, 1, and 2. Main results report mean±std;
+ablations report means. Rankers are not retrained; matched-count variation
+reflects TASTE’s seed-dependent counts. Cases use the seed-0 TASTE model.
+4.3
+Evaluation Metrics
+Sufficiency rate (Suff.) is the proportion of answerable questions with sufficient
+evidence, i.e., Rqa(S) = 1.
+Useful rate (Useful) checks items in output order. An item counts once if its
+gold annotations cover one or more previously uncovered answer parts. We average
+each question’s fraction of useful items over answerable questions, assigning zero
+to empty outputs.
+Sufficiency–Usefulness score (FSU) is 2 · Suff. · Useful/(Suff. + Useful), or
+zero when both terms are zero. These three metrics are computed per seed before
+reporting means and standard deviations.
+Conflict rate (Conflict) is the fraction of selected items with τ max
+i
+= −1,
+pooled across all questions, including unanswerable ones. Untimed items are not
+conflicts; empty outputs contribute no items.
+Sufficient-prefix cost (Items, Tokens) counts items and cumulative tokens
+up to the first sufficient prefix. Rankers use full 20-item orders. Table 3 retains
+TASTE’s sufficient questions and excludes DynRAG/Adapt-k failures; success
+sets may differ. This diagnostic measures neither final output length nor inference
+latency.
+Abstention rate (Abst.) is the fraction of unanswerable questions returning ∅;
+the fraction of answerable questions returning ∅is the false abstention rate.
+
+
+12
+L. Chen et al.
+Table 2. Evidence selection results (%, mean±std over three seeds; best in bold; Conflict
+is lower-is-better). Ranking baselines are truncated to TASTE’s evidence counts.
+TempPool-TimeQA
+TempPool-SituatedQA
+Method
+Suff.
+Useful
+FSU
+Conflict
+Suff.
+Useful
+FSU
+Conflict
+Contriever 45.1±4.1 25.8±0.2 32.8±1.0 18.5±0.6
+76.8±4.8
+37.7±1.6 50.5±0.6 1.9±0.1
+BGE
+73.6±3.3 41.7±1.2 53.2±0.3 15.2±0.9
+84.2±3.8
+43.9±2.3 57.6±1.3 2.0±0.1
+Qwen3
+80.7±3.1 46.5±1.7 59.0±0.6 12.6±1.1
+90.6±4.4
+48.0±1.8 62.7±1.1 1.7±0.4
+MRAG
+75.6±3.2 44.4±1.6 55.9±0.5 10.7±1.2
+88.8±5.2
+46.9±2.0 61.3±1.8 2.1±0.1
+DynRAG
+98.1±0.4 17.5±0.2 29.7±0.3 18.4±0.2
+99.7±0.3
+15.3±0.5 26.5±0.8 2.1±0.1
+Adapt-k
+99.7±0.0 11.9±0.0 21.3±0.0 17.9±0.0 100.0±0.0
+9.5±0.0
+17.4±0.0 1.8±0.0
+TASTE
+92.0±2.3 55.8±2.4 69.4±1.2 0.6±0.9
+93.4±4.5
+50.7±1.9 65.6±1.1 0.1±0.0
+Table 3. Sufficient-prefix cost (mean±std
+over
+three
+seeds;
+lower
+is
+better).
+Evaluated
+where
+TASTE
+suffices;
+DynRAG/Adapt-k failures excluded.
+TempPool-TimeQA TempPool-SituatedQA
+Method
+Items
+Tokens
+Items
+Tokens
+Contriever 4.2±0.0 274.1±1.1 1.7±0.0
+265.0±0.5
+BGE
+2.6±0.0 201.0±2.0 1.5±0.0
+271.7±1.8
+Qwen3
+2.4±0.0 172.4±1.8 1.2±0.0 195.7±1.8
+MRAG
+2.7±0.0 210.3±2.5 1.3±0.0
+226.2±1.8
+DynRAG
+2.4±0.1 196.7±4.5 1.3±0.0
+226.1±5.8
+Adapt-k
+3.0±0.0 215.6±2.1 1.3±0.0
+224.7±5.3
+TASTE
+2.0±0.1 160.8±5.4 1.2±0.1 204.6±15.5
+Table 4. Abstention on unanswerable
+TimeQA questions (%, mean±std). Pxx:
+ranking baselines keep only candidates
+scoring above the xx-th percentile of all
+candidate scores; others use their own
+outputs.
+Contriever
+BGE
+Qwen3
+MRAG
+P60
+0.0±0.0
+0.0±0.0
+0.0±0.0
+0.0±0.0
+P70
+1.7±0.0
+2.3±0.0
+0.3±0.0
+3.3±0.0
+P80
+11.1±0.0
+11.0±0.0 7.1±0.0 19.8±0.0
+P90
+33.8±0.0
+35.8±0.0 34.3±0.0 57.3±0.0
+P95
+58.3±0.0
+59.4±0.0 61.1±0.0 70.4±0.0
+DynRAG Adapt-k TASTE
+Original
+0.1±0.1
+0.0±0.0 80.9±3.1
+5
+Results and Analysis
+5.1
+Baseline Comparison
+Tables 2–4 compare TASTE with ranking and adaptive-count baselines.
+Table 2 shows that TASTE improves sufficiency, useful rate, and FSU over all
+ranking baselines at matched evidence counts. The gains on the singleton-only
+TempPool-SituatedQA set also indicate cross-dataset transfer. DynRAG and
+Adapt-k achieve higher sufficiency, but lower useful rates and FSU. Their lower
+useful rates indicate a larger proportion of redundant or non-supporting items.
+TASTE’s conflict rates are 0.6% and 0.1%, respectively, below all baselines.
+Time-aware ranking. MRAG combines strong semantic representations with
+explicit temporal scoring. On TempPool-TimeQA, its sufficiency, useful rate, and
+FSU are 75.6%, 44.4%, and 55.9%, versus TASTE’s 92.0%, 55.8%, and 69.4%,
+at matched per-question counts for each seed. Thus, TASTE also outperforms
+
+
+TASTE: Time-Aware Sequential Evidence Selection
+13
+time-aware ranking. This comparison uses MRAG’s scoring module, not its full
+pipeline, and does not isolate temporal features, sequential selection, or stopping.
+Table 3 reports conditional sufficient-prefix costs. TASTE has the lowest item
+and token counts on TimeQA. On SituatedQA, Qwen3 and TASTE both average
+1.2 items, but Qwen3 uses fewer tokens (195.7 versus 204.6). These costs exclude
+items after sufficiency and do not establish an inference-time advantage.
+Table 4 covers 665 unanswerable TimeQA test questions. TASTE abstains
+on 80.9%, exceeding all rankers even at the strictest tested threshold, P95 (at
+most 70.4%). DynRAG and Adapt-k rarely abstain. These rates are not matched
+for false abstention. TASTE’s false abstention rate, 2.4%±0.9, pools answerable
+questions across both datasets, rather than TimeQA alone.
+5.2
+Ablation Study
+Figure 3 reports FSU and Abst. for ablations on the TimeQA test pools.
+(1) Temporal and attention ablations. For w/o time, we disable all explicit
+temporal information: candidate hits τ, the missing-time flag µi, selected-set hits
+mt, and the time-dependent complementarity feature ut,i. We also remove Rtime
+and Rcov from the reward. For w/o attn, we remove self-attention but keep
+feature fusion. Both variants are retrained through Stage 0 and Stage 1.
+(2) Reward ablation. For w/o cost, we remove the cost penalty from the terminal
+reward but keep STOP, then retrain Stage 1.
+(3) Training ablations. For w/o Stage 0, we skip supervised warm-start and
+randomly initialize the selection and stopping heads for Stage 1 training. For
+Stage 0 only (w/o Stage 1), we keep the supervised warm-start ranker and
+omit reinforcement learning, so there is no learned STOP. For FSU, top-k uses
+k determined separately per seed from Full’s average evidence count, unlike
+per-question matching in Table 2. For Abst., we choose a Stage 0 score-percentile
+threshold matching Full’s false-abstention rate on answerable test questions, then
+apply it to unanswerable test questions. This is a retrospective matched-rate
+comparison, not independently calibrated test performance.
+Removing the explicit temporal mechanisms, including time-related features
+and rewards, reduces FSU from 69.4% to 43.8% and Abst. from 80.9% to 0.8%.
+Removing self-attention, the cost penalty, or Stage 0 lowers FSU by at most
+1.0 points and Abst. by at most 3.5 points. The temporal mechanisms jointly
+have the largest measured effect. The smaller changes for the other components
+provide limited evidence of their individual contributions under this setup.
+Stage 0 only obtains FSU = 51.7% and Abst. = 73.3%, compared with 69.4%
+and 80.9% for Full. Stage 1 improves FSU by 17.7 points and Abst. by 7.6 points
+under these protocols. These gains reflect Stage 1 as a whole; they do not isolate
+selection from STOP learning.
+
+
+14
+L. Chen et al.
+(a) FSU (%)
+0
+25
+50
+75
+100
+69.4
+Full
+43.8
+w/o time
+69.2
+w/o attn
+68.4
+w/o cost
+68.8
+w/o Stage 0
+51.7
+w/o Stage 1
+(b) Abst. (%)
+0
+25
+50
+75
+100
+80.9
+Full
+0.8
+w/o time
+77.4
+w/o attn
+79.2
+w/o cost
+77.4
+w/o Stage 0
+73.3
+w/o Stage 1
+Fig. 3. Ablations on TempPool-TimeQA (three-seed means; higher is better): left, FSU
+on answerable questions; right, abstention on unanswerable questions.
+5.3
+Case Study
+Table 5. Rankings and TASTE actions for three cases. Candidate IDs ci are local to
+each pool; ∅means no supporting evidence. Rankings run top to bottom; ellipses omit
+ranks. Arrows show successive actions.
+Question
+Required
+support
+Qwen3
+Ranking
+Stage 0
+Ranking
+TASTE
+Actions
+Q1: What was Rush Holt
+Jr.’s occupation on 26 Nov
+1983?
+c11
+c16
+. . .
+c11
+c11
+c6
+c13
+c11 →
+STOP
+Q2: Who did Katherine
+O’Brien work for before
+2006?
+c3, c14, c9
+c14
+c4
+c9
+. . .
+c3 (rank 8)
+c14
+c3
+c13
+c9
+c3 →c14
+→c9
+→STOP
+Q3: What was the nationality
+of Alexander Imich on 22 Jun
+1922?
+∅
+c15
+c15
+c18
+c9
+STOP
+Table 5 compares Qwen3, Stage 0, and full TASTE on seed 0.
+Temporal validity and stopping (Q1, singleton). Qwen3 ranks c16 (U.S.
+Representative, 1999–2015) first, although the question concerns 1983. Stage 0
+ranks c11 (faculty at Swarthmore, 1980–1988) first. TASTE selects c11 and stops
+once this support is sufficient.
+Complementary selection (Q2, set). Each gold item provides required support
+that the other two miss. Qwen3 places c3 eighth. Stage 0 ranks the non-gold c13
+
+
+TASTE: Time-Aware Sequential Evidence Selection
+15
+above c9, which adds support after Jul 1998. TASTE selects c3 and c14, adds c9
+to complete support, and stops.
+Abstention (Q3, unanswerable). Candidate c15 describes Imich as Polish-
+American, but his birth year (1903) does not establish nationality on the queried
+date. Stage 0 still provides a ranking; TASTE takes STOP before selecting any
+item and returns an empty set.
+6
+Conclusion
+TASTE jointly learns evidence selection and stopping for time-sensitive QA.
+Its policy uses semantic and temporal features and the selected evidence to
+choose the next item or STOP. On two fixed-pool datasets, TASTE improves
+sufficiency and usefulness over ranking baselines at matched evidence counts
+and reduces temporal conflicts. It returns empty sets for 80.9% of unanswerable
+TempPool-TimeQA test questions. Future work will evaluate generated-answer
+quality and candidate pools from real retrieval systems.
+References
+1. Abdallah, A., Piryani, B., Wallat, J., Anand, A., Jatowt, A.: TempRetriever: Fusion-
+based temporal dense passage retrieval for time-sensitive questions. In: WSDM
+(2026)
+2. Asai, A., Wu, Z., Wang, Y., Sil, A., Hajishirzi, H.: Self-RAG: Learning to retrieve,
+generate, and critique through self-reflection. In: ICLR (2024)
+3. Chen, J., Xiao, S., Zhang, P., Luo, K., Lian, D., Liu, Z.: M3-Embedding: Multi-
+linguality, multi-functionality, multi-granularity text embeddings through self-
+knowledge distillation. In: Findings of ACL (2024)
+4. Chen, W., Wang, X., Wang, W.Y.: A dataset for answering time-sensitive questions.
+In: NeurIPS (2021)
+5. Dhingra, B., Cole, J.R., Eisenschlos, J.M., Gillick, D., Eisenstein, J., Cohen, W.W.:
+Time-aware language models as temporal knowledge bases. TACL 10, 257–273
+(2022)
+6. Gade, A., Jetcheva, J.G., Trivedi, H.: It’s about time: Incorporating temporality in
+retrieval augmented language models. In: IEEE CAI (2025)
+7. Izacard, G., Caron, M., Hosseini, L., Riedel, S., Bojanowski, P., Joulin, A., Grave,
+E.: Unsupervised dense information retrieval with contrastive learning. Transactions
+on Machine Learning Research (2022)
+8. Jang, J., Ye, S., Lee, C., Yang, S., Shin, J., Han, J., Kim, G., Seo, M.: TemporalWiki:
+A lifelong benchmark for training and evaluating ever-evolving language models.
+In: EMNLP (2022)
+9. Joren, H., Zhang, J., Ferng, C.S., Juan, D.C., Taly, A., Rashtchian, C.: Sufficient
+context: A new lens on retrieval augmented generation systems. In: ICLR (2025)
+10. Kasai, J., Sakaguchi, K., Takahashi, Y., Le Bras, R., Asai, A., Yu, X., Radev, D.,
+Smith, N.A., Choi, Y., Inui, K.: RealTime QA: What’s the answer right now? In:
+NeurIPS (2023)
+11. Lau, K.H., Zhang, R., Shi, W., Zhou, X., Cheng, X.: Reading between the timelines:
+RAG for answering diachronic questions. arXiv preprint arXiv:2507.22917 (2025)
+
+
+16
+L. Chen et al.
+12. Lee, C., Roy, R., Xu, M., Raiman, J., Shoeybi, M., Catanzaro, B., Ping, W.: NV-
+Embed: Improved techniques for training LLMs as generalist embedding models.
+In: ICLR (2025)
+13. Lee, D., Jo, Y., Park, H., Lee, M.: Shifting from ranking to set selection for retrieval
+augmented generation. In: ACL (2025)
+14. Lewis, P., Perez, E., Piktus, A., Petroni, F., Karpukhin, V., Goyal, N., Küttler, H.,
+Lewis, M., Yih, W.t., Rocktäschel, T., Riedel, S., Kiela, D.: Retrieval-augmented
+generation for knowledge-intensive NLP tasks. In: NeurIPS (2020)
+15. Liška, A., Kočiský, T., Gribovskaya, E., Terzi, T., Sezener, E., Agrawal, D., de Mas-
+son d’Autume, C., Scholtes, T., Zaheer, M., Young, S., Gilsenan-McMahon, E.,
+Austin, S., Blunsom, P., Lazaridou, A.: StreamingQA: A benchmark for adaptation
+to new knowledge over time in question answering models. In: ICML (2022)
+16. Loshchilov, I., Hutter, F.: Decoupled weight decay regularization. In: ICLR (2019)
+17. Ning, Q., Wu, H., Han, R., Peng, N., Gardner, M., Roth, D.: TORQUE: A reading
+comprehension dataset of temporal ordering questions. In: EMNLP (2020)
+18. Qian, X., Zhang, Y., Zhao, Y., Zhou, B., Sui, X., Zhang, L., Song, K.: TimeR4:
+Time-aware retrieval-augmented large language models for temporal knowledge
+graph question answering. In: EMNLP (2024)
+19. Reimers, N., Gurevych, I.: Sentence-BERT: Sentence embeddings using Siamese
+BERT-networks. In: EMNLP-IJCNLP (2019)
+20. Saxena, A., Chakrabarti, S., Talukdar, P.: Question answering over temporal
+knowledge graphs. In: ACL-IJCNLP (2021)
+21. Song, H., Jiang, J., Min, Y., Chen, J., Chen, Z., Zhao, W.X., Fang, L., Wen, J.R.:
+R1-Searcher: Incentivizing the search capability in LLMs via reinforcement learning.
+arXiv preprint arXiv:2503.05592 (2025)
+22. Sun, J., Zhong, X., Zhou, S., Han, J.: DynamicRAG: Leveraging outputs of large
+language model as feedback for dynamic reranking in retrieval-augmented generation.
+In: NeurIPS (2025)
+23. Taguchi, C., Maekawa, S., Bhutani, N.: Efficient context selection for long-context
+QA: No tuning, no iteration, just adaptive-k. In: EMNLP (2025)
+24. Trivedi, H., Balasubramanian, N., Khot, T., Sabharwal, A.: Interleaving retrieval
+with chain-of-thought reasoning for knowledge-intensive multi-step questions. In:
+ACL (2023)
+25. Vaswani, A., Shazeer, N., Parmar, N., Uszkoreit, J., Jones, L., Gomez, A.N., Kaiser,
+Ł., Polosukhin, I.: Attention is all you need. In: NeurIPS (2017)
+26. Vu, T., Iyyer, M., Wang, X., Constant, N., Wei, J., Wei, J., Tar, C., Sung, Y.H.,
+Zhou, D., Le, Q., Luong, T.: FreshLLMs: Refreshing large language models with
+search engine augmentation. In: Findings of ACL (2024)
+27. Wang, W., Wei, F., Dong, L., Bao, H., Yang, N., Zhou, M.: MiniLM: Deep self-
+attention distillation for task-agnostic compression of pre-trained transformers. In:
+NeurIPS (2020)
+28. Wei, Y., Su, Y., Ma, H., Yu, X., Lei, F., Zhang, Y., Zhao, J., Liu, K.: MenatQA: A
+new dataset for testing the temporal comprehension and reasoning abilities of large
+language models. In: Findings of EMNLP (2023)
+29. Williams, R.J.: Simple statistical gradient-following algorithms for connectionist
+reinforcement learning. Machine Learning 8(3–4), 229–256 (1992)
+30. Xiao, S., Liu, Z., Zhang, P., Muennighoff, N., Lian, D., Nie, J.Y.: C-Pack: Packed
+resources for general Chinese embeddings. In: SIGIR (2024)
+31. Zhang, M.J., Choi, E.: SituatedQA: Incorporating extra-linguistic contexts into
+QA. In: EMNLP (2021)
+
+
+TASTE: Time-Aware Sequential Evidence Selection
+17
+32. Zhang, S., Xue, Y., Zhang, Y., Wu, X., Luu, A.T., Zhao, C.: MRAG: A modular
+retrieval framework for time-sensitive question answering. In: Findings of EMNLP
+(2025)
+33. Zhang, Y., Li, M., Long, D., Zhang, X., Lin, H., Yang, B., Xie, P., Yang, A., Liu,
+D., Lin, J., Huang, W., Zhou, J.: Qwen3 embedding: Advancing text embedding
+and reranking through foundation models. arXiv preprint arXiv:2506.05176 (2025)

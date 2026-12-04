@@ -1,0 +1,592 @@
+{
+  "mode": "standard",
+  "generated_at": "2026-12-04T10:49:10.621618+00:00",
+  "stats": {
+    "mode": "standard",
+    "tag_count": 1,
+    "deep_divecandidates": 2,
+    "deep_cap": 6,
+    "deep_selected": 2,
+    "quick_candidates": 11,
+    "quick_skim_target": 11,
+    "quick_selected": 11
+  },
+  "deep_dive": [
+    {
+      "id": "2612.02064v2",
+      "source": "arxiv",
+      "title": "Select Sentences, Not Reasoning Chains: Efficient Evidence Completion via Selective Feedback Retrieval",
+      "abstract": "Multi-document question answering requires retrieving a complete set of supporting documents, yet initial retrieval can return many relevant documents while missing a critical bridging piece, leaving the evidence set incomplete. Simply retrieving more documents with the unchanged question rarely fills this gap, as a missing document may share little overlap with the question. Existing dense pseudo-relevance feedback (PRF) methods refine queries using retrieved passages for general relevance rather than missing evidence, whereas large language model (LLM) agents guide iterative search but incur multi-second generation latency. We propose Selective Feedback Retrieval (SFR), a lightweight two-pass framework over a frozen encoder and document index. SFR selects a few informative sentences from first-pass results, encodes them with the question, and applies a small query-vector adjustment for one supplemental search. Across HotpotQA, 2WikiMultiHopQA, and MuSiQue on two dense encoders (BGE and MPNet), SFR improves evidence completeness by 7.4 % to 25.1 % with BGE over one-pass retrieval. SFR (BGE) matches or exceeds Search-R1 in under 42 ms per query, running over 60x faster than LLM agents and 8 to 12x faster than EfficientRAG. We will release our code for the community.",
+      "authors": [
+        "Hui Huang",
+        "Haotian Zhu",
+        "Velcin Julien"
+      ],
+      "primary_category": "cs.IR",
+      "categories": [
+        "cs.IR"
+      ],
+      "published": "2026-12-01T15:39:21+00:00",
+      "link": "https://arxiv.org/pdf/2612.02064v2",
+      "tags": [
+        "keyword:long-doc-qa",
+        "query:long-doc-qa"
+      ],
+      "llm_score": 8.0,
+      "llm_evidence_en": "two-pass selective feedback retrieval to complete missing bridging evidence in multi-document QA",
+      "llm_evidence_cn": "两遍选择性反馈检索，用于补全多文档问答中缺失的桥接证据",
+      "llm_evidence": "两遍选择性反馈检索，用于补全多文档问答中缺失的桥接证据",
+      "canonical_evidence": "两遍选择性反馈检索，用于补全多文档问答中缺失的桥接证据",
+      "llm_tldr_en": "Multi-document QA often misses a bridging document; Selective Feedback Retrieval is a lightweight two-pass framework that uses retrieved sentences to target the missing evidence instead of LLM-agent iteration, improving evidence completion with low latency.",
+      "llm_tldr_cn": "多文档问答需要检索完整支撑证据，但初次检索常返回大量相关文档却漏掉关键的桥接片段，导致证据集合不完整。针对这一问题，作者提出选择性反馈检索SFR，一种在冻结编码器上运行的两遍轻量框架，利用已检索句子判断缺失证据并定向补全，而非像大模型智能体那样多次生成。实验表明该方法能以更低延迟补全证据并提升问答效果。其贡献在于以句子级反馈实现缺失证据导向的检索规划。",
+      "llm_tldr": "多文档问答需要检索完整支撑证据，但初次检索常返回大量相关文档却漏掉关键的桥接片段，导致证据集合不完整。针对这一问题，作者提出选择性反馈检索SFR，一种在冻结编码器上运行的两遍轻量框架，利用已检索句子判断缺失证据并定向补全，而非像大模型智能体那样多次生成。实验表明该方法能以更低延迟补全证据并提升问答效果。其贡献在于以句子级反馈实现缺失证据导向的检索规划。",
+      "llm_title_zh": "选句子而非推理链：基于选择性反馈检索的高效证据补全",
+      "llm_motivation_cn": "多文档问答初次检索常返回大量相关文档却漏掉关键桥接片段，导致证据集合不完整。",
+      "llm_method_cn": "提出选择性反馈检索SFR，在冻结编码器上做两遍检索，用已检索句子定向补全缺失证据。",
+      "llm_result_cn": "相比伪相关反馈与大模型智能体，SFR以更低延迟补全证据并提升问答表现。",
+      "llm_conclusion_cn": "以句子级反馈实现轻量证据补全式检索规划。",
+      "llm_tags": [
+        "query:long-doc-qa"
+      ],
+      "matched_query_tag": "query:long-doc-qa",
+      "matched_query_text": "Find retrieval planning methods for multi hop evidence gathering in long document question answering.",
+      "matched_requirement_id": "req-5",
+      "selection_source": "fresh_fetch"
+    },
+    {
+      "id": "2612.03679v1",
+      "source": "arxiv",
+      "title": "LEAN: Lightweight Evidence Extraction for Advanced Context Compression through Goal-aligned Training",
+      "abstract": "Effective context compression for Retrieval-Augmented Generation (RAG) requires a careful balance among three competing objectives: preserving evidence for accurate answer generation, achieving substantial context reduction, and minimizing latency introduced by the compression process. However, existing approaches struggle to harmonize these aspects, relying either on heuristic supervision or on large language models (LLMs), which fail to serve sufficient compression and incur considerable latency overhead. In this paper, we introduce LEAN, a lightweight, goal-aligned context compression framework that optimizes this triad of objectives through a tailored reward design and document-level inference. LEAN undergoes supervised warm-up to establish an evidence-aware policy and achieves a favorable balance through goal-aligned reinforcement learning, which employs answer quality and compression rate as a unified feedback signal. Empirical evaluations across various setups show that LEAN consistently achieves competitive RAG performance with high compression rates and extremely low compression latency compared to major baselines. Notably, these benefits become more evident as retrieval depth increases, as it discards a large portion of irrelevant content while maintaining essential cues. Furthermore, evidence-level analyses demonstrate LEAN's capacity to discriminate between supporting evidence and misleading distractors in noise-intensive environments. Our code and model are available at https://github.com/dltmddbs100/LEAN.",
+      "authors": [
+        "Seungyoon Lee",
+        "Seongtae Hong",
+        "Sungbin Han",
+        "Jungseob Lee",
+        "Chanjun Park",
+        "Heuiseok Lim"
+      ],
+      "primary_category": "cs.CL",
+      "categories": [
+        "cs.CL",
+        "cs.AI"
+      ],
+      "published": "2026-12-02T11:51:15+00:00",
+      "link": "https://arxiv.org/pdf/2612.03679v1",
+      "tags": [
+        "keyword:long-doc-qa",
+        "query:long-doc-qa"
+      ],
+      "llm_score": 8.0,
+      "llm_evidence_en": "context compression preserves evidence for RAG answer generation",
+      "llm_evidence_cn": "面向RAG的上下文压缩保留证据",
+      "llm_evidence": "面向RAG的上下文压缩保留证据",
+      "canonical_evidence": "面向RAG的上下文压缩保留证据",
+      "llm_tldr_en": "LEAN addresses RAG context compression by balancing evidence preservation, compression ratio, and latency. It trains a lightweight goal-aligned compressor with reward design and document-level inference to keep answer evidence while reducing context length and overhead.",
+      "llm_tldr_cn": "LEAN针对检索增强生成中上下文压缩难以同时兼顾证据保留、压缩率与延迟的问题，提出轻量级目标对齐压缩框架，通过定制奖励设计和文档级推理来优化三者的平衡。该方法旨在以较低开销保留回答所需的关键证据并显著缩短上下文，从而提升长文档问答场景中检索证据的可用性，并减少压缩带来的额外时延。",
+      "llm_tldr": "LEAN针对检索增强生成中上下文压缩难以同时兼顾证据保留、压缩率与延迟的问题，提出轻量级目标对齐压缩框架，通过定制奖励设计和文档级推理来优化三者的平衡。该方法旨在以较低开销保留回答所需的关键证据并显著缩短上下文，从而提升长文档问答场景中检索证据的可用性，并减少压缩带来的额外时延。",
+      "llm_title_zh": "LEAN：通过目标对齐训练实现面向高级上下文压缩的轻量级证据抽取",
+      "llm_motivation_cn": "现有RAG上下文压缩方法难以兼顾证据保留、压缩率和延迟，常依赖启发式或大模型而开销较高。",
+      "llm_method_cn": "提出LEAN轻量级目标对齐压缩框架，结合定制奖励设计和文档级推理进行监督训练。",
+      "llm_result_cn": "方法在压缩上下文的同时保留回答所需证据，并降低压缩过程引入的延迟。",
+      "llm_conclusion_cn": "LEAN为长文档RAG提供了一种兼顾证据质量与效率的上下文压缩方案。",
+      "llm_tags": [
+        "query:long-doc-qa"
+      ],
+      "matched_query_tag": "query:long-doc-qa",
+      "matched_query_text": "selecting relevant context from long documents for question answering",
+      "matched_requirement_id": "req-3",
+      "selection_source": "fresh_fetch"
+    }
+  ],
+  "quick_skim": [
+    {
+      "id": "2611.35454v1",
+      "source": "arxiv",
+      "title": "TASTE: Time-Aware Sequential Evidence Selection with Adaptive Stopping for Time-Sensitive Question Answering",
+      "abstract": "Time-sensitive question answering needs evidence that supports a complete answer under temporal constraints. Temporally relevant candidates may repeat the same information while missing other answer parts, and fixed top-k selection cannot adapt to evidence sufficiency. We propose TASTE (Time-Aware Sequential Evidence Selection), which jointly learns what evidence to select next and when to stop. Its policy uses semantic and temporal features together with the selected evidence to favor complementary support, stop when support is sufficient, or return an empty set when no supporting evidence is available. Supervised warm-start and reinforcement learning encourage sufficient, temporally matched, compact evidence sets. Experiments on two fixed-pool datasets show higher sufficiency and useful rates than ranking baselines at matched evidence counts, lower temporal conflict rates, and cross-dataset transfer. TASTE returns empty sets for 80.9% of unanswerable test questions in TempPool-TimeQA.",
+      "authors": [
+        "Lulu Chen",
+        "Yiliu Yang",
+        "Yue Sun",
+        "Siyu Wang"
+      ],
+      "primary_category": "cs.AI",
+      "categories": [
+        "cs.AI"
+      ],
+      "published": "2026-11-26T03:05:17+00:00",
+      "link": "https://arxiv.org/pdf/2611.35454v1",
+      "tags": [
+        "keyword:long-doc-qa",
+        "query:long-doc-qa"
+      ],
+      "llm_score": 7.0,
+      "llm_evidence_en": "sequential evidence selection with adaptive stopping instead of fixed top-k",
+      "llm_evidence_cn": "以自适应停止的序列证据选择替代固定top-k",
+      "llm_evidence": "以自适应停止的序列证据选择替代固定top-k",
+      "canonical_evidence": "以自适应停止的序列证据选择替代固定top-k",
+      "llm_tldr_en": "TASTE learns a sequential policy that fuses semantic and temporal features to pick the next evidence passage and decide when support is sufficient, avoiding fixed top-k truncation in time-sensitive QA.",
+      "llm_tldr_cn": "时间敏感问答要求所选证据在时间约束下能支撑完整答案，但相关候选常重复同一信息而遗漏其他答案部分，固定top-k截断也无法判断证据是否充分。作者提出TASTE，学习一个序列选择策略，融合语义与时间特征以及已选证据，决定下一步选取哪条、何时停止，或在无支持证据时返回空集，并用监督热启动加强化学习训练。实验表明该策略能产出更充分、时间匹配且紧凑的证据集合。这为长文档问答中的自适应证据选择提供可迁移范式。",
+      "llm_tldr": "时间敏感问答要求所选证据在时间约束下能支撑完整答案，但相关候选常重复同一信息而遗漏其他答案部分，固定top-k截断也无法判断证据是否充分。作者提出TASTE，学习一个序列选择策略，融合语义与时间特征以及已选证据，决定下一步选取哪条、何时停止，或在无支持证据时返回空集，并用监督热启动加强化学习训练。实验表明该策略能产出更充分、时间匹配且紧凑的证据集合。这为长文档问答中的自适应证据选择提供可迁移范式。",
+      "llm_title_zh": "TASTE：面向时间敏感问答的时间感知序列证据选择与自适应停止",
+      "llm_motivation_cn": "时间敏感问答需要时间匹配且完整的证据，固定top-k选择无法适应证据充分性。",
+      "llm_method_cn": "提出TASTE序列选择策略，结合语义与时间特征联合学习选哪条证据以及何时停止。",
+      "llm_result_cn": "通过监督热启动与强化学习促使所选证据集充分、时间匹配且紧凑。",
+      "llm_conclusion_cn": "序列化选择与自适应停止优于固定截断，适用于需要完整证据的问答场景。",
+      "llm_tags": [
+        "query:long-doc-qa"
+      ],
+      "matched_query_tag": "query:long-doc-qa",
+      "matched_query_text": "selecting relevant context from long documents for question answering",
+      "matched_requirement_id": "req-3",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "7"
+    },
+    {
+      "id": "2611.35738v1",
+      "source": "arxiv",
+      "title": "Federated Agentic RAG for Service Policy Consultation",
+      "abstract": "Policy consultation is conditional generation over a dialogue state, retrieved policy evidence, and user attributes. In centralized agentic Retrieval-Augmented Generation (RAG), the same inference context is often used for domain routing, evidence extraction, query-history use, user-attribute release, and answer synthesis. This couples inputs with different roles and risks. It also makes each turn process evidence from domains that the question may not need. We propose FARAG, a Federated Agentic RAG framework for service policy consultation under constrained context sharing. FARAG decomposes each turn into domain selection, history-aware typed evidence construction, controlled attribute release, and cited answer synthesis. Each domain agent retrieves only from its own policy corpus and returns structured evidence. The user-side persona agent keeps user attributes local and releases only attributes required by the evidence. Across closed and open models at two sizes, comprehensive experiments show that FARAG matches the answer quality of centralized agentic RAG while using about 35% fewer tokens per turn. Typed privacy transmission keeps answer quality close to that of plain FARAG, and drives audited raw sensitive-value exposure to zero across the evaluated models.",
+      "authors": [
+        "Zhiwei Li",
+        "Guodong Long",
+        "Allison Clarke",
+        "Yang Wang",
+        "Ammie Wang",
+        "Jing Jiang"
+      ],
+      "primary_category": "cs.CL",
+      "categories": [
+        "cs.CL",
+        "cs.AI"
+      ],
+      "published": "2026-11-26T08:18:25+00:00",
+      "link": "https://arxiv.org/pdf/2611.35738v1",
+      "tags": [
+        "keyword:long-doc-qa",
+        "query:long-doc-qa"
+      ],
+      "llm_score": 6.0,
+      "llm_evidence_en": "agentic RAG decomposes evidence construction and context sharing",
+      "llm_evidence_cn": "智能体RAG分解证据构建与上下文共享",
+      "llm_evidence": "智能体RAG分解证据构建与上下文共享",
+      "canonical_evidence": "智能体RAG分解证据构建与上下文共享",
+      "llm_tldr_en": "FARAG targets centralized agentic RAG for policy consultation, where one context mixes routing, evidence extraction, and answer synthesis. It decomposes each turn into domain selection, typed evidence construction, controlled attribute release, and cited answer synthesis under constrained sharing.",
+      "llm_tldr_cn": "FARAG针对服务政策咨询中集中式智能体RAG把领域路由、证据抽取、用户属性释放和答案生成混在同一推理上下文的问题，提出联邦式智能体RAG框架。该方法将每轮对话拆分为领域选择、历史感知的类型化证据构建、受控属性释放和带引用答案合成，并让各领域智能体只检索本域证据。该设计旨在减少无关证据和上下文耦合风险，为检索证据的选择与答案合成提供更可控的流程。",
+      "llm_tldr": "FARAG针对服务政策咨询中集中式智能体RAG把领域路由、证据抽取、用户属性释放和答案生成混在同一推理上下文的问题，提出联邦式智能体RAG框架。该方法将每轮对话拆分为领域选择、历史感知的类型化证据构建、受控属性释放和带引用答案合成，并让各领域智能体只检索本域证据。该设计旨在减少无关证据和上下文耦合风险，为检索证据的选择与答案合成提供更可控的流程。",
+      "llm_title_zh": "面向服务政策咨询的联邦式智能体RAG",
+      "llm_motivation_cn": "集中式智能体RAG在同一上下文中混合领域路由、证据抽取和答案合成，容易耦合风险并处理无关证据。",
+      "llm_method_cn": "提出FARAG，将每轮拆为领域选择、类型化证据构建、受控属性释放和带引用答案合成。",
+      "llm_result_cn": "框架让各领域智能体仅检索本域证据，减少无关上下文并提升政策咨询答案的可控性。",
+      "llm_conclusion_cn": "FARAG为受限上下文共享下的证据检索与答案合成提供了模块化智能体RAG方案。",
+      "llm_tags": [
+        "query:long-doc-qa"
+      ],
+      "matched_query_tag": "query:long-doc-qa",
+      "matched_query_text": "methods for answering questions over long documents with retrieved evidence",
+      "matched_requirement_id": "req-1",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "6"
+    },
+    {
+      "id": "2611.40299v1",
+      "source": "arxiv",
+      "title": "H-Mem+: Source-Augmented Hierarchical Memory for Budgeted Evidence Matching",
+      "abstract": "Long-term dialogue question answering requires matching a query to source records that may be distributed across sessions. Finding the highest-scoring record can still leave out evidence needed for the answer. H-Mem+ uses source-augmented hierarchical memory to combine candidates from episode summaries and original dialogue windows. It reranks them with a local cross-encoder, and packs the linked source turns within a fixed evidence budget of 2,048 BERT wordpieces. We derive conditional bounds on ancestor-index retention and hierarchical routing scores, and distinguish missing candidates from evidence omitted during ranking and packing. On LoCoMo10, H-Mem+ answers all 1,986 questions, achieving factual F1 of 0.5995 on 1,540 non-adversarial questions and 75.11% correct refusal on 446 adversarial questions. On a retrospective paired sample of 50 questions from one development conversation, H-Mem+ uses 95.04% fewer retrieval-plus-answer API tokens than our HiGMem integration, with factual F1 of 0.4695 versus 0.3911 on the 40 factual questions in the sample. The token comparison covers online retrieval and answering and excludes memory construction and local computation. Source code of this paper can be found at https://github.com/UESTC-HZ/H-Mem.",
+      "authors": [
+        "Shaoning Zeng",
+        "Wen Huang",
+        "Haoran Sun",
+        "Jianhang Zhou",
+        "Bob Zhang",
+        "Yong Xu"
+      ],
+      "primary_category": "cs.AI",
+      "categories": [
+        "cs.AI"
+      ],
+      "published": "2026-11-30T02:40:11+00:00",
+      "link": "https://arxiv.org/pdf/2611.40299v1",
+      "tags": [
+        "keyword:long-doc-qa",
+        "query:long-doc-qa"
+      ],
+      "llm_score": 7.0,
+      "llm_evidence_en": "cross-encoder reranking with fixed evidence budget packing",
+      "llm_evidence_cn": "交叉编码器重排并在固定证据预算内打包",
+      "llm_evidence": "交叉编码器重排并在固定证据预算内打包",
+      "canonical_evidence": "交叉编码器重排并在固定证据预算内打包",
+      "llm_tldr_en": "H-Mem+ fuses episode summaries and raw dialogue windows in hierarchical memory, reranks candidates with a cross-encoder and packs evidence under a 2048-token budget, answering all 1986 LoCoMo10 questions.",
+      "llm_tldr_cn": "长程对话问答中证据分散在多个会话，仅取最高分记录仍会遗漏回答所需证据。H-Mem+构建源增强层次化记忆，融合片段摘要与原始对话窗口召回候选，用本地交叉编码器重排，并在2048个词元的固定证据预算内打包关联源对话轮。在LoCoMo10上该方法回答了全部1986个问题，非对抗问题事实F1达0.5995。论文还给出祖先索引保留与层次路由得分的条件界，区分候选缺失与排序打包阶段丢失的证据，为预算受限的证据匹配提供了可解释框架。",
+      "llm_tldr": "长程对话问答中证据分散在多个会话，仅取最高分记录仍会遗漏回答所需证据。H-Mem+构建源增强层次化记忆，融合片段摘要与原始对话窗口召回候选，用本地交叉编码器重排，并在2048个词元的固定证据预算内打包关联源对话轮。在LoCoMo10上该方法回答了全部1986个问题，非对抗问题事实F1达0.5995。论文还给出祖先索引保留与层次路由得分的条件界，区分候选缺失与排序打包阶段丢失的证据，为预算受限的证据匹配提供了可解释框架。",
+      "llm_title_zh": "H-Mem+：面向预算受限证据匹配的源增强层次化记忆",
+      "llm_motivation_cn": "长程对话问答的证据分散于多个会话，仅匹配得分最高的记录仍可能遗漏回答问题所需的支撑证据。",
+      "llm_method_cn": "构建源增强层次化记忆，融合片段摘要与原始对话窗口产生候选，用本地交叉编码器重排，并在2048词元预算内打包证据。",
+      "llm_result_cn": "在LoCoMo10上回答全部1986个问题，非对抗问题的事实F1达到0.5995。",
+      "llm_conclusion_cn": "论文给出祖先索引保留与路由得分的条件界，区分候选缺失与排序打包中的证据丢失，提升了证据匹配的可解释性。",
+      "llm_tags": [
+        "query:long-doc-qa"
+      ],
+      "matched_query_tag": "query:long-doc-qa",
+      "matched_query_text": "selecting relevant context from long documents for question answering",
+      "matched_requirement_id": "req-3",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "7"
+    },
+    {
+      "id": "2611.39979v1",
+      "source": "arxiv",
+      "title": "Adaptive Temporal Retrieval for Time-Sensitive Question Answering",
+      "abstract": "Answers to many questions change over time, yet standard retrieval-augmented generation (RAG) ranks passages by semantic similarity alone and makes no explicit decision about whether to retrieve or which dates the evidence should cover. TempoRAG adds a temporal policy on top of one dense index: a two-head query router (retrieval necessity; current, historical, or timeless), a date window whose width follows the question's time cue, a sufficiency loop, and date-aware sentence selection. We compare one frozen configuration with no retrieval, standard RAG, a fixed +/-2-year filter, and a TempRALM-style year-decay ranker, with an extractive reader, answer projection, and entity cut shared by all retrieving systems. The policy ties the fixed filter on 77 templated questions (exact match 0.948 vs. 0.935, McNemar p=1.0), beats it on 193 questions about six held-out entities (0.762 vs. 0.684, p=6.1e-5), and has a non-significant containment edge on 500 TimeQA questions (0.296 vs. 0.270, p=0.117), while clearly beating the decay ranker there (0.234, p=5.4e-4). Ablations attribute most of the gains to the entity cut and the sentence selector; the sufficiency loop adds latency but no answers. Finally, a DeBERTa-v3 router trained on 80,145 questions with LLM labels, a year rule, and counterfactual minimal pairs removes the rule router's hand-written trivia list: it matches the rule router's answer correctness on all 770 test questions, raises counterfactual-probe accuracy from 12/36 to 29/36 over a regex-label router, and has a confidence ECE of 0.056, but it does not beat the rules.",
+      "authors": [
+        "Daksh Agarwal",
+        "Shashank Kumar",
+        "Rishi Kumar"
+      ],
+      "primary_category": "cs.CL",
+      "categories": [
+        "cs.CL",
+        "cs.IR"
+      ],
+      "published": "2026-11-29T18:59:05+00:00",
+      "link": "https://arxiv.org/pdf/2611.39979v1",
+      "tags": [
+        "keyword:long-doc-qa",
+        "query:long-doc-qa"
+      ],
+      "llm_score": 6.0,
+      "llm_evidence_en": "query router decides retrieval necessity and date window, with sufficiency loop for evidence gathering",
+      "llm_evidence_cn": "查询路由器判断是否检索与时间窗，并以充分性循环收集证据",
+      "llm_evidence": "查询路由器判断是否检索与时间窗，并以充分性循环收集证据",
+      "canonical_evidence": "查询路由器判断是否检索与时间窗，并以充分性循环收集证据",
+      "llm_tldr_en": "TempoRAG adds a temporal policy to a dense index: a two-head query router, time-cue-driven date windows, a sufficiency loop and date-aware sentence selection, matching fixed date filters while adapting retrieval to time-sensitive questions.",
+      "llm_tldr_cn": "许多问题的答案随时间变化，而标准检索增强生成只按语义相似度排序段落，既不判断是否需要检索，也不决定证据应覆盖的日期。作者提出TempoRAG，在单一稠密索引上叠加双头查询路由器、宽度随时间线索变化的日期窗口、充分性循环与日期感知句子选择。与无检索、标准RAG、固定正负两年过滤和年份衰减排序器对比，该策略在模板化问题上与固定过滤持平并具备自适应优势。该工作说明显式的时间检索策略能改善时间敏感问答的证据选择。",
+      "llm_tldr": "许多问题的答案随时间变化，而标准检索增强生成只按语义相似度排序段落，既不判断是否需要检索，也不决定证据应覆盖的日期。作者提出TempoRAG，在单一稠密索引上叠加双头查询路由器、宽度随时间线索变化的日期窗口、充分性循环与日期感知句子选择。与无检索、标准RAG、固定正负两年过滤和年份衰减排序器对比，该策略在模板化问题上与固定过滤持平并具备自适应优势。该工作说明显式的时间检索策略能改善时间敏感问答的证据选择。",
+      "llm_title_zh": "面向时间敏感问答的自适应时间检索",
+      "llm_motivation_cn": "许多问题答案随时间变化，而标准RAG仅按语义相似度排序段落，缺乏是否检索与时间范围的决策。",
+      "llm_method_cn": "在单一稠密索引上加入双头查询路由器、随时间线索自适应的日期窗口、充分性循环与日期感知句子选择。",
+      "llm_result_cn": "与固定时间过滤、标准RAG及年份衰减排序器对比，该策略在模板化问题上与固定过滤持平并具优势。",
+      "llm_conclusion_cn": "表明显式的时间检索决策可提升时间敏感问答的证据选择质量。",
+      "llm_tags": [
+        "query:long-doc-qa"
+      ],
+      "matched_query_tag": "query:long-doc-qa",
+      "matched_query_text": "Find retrieval planning methods for multi hop evidence gathering in long document question answering.",
+      "matched_requirement_id": "req-5",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "6"
+    },
+    {
+      "id": "2611.40413v1",
+      "source": "arxiv",
+      "title": "SieveVL: A Sub-Billion Dual-Granularity Evidence Reranker and Localizer for Multimodal Retrieval-Augmented Generation",
+      "abstract": "Multimodal retrieval-augmented generation (MRAG) degrades when coarse retrievers pass visually similar distractors, redundant pages, and unpruned forms to strong readers. Existing 2B-8B rerankers perform coarse ordering only without calibration, while visual citation frameworks restrict scope to documents or couple grounding to heavy autoregressive decoding. We propose SieveVL-0.8B, a unified 0.873B evidence sieve (23.68M trainable parameters across unfrozen visual.merger, language-model LoRA, a Yes-No-initialized support head, and a bilinear pointer head) that executes candidate reranking, intra-page region localization, and hierarchical six-strip pruning in decoupled, non-autoregressive forward passes before a frozen 27B reader. Trained under a six-stratum listwise-citation objective with stripped image titles, one frozen SieveVL-0.8B (Main) checkpoint reaches 58.98% 27B accuracy on MRAG-Bench (+1.85 pp over CLIP, 95% CI [+0.07, +3.67]; ahead of a 2.44 times larger ACL 2026 canonical selector and an 8B reranker in point accuracy at 1.51-3.13 times lower latency, reversing CLIP's no-gold distraction drop by +3.02 pp) and outperforms the 2B baseline on 5/6 metrics across all 374 Visual-RAG Section 5.1 pools (62.57% Hit@5; 19.09% Recall@10), cuts 50.9%-84.5% of reader visual tokens across XFUND, MP-DocVQA, and zero-shot English FUNSD given OCR/layout boxes (96.43% Band Hit@1; 0.0% wrong-field recovery), and attains 0.8755 ANLS and 81.83% isolated answer-page accuracy on the 5,019-question ICDAR RRC MP-DocVQA hidden test server (2026-11-26 snapshot, numerically placing #5). Furthermore, its null-anchored listwise calibration variant (Null-Cal) enables zero-tuning $τ=0$ abstention on MRAG-Bench (57.58% accuracy, -12.5% visual tokens) and reaches 0.8714 Top-2 ANLS on MP-DocVQA val.",
+      "authors": [
+        "Haoyue Peng",
+        "Yuan Liu",
+        "Fanliang Hu",
+        "Lei Huang",
+        "Wenli Cai"
+      ],
+      "primary_category": "cs.CV",
+      "categories": [
+        "cs.CV",
+        "cs.AI"
+      ],
+      "published": "2026-11-30T04:30:07+00:00",
+      "link": "https://arxiv.org/pdf/2611.40413v1",
+      "tags": [
+        "keyword:long-doc-qa",
+        "query:long-doc-qa"
+      ],
+      "llm_score": 7.0,
+      "llm_evidence_en": "sub-billion evidence reranker that reranks candidates and localizes regions before generation",
+      "llm_evidence_cn": "亚十亿参数证据重排器在生成前重排候选并定位区域",
+      "llm_evidence": "亚十亿参数证据重排器在生成前重排候选并定位区域",
+      "canonical_evidence": "亚十亿参数证据重排器在生成前重排候选并定位区域",
+      "llm_tldr_en": "SieveVL-0.8B is a sub-billion evidence sieve that reranks candidates, localizes intra-page regions and prunes hierarchical strips in non-autoregressive passes, beating 2B-8B rerankers and improving multimodal RAG grounding.",
+      "llm_tldr_cn": "多模态检索增强生成中，粗粒度检索器常把视觉相似的干扰页与冗余表单送入强阅读器，而现有2B-8B重排器只做粗排序且缺乏校准。作者提出0.873B的SieveVL，通过Yes-No支持头与双线性指针头在非自回归前向中完成候选重排、页内区域定位与六条带分层剪枝。实验显示其以更少可训练参数取得优于大模型重排器的效果并改善下游生成。该工作表明轻量双粒度证据筛选可替代重型引用框架。",
+      "llm_tldr": "多模态检索增强生成中，粗粒度检索器常把视觉相似的干扰页与冗余表单送入强阅读器，而现有2B-8B重排器只做粗排序且缺乏校准。作者提出0.873B的SieveVL，通过Yes-No支持头与双线性指针头在非自回归前向中完成候选重排、页内区域定位与六条带分层剪枝。实验显示其以更少可训练参数取得优于大模型重排器的效果并改善下游生成。该工作表明轻量双粒度证据筛选可替代重型引用框架。",
+      "llm_title_zh": "SieveVL：面向多模态检索增强生成的亚十亿参数双粒度证据重排与定位器",
+      "llm_motivation_cn": "粗粒度检索器会把视觉相似干扰页与冗余页面送入强阅读器，导致多模态RAG性能下降。",
+      "llm_method_cn": "提出0.873B的SieveVL，用支持头与指针头在非自回归前向中完成候选重排、区域定位与分层剪枝。",
+      "llm_result_cn": "以更少参数量取得优于2B-8B重排器的重排与定位效果并提升下游生成。",
+      "llm_conclusion_cn": "说明轻量双粒度证据筛选可有效替代重型重排与引用框架。",
+      "llm_tags": [
+        "query:long-doc-qa"
+      ],
+      "matched_query_tag": "query:long-doc-qa",
+      "matched_query_text": "passage-level reranking models for long document question answering",
+      "matched_requirement_id": "req-2",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "7"
+    },
+    {
+      "id": "2612.00825v1",
+      "source": "arxiv",
+      "title": "How Does Soft Context Compression Adapt to New Knowledge? Test-Time Refinement on Top of Supervised Training",
+      "abstract": "Retrieval-augmented generation is particularly important when answering questions that require up-to-date or previously unseen information. Soft context compression represents each retrieved passage with a small set of vectors and can approach raw-passage performance on standard Wikipedia QA benchmarks. However, it remains unclear how well these compressors handle new information and unfamiliar sources. We evaluate compressors on three kinds of new information, namely knowledge updates, newly emerging real-world events, and unfamiliar web sources. Across these settings, compression loses the entities a correct answer needs, and the published PISCO trails its raw-passage reader by 22--28 percentage points, while xRAG shows gaps exceeding 50 points. We compare three approaches to closing this gap, namely additional training on familiar data, supervised training on labeled examples from new data, and test-time refinement. The latter performs a few gradient steps on each passage's stored vectors using the original generator's reconstruction loss, requiring neither labels nor updates to the generator. Increasing familiar-data training by four times improves new-data scores by 6--12 points. Supervised training on new data continues to improve with additional labels, up to 20k questions, while refinement adds a further 2.1--6.8 points at every training scale; training on 1k new-data questions and refining matches training on 5--10k. Wherever compression leaves a gap, refinement recovers about a fifth of it, on familiar and new data alike, and most of this gain traces to the answer's tokens, whose reconstruction gradient is aligned with the reader's QA gradient. Finally, applying refinement to the published PISCO, xRAG, and ICAE recovers 17--57% of the gap on every new-information test set. We release the four test sets we built and our code.",
+      "authors": [
+        "Yu-Chi Lin",
+        "Pin-Zu Li",
+        "Keng-Chi Liu",
+        "Yun-Nung Chen"
+      ],
+      "primary_category": "cs.AI",
+      "categories": [
+        "cs.AI",
+        "cs.CL"
+      ],
+      "published": "2026-12-01T03:16:35+00:00",
+      "link": "https://arxiv.org/pdf/2612.00825v1",
+      "tags": [
+        "keyword:long-doc-qa",
+        "query:long-doc-qa"
+      ],
+      "llm_score": 6.0,
+      "llm_evidence_en": "soft context compression of retrieved passages for QA, tested on Wikipedia QA benchmarks",
+      "llm_evidence_cn": "面向问答的检索段落软压缩，并在维基百科问答基准上评测",
+      "llm_evidence": "面向问答的检索段落软压缩，并在维基百科问答基准上评测",
+      "canonical_evidence": "面向问答的检索段落软压缩，并在维基百科问答基准上评测",
+      "llm_tldr_en": "Soft context compressors match raw-passage QA on Wikipedia but degrade on new knowledge; the authors evaluate them on knowledge updates, emerging events and unfamiliar web sources, and propose test-time refinement to recover lost answer entities.",
+      "llm_tldr_cn": "软上下文压缩用少量向量表示检索到的段落，在标准维基百科问答上接近原始段落效果，但其面对新知识与陌生来源时是否可靠尚不清楚。作者在知识更新、新出现事件和陌生网页三类场景下系统评测压缩器，并提出测试时细化方法。结果显示压缩会丢失回答所需实体，PISCO 落后原始段落阅读器22至28个百分点，细化后可部分恢复。该工作揭示了压缩在动态知识下的失效模式，并给出可行的补救方向。",
+      "llm_tldr": "软上下文压缩用少量向量表示检索到的段落，在标准维基百科问答上接近原始段落效果，但其面对新知识与陌生来源时是否可靠尚不清楚。作者在知识更新、新出现事件和陌生网页三类场景下系统评测压缩器，并提出测试时细化方法。结果显示压缩会丢失回答所需实体，PISCO 落后原始段落阅读器22至28个百分点，细化后可部分恢复。该工作揭示了压缩在动态知识下的失效模式，并给出可行的补救方向。",
+      "llm_title_zh": "软上下文压缩如何适应新知识？在监督训练之上的测试时细化",
+      "llm_motivation_cn": "软上下文压缩在维基百科问答上接近原始段落，但其对新知识与陌生来源的适应性缺乏评估。",
+      "llm_method_cn": "在知识更新、新事件与陌生网页三类场景评测压缩器，并提出测试时细化以补偿信息损失。",
+      "llm_result_cn": "压缩会丢失回答所需实体，PISCO落后原始段落阅读器22至28个百分点。",
+      "llm_conclusion_cn": "软压缩需测试时细化才能可靠处理动态新知识。",
+      "llm_tags": [
+        "query:long-doc-qa"
+      ],
+      "matched_query_tag": "query:long-doc-qa",
+      "matched_query_text": "selecting relevant context from long documents for question answering",
+      "matched_requirement_id": "req-3",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "6"
+    },
+    {
+      "id": "2611.40954v1",
+      "source": "arxiv",
+      "title": "Compare Before You Pack: Single-Pass Joint Evidence Selection for Long-Term Conversational Memory",
+      "abstract": "Long-term conversational agents answer queries over hundreds of sessions where few turns support the answer. Verbatim retrieval scores turns individually for topical relevance, missing state updates, multi-turn links, and cross-query calibration, forcing systems to feed noisy, outdated turns inside a fixed top-$k$ window. Most memory systems therefore rely on offline LLM memory construction to resolve conflicts, link sessions, and compact context, burning tens of millions of tokens and irreversibly losing dates or phrasing. To recover these benefits directly over lossless verbatim retrieval, we propose Vernier, a single-pass evidence selector trained over frozen retrieval. Given a query and retrieved candidates, Vernier compares all turns bidirectionally in one forward pass, retains compact evidence sets, and prunes redundant or outdated turns within a budget under one fixed threshold. Evaluated zero-shot across five readers and four benchmarks up to 1.5M tokens, Vernier beats offline builders by $\\geq$+7.7 pp on LongMemEval-S with zero LLM builds. It also outperforms full-budget reranking by +2.5-2.8 pp on LongMemEval-S/M using 50%-57% fewer tokens, matching end-to-end latency on LongMemEval-S.",
+      "authors": [
+        "Beichen Huang",
+        "Zongxi Li",
+        "Haoran Xie"
+      ],
+      "primary_category": "cs.CL",
+      "categories": [
+        "cs.CL",
+        "cs.AI",
+        "cs.IR"
+      ],
+      "published": "2026-11-30T11:35:02+00:00",
+      "link": "https://arxiv.org/pdf/2611.40954v1",
+      "tags": [
+        "keyword:long-doc-qa",
+        "query:long-doc-qa"
+      ],
+      "llm_score": 7.0,
+      "llm_evidence_en": "single-pass joint evidence selection over long retrieved candidate context",
+      "llm_evidence_cn": "在长检索上下文中进行单遍联合证据选择",
+      "llm_evidence": "在长检索上下文中进行单遍联合证据选择",
+      "canonical_evidence": "在长检索上下文中进行单遍联合证据选择",
+      "llm_tldr_en": "Vernier is a single-pass evidence selector trained over frozen retrieval that jointly compares candidate turns, replacing noisy top-k verbatim retrieval without costly offline LLM memory construction.",
+      "llm_tldr_cn": "长期对话代理需在数百个会话中作答，而逐条打分的检索会忽略状态更新与跨轮关联，使固定 top-k 窗口混入噪声和过时内容。作者提出 Vernier，在冻结的原文检索结果上训练单遍证据选择器，对候选片段进行联合比较而非独立打分。该方法无需昂贵的离线 LLM 记忆构建即可在无损检索上完成冲突消解与会话链接，为长上下文中的候选级重排选择提供了可迁移方案。",
+      "llm_tldr": "长期对话代理需在数百个会话中作答，而逐条打分的检索会忽略状态更新与跨轮关联，使固定 top-k 窗口混入噪声和过时内容。作者提出 Vernier，在冻结的原文检索结果上训练单遍证据选择器，对候选片段进行联合比较而非独立打分。该方法无需昂贵的离线 LLM 记忆构建即可在无损检索上完成冲突消解与会话链接，为长上下文中的候选级重排选择提供了可迁移方案。",
+      "llm_title_zh": "打包之前先比较：面向长期对话记忆的单遍联合证据选择",
+      "llm_motivation_cn": "逐条打分的检索会遗漏状态更新与跨轮关联，使固定 top-k 窗口混入噪声与过时内容。",
+      "llm_method_cn": "提出 Vernier，在冻结检索结果上训练单遍证据选择器，对候选片段进行联合比较。",
+      "llm_result_cn": "无需离线 LLM 记忆构建即可在无损原文检索上完成冲突消解与会话链接，降低 token 消耗。",
+      "llm_conclusion_cn": "表明联合式候选选择可替代昂贵的离线记忆构建，适用于长上下文场景。",
+      "llm_tags": [
+        "query:long-doc-qa"
+      ],
+      "matched_query_tag": "query:long-doc-qa",
+      "matched_query_text": "selecting relevant context from long documents for question answering",
+      "matched_requirement_id": "req-3",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "7"
+    },
+    {
+      "id": "2612.01976v1",
+      "source": "arxiv",
+      "title": "D-ACR: Dialogue-Aware Context Retrieval for Long-Term Conversational Memory",
+      "abstract": "AI assistants now accumulate conversation history spanning days, months, or years, making retrieval of past context essential for grounded responses. Users may seek specific details from prior interactions, either explicitly through history search or implicitly during ongoing conversations. Unlike typical document retrieval in RAG settings, dialogue history forms a coherent sequential discourse in which the meaning of an utterance depends on its surrounding context. Existing approaches construct dialogue retrieval units through segmentation, summarization, or hybrid memory construction, but these units are constructed offline and therefore cannot adapt to the information needs expressed by the current query. We propose D-ACR (Dialogue-Aware Context Retrieval), which dynamically identifies relevant segments at query time via KadaneDial, our adaptation of Kadane's maximum-subarray algorithm to the dialogue domain. Across four conversational memory benchmarks and four backbone LLMs, D-ACR achieves the highest retrieval hit and recall while retrieving fewer turns than other strong methods, and maintains stable performance regardless of the backbone LLM.",
+      "authors": [
+        "Nayoung Choi",
+        "Jonathan Zhang",
+        "Jinho D. Choi"
+      ],
+      "primary_category": "cs.AI",
+      "categories": [
+        "cs.AI",
+        "cs.IR"
+      ],
+      "published": "2026-12-01T14:59:28+00:00",
+      "link": "https://arxiv.org/pdf/2612.01976v1",
+      "tags": [
+        "keyword:long-doc-qa",
+        "query:long-doc-qa"
+      ],
+      "llm_score": 6.0,
+      "llm_evidence_en": "query-adaptive retrieval unit construction for long dialogue context",
+      "llm_evidence_cn": "面向长对话上下文的查询自适应检索单元构建",
+      "llm_evidence": "面向长对话上下文的查询自适应检索单元构建",
+      "canonical_evidence": "面向长对话上下文的查询自适应检索单元构建",
+      "llm_tldr_en": "D-ACR builds dialogue-aware retrieval units that adapt to the current query instead of static offline segmentation, improving context retrieval from long-term conversation history.",
+      "llm_tldr_cn": "AI 助手积累的对话历史跨越数月至数年，检索过往上下文对生成有据回答至关重要。与常规文档检索不同，对话是连贯语篇，语句含义依赖上下文，而现有分段、摘要或混合记忆的检索单元均离线构建，无法适配当前查询的信息需求。作者提出 D-ACR，根据查询动态构建对话感知的检索单元，以更准确地从长对话历史中选出相关上下文。",
+      "llm_tldr": "AI 助手积累的对话历史跨越数月至数年，检索过往上下文对生成有据回答至关重要。与常规文档检索不同，对话是连贯语篇，语句含义依赖上下文，而现有分段、摘要或混合记忆的检索单元均离线构建，无法适配当前查询的信息需求。作者提出 D-ACR，根据查询动态构建对话感知的检索单元，以更准确地从长对话历史中选出相关上下文。",
+      "llm_title_zh": "D-ACR：面向长期对话记忆的对话感知上下文检索",
+      "llm_motivation_cn": "对话历史是连贯语篇，现有分段或摘要式检索单元离线构建，无法适配当前查询的信息需求。",
+      "llm_method_cn": "提出 D-ACR，依据当前查询动态构建对话感知的检索单元，用于长期对话记忆中的上下文检索。",
+      "llm_result_cn": "针对显式历史检索与隐式对话续接两类需求，查询自适应的检索单元能更好匹配信息意图。",
+      "llm_conclusion_cn": "表明查询自适应的检索单元构建优于静态离线记忆构造。",
+      "llm_tags": [
+        "query:long-doc-qa"
+      ],
+      "matched_query_tag": "query:long-doc-qa",
+      "matched_query_text": "selecting relevant context from long documents for question answering",
+      "matched_requirement_id": "req-3",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "6"
+    },
+    {
+      "id": "2612.01614v1",
+      "source": "arxiv",
+      "title": "Bayesian Graphical Memory for Active Evidence Retrieval in Large Language Models",
+      "abstract": "Equipping large language models (LLMs) with external knowledge through retrieval-augmented generation (RAG) has become standard for knowledge-intensive reasoning. Yet prevailing vector- and graph-based retrieval pipelines organize external corpora via semantic similarity or deterministic entity-relation links. Lacking an explicit joint probability distribution over task variables, such systems struggle to exploit statistical dependencies across historical records or to judge which missing observations matter most under partial observability. In this paper, we introduce a retrieval-augmented reasoning framework grounded in updatable Bayesian graphical memory. Our approach abstracts recurring task variables and discrete states from historical records into a Bayesian network that explicitly captures conditional dependencies. Given a query with incomplete evidence, the framework performs Bayesian inference to estimate target posteriors, measures predictive uncertainty via posterior entropy, and prioritizes unobserved candidate evidence by expected information gain. Observed evidence, inferred posteriors, and uncertainty summaries are then fused with the textual input to guide LLM prediction. Evaluations across six LLMs demonstrate consistent improvements over vector- and graph-based baselines in predictive accuracy, retrieval efficiency, and continual memory updating.",
+      "authors": [
+        "Haowen Wan",
+        "Wenqing Zhou",
+        "Zhaoyang Li",
+        "Qianqian Yang"
+      ],
+      "primary_category": "cs.AI",
+      "categories": [
+        "cs.AI"
+      ],
+      "published": "2026-12-01T11:50:48+00:00",
+      "link": "https://arxiv.org/pdf/2612.01614v1",
+      "tags": [
+        "keyword:long-doc-qa",
+        "query:long-doc-qa"
+      ],
+      "llm_score": 7.0,
+      "llm_evidence_en": "active evidence retrieval planning that judges which missing observations matter most",
+      "llm_evidence_cn": "主动证据检索规划，判断哪些缺失观测最关键",
+      "llm_evidence": "主动证据检索规划，判断哪些缺失观测最关键",
+      "canonical_evidence": "主动证据检索规划，判断哪些缺失观测最关键",
+      "llm_tldr_en": "Vector and graph retrieval lack a joint probability model for judging which missing observation matters; the paper proposes an updatable Bayesian graphical memory for active evidence retrieval, improving targeted evidence gathering in knowledge-intensive reasoning.",
+      "llm_tldr_cn": "现有向量或图检索流程依赖语义相似度与确定性实体关系，缺乏对任务变量的联合概率建模，难以在部分可观测下判断哪些缺失观测最关键。作者提出基于可更新贝叶斯图记忆的检索增强推理框架，从历史记录中抽象任务变量与离散状态，主动选择最有价值的证据检索动作。实验显示该框架在知识密集型推理任务上提升了证据检索的针对性与推理可靠性。这为主动证据检索提供了概率化的规划视角。",
+      "llm_tldr": "现有向量或图检索流程依赖语义相似度与确定性实体关系，缺乏对任务变量的联合概率建模，难以在部分可观测下判断哪些缺失观测最关键。作者提出基于可更新贝叶斯图记忆的检索增强推理框架，从历史记录中抽象任务变量与离散状态，主动选择最有价值的证据检索动作。实验显示该框架在知识密集型推理任务上提升了证据检索的针对性与推理可靠性。这为主动证据检索提供了概率化的规划视角。",
+      "llm_title_zh": "面向大模型主动证据检索的贝叶斯图记忆",
+      "llm_motivation_cn": "现有向量与图检索缺乏联合概率建模，难以判断部分可观测下哪些缺失观测最关键。",
+      "llm_method_cn": "构建可更新的贝叶斯图记忆，抽象任务变量与离散状态，主动选择证据检索动作。",
+      "llm_result_cn": "在知识密集型推理任务上提升了证据检索的针对性与推理可靠性。",
+      "llm_conclusion_cn": "为主动证据检索提供了概率化规划框架。",
+      "llm_tags": [
+        "query:long-doc-qa"
+      ],
+      "matched_query_tag": "query:long-doc-qa",
+      "matched_query_text": "Find retrieval planning methods for multi hop evidence gathering in long document question answering.",
+      "matched_requirement_id": "req-5",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "7"
+    },
+    {
+      "id": "2612.03246v1",
+      "source": "arxiv",
+      "title": "Calibrating Answer Preferences with Evidence-Aware Rewardsin Video Retrieval-Augmented Generation",
+      "abstract": "Video retrieval-augmented generation (Video-RAG) enables multimodal large language models to answer questions about long videos using retrieved segments. Existing studies largely focus on retrieval. Yet generation remains challenging even when the ground-truth evidence is retrieved, as visually similar distractors from the same video inevitably come with it. In a controlled Video-RAG setup that always includes the evidence and varies only the number of distractors, single-pass accuracy declines as more chunks are retrieved, while sampling several responses often recovers the correct answer. The correct answer is thus often among the generator's candidates but is not the one it prefers. We propose ANCHOR, an evidence-grounded preference calibration framework that ranks the candidates sampled for the same input by outcome-level correctness and by their grounding in the annotated evidence, and reinforces the higher-ranked ones. On two backbones, ANCHOR consistently improves accuracy under distractors without extra inference cost, and its gains extend to an out-of-distribution benchmark and to agentic Video-RAG pipelines.",
+      "authors": [
+        "Jisu Shin",
+        "Yuho Lee",
+        "Taewon Yun",
+        "Seunghwan Bang",
+        "Hwanjun Song"
+      ],
+      "primary_category": "cs.CV",
+      "categories": [
+        "cs.CV"
+      ],
+      "published": "2026-12-02T06:25:53+00:00",
+      "link": "https://arxiv.org/pdf/2612.03246v1",
+      "tags": [
+        "keyword:long-doc-qa",
+        "query:long-doc-qa"
+      ],
+      "llm_score": 6.0,
+      "llm_evidence_en": "handling visually similar distractor chunks when answering questions over long retrieved context",
+      "llm_evidence_cn": "在长检索上下文中处理相似干扰片段以作答",
+      "llm_evidence": "在长检索上下文中处理相似干扰片段以作答",
+      "canonical_evidence": "在长检索上下文中处理相似干扰片段以作答",
+      "llm_tldr_en": "ANCHOR calibrates a video RAG generator's answer preferences with evidence-aware rewards, since retrieved evidence brings visually similar distractors that make single-pass answers prefer wrong candidates.",
+      "llm_tldr_cn": "视频检索增强生成让多模态大模型借助检索片段回答长视频问题，但即使检索到真实证据，同视频中视觉相似的干扰片段也会一并进入上下文，使单次生成准确率随片段数增加而下降。作者在受控设定中发现正确答案常已在候选之中却未被偏好，于是提出ANCHOR，以证据感知的奖励校准生成器的答案偏好。实验表明该方法能提升生成端对证据的利用。该工作把长上下文问答的瓶颈从检索转向生成偏好校正。",
+      "llm_tldr": "视频检索增强生成让多模态大模型借助检索片段回答长视频问题，但即使检索到真实证据，同视频中视觉相似的干扰片段也会一并进入上下文，使单次生成准确率随片段数增加而下降。作者在受控设定中发现正确答案常已在候选之中却未被偏好，于是提出ANCHOR，以证据感知的奖励校准生成器的答案偏好。实验表明该方法能提升生成端对证据的利用。该工作把长上下文问答的瓶颈从检索转向生成偏好校正。",
+      "llm_title_zh": "用证据感知奖励校准视频检索增强生成中的答案偏好",
+      "llm_motivation_cn": "视频RAG中即使检索到真实证据，同视频的相似干扰片段仍会拉低单次生成准确率。",
+      "llm_method_cn": "提出ANCHOR，用证据感知的奖励信号校准生成器在候选答案上的偏好分布。",
+      "llm_result_cn": "受控实验显示检索片段增多时单次准确率下降，而多次采样常能恢复正确答案。",
+      "llm_conclusion_cn": "说明瓶颈在生成偏好而非检索，可通过证据对齐的奖励进行校正。",
+      "llm_tags": [
+        "query:long-doc-qa"
+      ],
+      "matched_query_tag": "query:long-doc-qa",
+      "matched_query_text": "selecting relevant context from long documents for question answering",
+      "matched_requirement_id": "req-3",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "6"
+    },
+    {
+      "id": "2612.02850v1",
+      "source": "arxiv",
+      "title": "Nemotron 3.5 Embed and Rerank: Open State-of-the-Art Models for Multimodal and Multilingual Retrieval",
+      "abstract": "We present Nemotron 3 Embed and Nemotron 3.5 Embed and Rerank, a family of open-weight retrieval models spanning multilingual text retrieval, visual document retrieval, and reranking. The family provides embedding and reranking models at 8B and 1B scales. Nemotron 3 Embed establishes multilingual text representations through backbone adaptation and retrieval training. Nemotron 3.5 Embed extends these models to document images while preserving their text embeddings, allowing existing text indexes to be reused. Retrieval-aware pruning and knowledge distillation produce compact models that retain strong retrieval quality while reducing model size and inference cost. Nemotron 3.5 Rerank complements the embedding models with pointwise relevance scoring over text, image, and the combined modalities. We document the architectures, training data, and training procedures, and evaluate retrieval quality and serving efficiency across the family. The family achieves state-of-the-art results on RTEB, on ViDoRe v3 among single-vector retrieval models, and on the ViDoRe v3.1 reranking evaluation (leaderboard standing as of 11-30-2026). Experiments further show that adding reranking improves retrieval accuracy while reducing agent inference token usage. We release the model weights under licenses permitting commercial use, together with recipes for domain adaptation.",
+      "authors": [
+        "Yauhen Babakhin",
+        "Jiarui Cai",
+        "Ronay Ak",
+        "Gabriel Moreira",
+        "Vinay Raman",
+        "Oliver Holworthy",
+        "Radek Osmulski",
+        "Bo Liu",
+        "Even Oldridge"
+      ],
+      "primary_category": "cs.AI",
+      "categories": [
+        "cs.AI"
+      ],
+      "published": "2026-12-01T22:23:32+00:00",
+      "link": "https://arxiv.org/pdf/2612.02850v1",
+      "tags": [
+        "keyword:long-doc-qa",
+        "query:long-doc-qa"
+      ],
+      "llm_score": 7.0,
+      "llm_evidence_en": "open embedding and reranking models for retrieval",
+      "llm_evidence_cn": "面向检索的开源嵌入与重排模型",
+      "llm_evidence": "面向检索的开源嵌入与重排模型",
+      "canonical_evidence": "面向检索的开源嵌入与重排模型",
+      "llm_tldr_en": "Nemotron 3.5 Embed and Rerank presents open-weight retrieval models spanning multilingual text, visual documents, and reranking at 8B and 1B scales. Retrieval-aware pruning and distillation yield compact models, and the reranker complements embeddings for passage-level retrieval pipelines.",
+      "llm_tldr_cn": "该文发布Nemotron 3 Embed与Nemotron 3.5 Embed and Rerank系列开源检索模型，覆盖多语言文本检索、视觉文档检索和重排，并提供8B与1B两种规模。作者通过骨干适配、检索训练、检索感知剪枝和知识蒸馏获得紧凑模型，同时让重排模型补充嵌入模型。该工作为检索与段落重排流程提供了可复用的开放权重模型，但未专门针对长文档问答进行评测。",
+      "llm_tldr": "该文发布Nemotron 3 Embed与Nemotron 3.5 Embed and Rerank系列开源检索模型，覆盖多语言文本检索、视觉文档检索和重排，并提供8B与1B两种规模。作者通过骨干适配、检索训练、检索感知剪枝和知识蒸馏获得紧凑模型，同时让重排模型补充嵌入模型。该工作为检索与段落重排流程提供了可复用的开放权重模型，但未专门针对长文档问答进行评测。",
+      "llm_title_zh": "Nemotron 3.5 Embed与Rerank：面向多模态和多语言检索的开源最先进模型",
+      "llm_motivation_cn": "现有多模态和多语言检索需要兼顾效果与推理成本的开放权重嵌入及重排模型。",
+      "llm_method_cn": "通过骨干适配、检索训练、检索感知剪枝和知识蒸馏构建8B与1B规模的嵌入和重排模型。",
+      "llm_result_cn": "所得紧凑模型在保持较强检索质量的同时降低模型规模和推理成本，并支持视觉文档检索。",
+      "llm_conclusion_cn": "该系列为通用检索和段落重排提供了开源模型基础，可迁移到长文档问答的证据检索环节。",
+      "llm_tags": [
+        "query:long-doc-qa"
+      ],
+      "matched_query_tag": "query:long-doc-qa",
+      "matched_query_text": "passage-level reranking models for long document question answering",
+      "matched_requirement_id": "req-2",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "7"
+    }
+  ]
+}

@@ -48,17 +48,17 @@
 <section class="dpr-home-dashboard-card dpr-home-report-card">
   <div class="dpr-home-dashboard-header">
     <div>
-      <span class="dpr-home-dashboard-kicker">2026-11-24 ~ 2026-12-03</span>
+      <span class="dpr-home-dashboard-kicker">2026-12-04</span>
       <h3 class="dpr-home-dashboard-title">今日汇总</h3>
     </div>
-    <strong class="dpr-home-dashboard-count">共 17 篇</strong>
+    <strong class="dpr-home-dashboard-count">共 13 篇</strong>
   </div>
   <dl class="dpr-home-dashboard-stats">
     <div class="dpr-home-dashboard-stat"><dt>累计更新</dt><dd>1 次</dd></div>
-    <div class="dpr-home-dashboard-stat"><dt>精读</dt><dd>6</dd></div>
+    <div class="dpr-home-dashboard-stat"><dt>精读</dt><dd>2</dd></div>
     <div class="dpr-home-dashboard-stat"><dt>速读</dt><dd>11</dd></div>
   </dl>
-  <p class="dpr-home-dashboard-body">最近更新：2026-12-03 02:55:17 UTC<br>状态：成功</p>
+  <p class="dpr-home-dashboard-body">最近更新：2026-12-04 10:50:43 UTC<br>状态：成功</p>
 </section>
 <section class="dpr-home-dashboard-card dpr-home-brief-card">
   <div class="dpr-home-dashboard-header">
@@ -69,7 +69,7 @@
     <strong class="dpr-home-dashboard-count">AI</strong>
   </div>
   <div class="dpr-home-dashboard-body">
-<p>2026-11-24至12-03共筛出17篇论文，精读6篇、速读11篇，重点集中在检索重排与Agent搜索方向。最值得看的是两篇9.0分工作：SOARS用System One辅助重排优化Agentic Search，以及多重重排器协同实现更优更快重排；速读中证据选择与预览引导记忆也值得跟进。普通读者可先读这两篇9.0分精读，再按需补看8.0分的多文档QA和长上下文记忆工作。</p>
+<p>今日精选 13 篇证据检索与压缩相关论文，精读 2 篇、速读 11 篇。重点方向是“选句子而非推理链”的高效证据补全，以及通过目标对齐训练实现轻量证据抽取与上下文压缩。普通读者可先读这两篇 8 分精读，建立“证据选择优先于链式推理”的直觉，再按兴趣浏览时间感知选择和层次记忆等速读工作。</p>
   </div>
 </section>
 <section class="dpr-home-dashboard-card dpr-home-deep-card">
@@ -78,12 +78,12 @@
       <span class="dpr-home-dashboard-kicker">今日累计</span>
       <h3 class="dpr-home-dashboard-title">精读推荐</h3>
     </div>
-    <strong class="dpr-home-dashboard-count">6 篇</strong>
+    <strong class="dpr-home-dashboard-count">2 篇</strong>
   </div>
   <div class="dpr-home-dashboard-body">
-<ul class="dpr-home-dashboard-paper-list"><li><span class="dpr-home-dashboard-paper-title" title="SOARS: System One Assisted Reranking for Agentic Search">SOARS: System One Assisted Reranking for Agentic Search</span></li><li><span class="dpr-home-dashboard-paper-title" title="When Rerankers Work Together: Better and Faster Reranking without Joint Training">When Rerankers Work Together: Better and Faster Reranking without Joint Training</span></li><li><span class="dpr-home-dashboard-paper-title" title="UniCoRn: A Benchmark for Unified Compression and Reranking">UniCoRn: A Benchmark for Unified Compression and Reranking</span></li></ul>
+<ul class="dpr-home-dashboard-paper-list"><li><span class="dpr-home-dashboard-paper-title" title="Select Sentences, Not Reasoning Chains: Efficient Evidence Completion via Selective Feedback Retrieval">Select Sentences, Not Reasoning Chains: Efficient Evidence Completion via Selective Feedback Retrieval</span></li><li><span class="dpr-home-dashboard-paper-title" title="LEAN: Lightweight Evidence Extraction for Advanced Context Compression through Goal-aligned Training">LEAN: Lightweight Evidence Extraction for Advanced Context Compression through Goal-aligned Training</span></li></ul>
   </div>
-  <div class="dpr-home-dashboard-tags"><span class="dpr-home-dashboard-tag">long-doc-qa <strong>6</strong></span></div>
+  <div class="dpr-home-dashboard-tags"><span class="dpr-home-dashboard-tag">long-doc-qa <strong>2</strong></span></div>
 </section>
 <section class="dpr-home-dashboard-card dpr-home-skim-card">
   <div class="dpr-home-dashboard-header">
@@ -94,7 +94,7 @@
     <strong class="dpr-home-dashboard-count">11 篇</strong>
   </div>
   <div class="dpr-home-dashboard-body">
-<ul class="dpr-home-dashboard-paper-list"><li><span class="dpr-home-dashboard-paper-title" title="Toryx Stratum: Evidence Selection for Local Multi-Document QA">Toryx Stratum: Evidence Selection for Local Multi-Document QA</span></li><li><span class="dpr-home-dashboard-paper-title" title="Preview-Guided Memory: Learning to Reread for Long-Context Reasoning">Preview-Guided Memory: Learning to Reread for Long-Context Reasoning</span></li><li><span class="dpr-home-dashboard-paper-title" title="SPARQL-Planned Single-Hop Traversal over a Live Knowledge Graph for Multi-Hop Question Answering">SPARQL-Planned Single-Hop Traversal over a Live Knowledge Graph for Multi-Hop Question Answering</span></li></ul>
+<ul class="dpr-home-dashboard-paper-list"><li><span class="dpr-home-dashboard-paper-title" title="TASTE: Time-Aware Sequential Evidence Selection with Adaptive Stopping for Time-Sensitive Question Answering">TASTE: Time-Aware Sequential Evidence Selection with Adaptive Stopping for Time-Sensitive Question Answering</span></li><li><span class="dpr-home-dashboard-paper-title" title="H-Mem+: Source-Augmented Hierarchical Memory for Budgeted Evidence Matching">H-Mem+: Source-Augmented Hierarchical Memory for Budgeted Evidence Matching</span></li><li><span class="dpr-home-dashboard-paper-title" title="SieveVL: A Sub-Billion Dual-Granularity Evidence Reranker and Localizer for Multimodal Retrieval-Augmented Generation">SieveVL: A Sub-Billion Dual-Granularity Evidence Reranker and Localizer for Multimodal Retrieval-Augmented Generation</span></li></ul>
   </div>
   <div class="dpr-home-dashboard-tags"><span class="dpr-home-dashboard-tag">long-doc-qa <strong>11</strong></span></div>
 </section>

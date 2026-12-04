@@ -1,0 +1,1923 @@
+Select Sentences, Not Reasoning Chains: Efficient Evidence Completion via
+Selective Feedback Retrieval
+Hui HUANG, Haotian ZHU, Julien Velcin1
+1École Centrale de Lyon, LIRIS CNRS UMR 5205, France
+shds21@outlook.com, zhtrichardbobo@gmail.com
+julien.velcin@ec-lyon.fr
+Abstract
+Multi-document question answering requires
+retrieving a complete set of supporting doc-
+uments, yet initial retrieval can return many
+relevant documents while missing a critical
+bridging piece, leaving the evidence set incom-
+plete. Simply retrieving more documents with
+the unchanged question rarely fills this gap, as a
+missing document may share little overlap with
+the question. Existing dense pseudo-relevance
+feedback (PRF) methods refine queries using
+retrieved passages for general relevance rather
+than missing evidence, whereas large language
+model (LLM) agents guide iterative search but
+incur multi-second generation latency. We pro-
+pose Selective Feedback Retrieval (SFR), a
+lightweight two-pass framework over a frozen
+encoder and document index. SFR selects a few
+informative sentences from first-pass results,
+encodes them with the question, and applies a
+small query-vector adjustment for one supple-
+mental search. Across HotpotQA, 2WikiMulti-
+HopQA, and MuSiQue on two dense encoders
+(BGE and MPNet), SFR improves evidence
+completeness by 7.4 % to 25.1 % with BGE
+over one-pass retrieval. SFR (BGE) matches or
+exceeds Search-R1 in under 42 ms per query,
+running over 60× faster than LLM agents and
+8 to 12× faster than EfficientRAG. We will
+release our code for the community.
+1
+Introduction
+Retrieving and synthesizing evidence across mul-
+tiple documents supports many tasks, such as sci-
+entific literature synthesis (Asai et al., 2026) and
+fact verification (Akhtar et al., 2025). In multi-
+document question answering, the retrieved set
+must contain the complete evidence required to
+answer a given question (Yang et al., 2018; Trivedi
+et al., 2022). However, a candidate set may con-
+tain numerous relevant documents yet still omit a
+critical bridging piece, leaving the overall evidence
+set incomplete. Simply retrieving more documents
+Q: What is the nationality of Evan Vale's wife?
+(a) First-pass evidence
+Evan Vale
+Evan Vale is an actor.
+His wife is Mira Cole.
+Nationality
+evidence absent
+(b) SFR: use the selected clue
+Q + "His wife is Mira Cole."
+Select  →  refine query  →  retrieve once
+(c) Retain + supplement
+Initial set retained
+incl. Evan Vale
++
+New: Mira Cole
+Mira Cole is Canadian.
+Figure 1: Illustrative example of Selective Feedback
+Retrieval (SFR). Given a question about the nationality
+of Evan Vale’s wife, (a) first-pass retrieval finds Evan
+Vale’s document while missing his wife’s. (b) SFR se-
+lects the sentence identifying his wife (Mira Cole) as a
+feedback clue to refine the query for one supplemental
+retrieval. (c) SFR then retains the initial set and supple-
+ments it with the newly retrieved documents containing
+the missing nationality evidence.
+with the unchanged question rarely fills that gap, as
+the missing document may share little direct over-
+lap with the original question; instead, the entities
+or facts needed appear in the initial retrieval re-
+sults (Trivedi et al., 2023). These cross-document
+dependencies motivate a retrieval framework that
+leverages initial results to guide a second retrieval
+step and directly recover missing evidence.
+As illustrated in Figure 1, an incomplete initial
+candidate set often contains clues for locating miss-
+ing documents (Khattab et al., 2021), yet retrieved
+texts also introduce irrelevant or redundant con-
+tent that can degrade feedback retrieval (Li et al.,
+2022). Effective feedback selection must therefore
+distinguish sentences that help recover absent evi-
+dence from those that are merely topically related.
+Existing methods address this challenge with dif-
+1
+arXiv:2612.02064v2  [cs.IR]  2 Dec 2026
+
+
+ferent feedback units, supervision signals, and on-
+line costs. Dense pseudo-relevance feedback (PRF)
+methods refine queries using retrieved passages or
+expansion embeddings, as in ANCE-PRF (Yu et al.,
+2021) and CWPRF (Wang et al., 2023), yet their
+document-relevance supervision does not directly
+identify which original sentence retrieves evidence
+missing from a given candidate set. Multi-hop re-
+trievers such as Baleen jointly train dedicated con-
+densers and retrievers to extract supporting facts
+(Khattab et al., 2021), whereas EfficientRAG re-
+places per-hop LLM calls with learned token la-
+beling and filtering that still add hundreds of mil-
+liseconds online (Zhuang et al., 2024). Meanwhile,
+LLM agents such as IRCoT and Search-R1 guide
+iterative search through generated reasoning, incur-
+ring multi-second latency per query (Trivedi et al.,
+2023; Jin et al., 2025). Other recent RAG systems
+avoid free-form generation by using lightweight
+decision or verification models to route retrieval or
+validate retrieved passages (Jeong et al., 2024; Asai
+et al., 2024; Tang et al., 2024), but these modules
+control RAG workflows or filter existing candi-
+dates rather than recover missing documents from
+the corpus. In this work, we ask whether offline
+evidence-recovery outcomes can supervise original-
+sentence selection for a single supplemental search
+over a frozen retriever—achieving evidence com-
+pleteness on par with or above leading LLM search
+agents (e.g., 87.3% with our method vs. 84.6% with
+Search-R1 on HotpotQA) in under 42 ms per query,
+a speedup of over 60×.
+We introduce Selective Feedback Retrieval
+(SFR) to address this question. SFR selects a small
+set of original sentences from first-pass documents,
+jointly encodes them with the question, and cali-
+brates the resulting query representation for one
+supplemental search. Offline training labels record
+whether a question–sentence pair successfully re-
+trieves a gold document omitted in the first pass,
+requiring only standard document-level evidence
+annotations. At inference, SFR retains the first-
+pass results and searches for additional documents
+outside the initial set, reusing the frozen encoder
+and document index. By avoiding online text gen-
+eration and multi-stage query rewriting, SFR adds
+minimal overhead beyond standard dense retrieval.
+We evaluate SFR on HotpotQA (Yang et al.,
+2018), 2WikiMultiHopQA (Ho et al., 2020), and
+MuSiQue (Trivedi et al., 2022), measuring both evi-
+dence completeness and full-request latency. Com-
+pleteness is defined as the fraction of questions
+whose candidate sets contain a complete gold ev-
+idence set. SFR consistently improves complete-
+ness across both BGE and MPNet backbones, with
+BGE achieving gains of 7.4 % to 25.1 % over its
+query-only baseline. Across the three benchmarks,
+SFR (BGE) achieves the strongest overall quality–
+latency trade-off, matching or surpassing Search-
+R1 on HotpotQA and 2Wiki while running 8–12×
+faster than EfficientRAG and 62–327× faster than
+the LLM agents.
+Our main contributions are summarized as fol-
+lows:
+• We formulate feedback selection around
+missing-evidence recovery—identifying first-
+pass sentences that surface absent gold
+documents—and propose SFR, a lightweight
+pipeline that learns a distilled sentence selec-
+tor and applies residual query calibration for
+a single supplemental search over a frozen
+encoder and index.
+• Across three multi-hop benchmarks and two
+retrieval backbones, we demonstrate substan-
+tial gains in evidence completeness and char-
+acterize the quality–latency trade-off, analyz-
+ing both component contributions and recov-
+ery across initial evidence states.
+2
+Related Work
+2.1
+Pseudo-Relevance Feedback and Query
+Adaptation
+Pseudo-relevance feedback (PRF) uses initially re-
+trieved documents to refine the query (Lavrenko
+and Croft, 2001). Dense PRF methods modify ei-
+ther the query input or its representation. ANCE-
+PRF trains a query encoder to jointly encode the
+question and feedback passages while reusing the
+document index (Yu et al., 2021). ColBERT-PRF
+selects feedback embeddings for multi-vector query
+expansion (Wang et al., 2021), while vector-based
+PRF combines query and document representations
+(Li et al., 2023). Their effectiveness also depends
+on feedback relevance (Li et al., 2022). Learning
+offers an alternative to heuristic feedback rules:
+CWPRF learns contrastive weights for expansion
+embeddings (Wang et al., 2023), and General-
+ized PRF trains a natural-language query rewriter
+with retrieval-oriented reinforcement learning (Tu
+et al., 2025). These methods refine queries through
+learned textual rewriting, expansion weights, or
+embedding updates.
+2
+
+
+2.2
+Evidence Coverage and Supplemental
+Retrieval
+Multi-document question answering requires re-
+trieving evidence across multiple information
+needs. MDR conditions dense retrieval on pre-
+viously retrieved passages (Xiong et al., 2021b),
+GRITHopper learns multi-hop dense retrieval with-
+out explicit decomposition (Erker et al., 2026), and
+IRCoT interleaves retrieval with generated reason-
+ing (Trivedi et al., 2023). To avoid costly gen-
+eration, recent RAG systems use discriminative
+modules to route retrieval depth (Adaptive-RAG;
+Jeong et al., 2024), critique relevance and support
+(Self-RAG; Asai et al., 2024), or verify ground-
+ing (MiniCheck; Tang et al., 2024), while ParaSet
+scores subsets within a first-stage candidate pool
+(Song and Lee, 2026). However, these routing, ver-
+ification, and subset-selection modules govern re-
+trieval control or filter already retrieved candidates
+rather than search the corpus for missing bridg-
+ing evidence. Closer to our goal, GRAIL targets
+missing-evidence retrieval and sequential pool con-
+struction in multimodal QA via context-vector sub-
+traction (O and Lee, 2026), whereas SFR completes
+text evidence in one supplemental search over a
+frozen dense index by selecting original bridging
+sentences—remaining orthogonal to downstream
+reranking or verification.
+2.3
+Learning to Select Retrieval Feedback
+Feedback selection determines which retrieved
+content guides subsequent retrieval.
+Maximal
+Marginal Relevance (MMR) balances relevance
+and novelty (Carbonell and Goldstein, 1998), while
+BERT-QE selects text chunks for query expan-
+sion in document reranking (Zheng et al., 2020).
+Baleen extracts sentence-level facts for subsequent
+retrieval hops and uses remaining gold passages
+to supervise retrieval (Khattab et al., 2021). Ef-
+ficientRAG uses token labeling and filtering to
+construct multi-hop queries without per-hop LLM
+calls (Zhuang et al., 2024), while context com-
+pressors such as RECOMP select or summarize
+retrieved text for downstream reader performance
+rather than subsequent retrieval (Xu et al., 2024).
+More recently, the Autoregressive Retriever (ARR)
+learns feedback-item selection through reinforce-
+ment learning, adapting the query side while keep-
+ing the item index fixed during this stage (Zhao
+et al., 2026). Whereas ARR iteratively selects re-
+trieved items and updates the query, SFR selects
+original sentences for one supplemental search.
+We supervise sentence selection through offline re-
+trieval probes: a sentence receives a positive label
+when the question combined with it retrieves a gold
+document missing from the initial candidates. A
+small residual calibrator adapts the resulting query
+representation while the base encoder and docu-
+ment index remain frozen.
+3
+Method
+In this section, we introduce Selective Feedback
+Retrieval (SFR) to improve evidence completeness
+while limiting online cost. A compact, distilled se-
+lector first extracts feedback sentences from the
+initial candidate set. SFR encodes these sentences
+with the original question and applies a residual cal-
+ibrator to construct the feedback query. It performs
+one supplemental retrieval and retains the candi-
+dates from both passes. The retrieval encoder and
+corpus index remain frozen. Figure 2 summarizes
+the framework.
+3.1
+Retrieval Setup
+Let q be a question and D a document corpus. A
+frozen dense encoder E maps q to an ℓ2-normalized
+query vector q = E(q). Each document d ∈D
+consists of a title td and an ordered sequence of
+sentences Sent(d) = (sd,1, . . . , sd,| Sent(d)|). Of-
+fline, the same encoder E maps each sentence s ∈
+Sent(d) to a normalized embedding es = E(s), as-
+sociating each document d with its sentence-vector
+set {es | s ∈Sent(d)}.
+We score each document by its most matching
+sentence, using maximum-inner-product aggrega-
+tion as in multi-vector retrieval (Luan et al., 2021):
+score(q, d) =
+max
+s∈Sent(d) q⊤es.
+(1)
+For a query vector q, let Topk(q; D) return the
+top k highest-scoring distinct documents under
+Equation 1. First-pass retrieval returns the initial
+candidate set
+C0 = RK0(E(q); D),
+(2)
+where K0 is the number of initially retrieved doc-
+uments. SFR retains C0 and uses its text to con-
+struct a feedback query for retrieving K1 additional
+documents from the remaining corpus. C0 thus
+serves both as a set of retained candidates and as
+the source for guiding supplemental feedback.
+3
+
+
+z₀
+z
+C₁
+Keep C₀
+Online inference
+Initial retrieval
+Selective feedback
+Supplemental retrieval
+q
+Retrieval
+C₀
+Selector
+Selected text
+Encoder
+Calibrator
+Retrieval
+D ∖ C₀
+∪
+C
+Index
+q
+q
+Offline training
+Recovery labels
+Probes → distillation
+Contrastive loss
+Missing gold / negatives
+Frozen
+Trained offline
+Same frozen encoder and index
+Index
+Figure 2: Overview of SFR. Sentence selection and residual query calibration guide one supplemental retrieval
+outside C0, yielding C = C0 ∪C1. Dashed arrows indicate offline supervision. Snowflakes denote frozen
+components; flames denote modules trained offline. Both passes share the frozen retrieval encoder and index.
+3.2
+Feedback Selection for Evidence
+Completion
+While C0 contains clues pointing to unretrieved
+gold documents, most sentences in C0 merely re-
+peat known facts or introduce off-topic noise. To
+isolate useful clues at inference, a lightweight se-
+lector scores candidate sentences in C0 by their
+estimated utility for recovering missing evidence
+outside C0 (trained offline via retrieval probes; Sec-
+tion 3.4) and retains the top-L sentences.
+Candidate sentences.
+To limit the amount of text
+scored online, we form the sentence pool from the
+top Kdoc documents in C0:
+Sq =
+[
+d∈TopKdoc(C0)
+Sent(d).
+(3)
+where Sent(d) is the ordered sentence sequence of
+document d defined in Section 3.1. Each sentence
+retains its document identity and position in the
+original text for subsequent contextual scoring.
+Contextual scoring.
+Since whether a sentence
+supplies a bridging clue depends on both the ques-
+tion and its local document context, the selector
+scores sentences within contextual windows rather
+than in isolation. Following Baleen’s sentence-
+marker design (Khattab et al., 2021), we divide
+each document d into non-overlapping windows
+that preserve sentence order, prepending q, the doc-
+ument title td, and a special marker [SENT] before
+each sentence. For a window of m sentences, the
+selector input is
+x = [CLS] q [SEP] td [SEP]
+[SENT] s1 · · · [SENT] sm [SEP].
+(4)
+where the first two [SEP] tokens delimit the ques-
+tion, title, and sentence block, and the final [SEP]
+marks the end of the sequence. Let hpj be the out-
+put representation at the [SENT] marker preceding
+sj. A shared linear head computes its scalar score:
+aj = w⊤hpj + b.
+(5)
+Aggregating scores across all windows of Sq, we
+select the L highest-scoring sentences in descend-
+ing score order to form the feedback sequence
+bSq = (ˆs1, . . . , ˆsL),
+(6)
+which limits the text length passed to supplemental
+query encoding in Section 3.3.
+3.3
+Query Refinement and Supplemental
+Retrieval
+Following dense PRF methods that refine query
+representations (Yu et al., 2021), we concatenate
+the original question with the feedback sequence
+and encode the result into an initial feedback repre-
+sentation z0:
+z0 = E(Concat(q, ˆs1, . . . , ˆsL)) .
+(7)
+4
+
+
+The frozen encoder E is trained for single-
+query matching rather than multi-sentence feed-
+back inputs, z0 can remain biased toward already
+retrieved context or surface distractors. Instead
+of fine-tuning a separate feedback query encoder
+(Yu et al., 2021; Xiong et al., 2021b), we follow
+lightweight residual feature adaptation on frozen
+encoders (Houlsby et al., 2019; Gao et al., 2024)
+and apply a small query-side module F∆directly
+to z0. F∆retains z0 as the base representation
+and learns an additive shift guided by an offline
+contrastive objective (Section 3.4): The resulting
+feedback query is:
+z = norm(z0 + αF∆(z0)) .
+(8)
+where norm denotes ℓ2 normalization, F∆is a
+two-layer ReLU feed-forward network with an ℓ2-
+normalized output, and the learned scalar α (shared
+across questions) is initialized to zero so that train-
+ing starts from z = z0.
+The calibrated query retrieves the supplemental
+set C1 outside C0, and the final candidate set C is
+their union:
+C1 = TopK1(z; D \ C0),
+C = C0 ∪C1. (9)
+Excluding C0 directs the second pass toward
+new documents, and the union keeps all of C0.
+Every question follows this two-pass procedure.
+Inference requires neither gold evidence nor a test
+of evidence completeness, and the encoder E and
+the corpus index remain frozen.
+3.4
+Offline Training
+Both the selector and the residual calibrator are
+trained offline in sequence while E and the cor-
+pus index remain frozen. Let Gq denote the gold
+evidence set for a training question q; when anno-
+tations admit multiple valid gold sets, we choose
+the set maximizing |G ∩C0|/|G| and keep this
+choice fixed throughout training. The gold evi-
+dence missed by first-pass retrieval is
+Mq = Gq \ C0.
+(10)
+Supervision for feedback selection.
+Standard
+multi-hop datasets provide only document-level
+gold sets Gq rather than sentence-level feedback
+annotations, we construct binary sentence labels
+offline via one-step retrieval probes to supervise the
+selector. For each training question with Mq̸ = ∅
+and each candidate sentence s ∈Sq, a probe com-
+bines s with q, encodes the input with the frozen
+encoder E, and retrieves K1 documents outside
+C0:
+Cq,s = TopK1(E(Concat(q, s)) ; D \ C0) , (11)
+where Concat denotes ordered text concatena-
+tion under the backbone’s tokenization and input-
+packing configuration. A sentence receives a posi-
+tive label if the retrieved set contains at least one
+missing gold document:
+y(q, s) = 1{Cq,s ∩Mq̸ = ∅}.
+(12)
+This label records directly whether the question–
+sentence probe recovers any document in Mq
+(rather than marginal improvement over querying
+with q alone) and requires no additional sentence-
+level annotation.
+Selector training and distillation.
+Scoring the
+sentence pool requires encoding multiple document
+windows at inference. To limit this online cost,
+we train a BERT teacher (Devlin et al., 2019) of-
+fline and distill its sentence-scoring behavior into a
+smaller TinyBERT selector (Jiao et al., 2020). The
+teacher is trained on the sentence labels in Equa-
+tion 12 using class-weighted binary cross-entropy.
+The teacher and the selector share the window for-
+mat and the marker-based scoring of Section 3.2.
+Let aT
+q and aS
+q be their respective logits for all
+candidate sentences of question q. The distillation
+objective is
+Ldistill(q) = KL
+ softmax(aT
+q ) ∥softmax(aS
+q )
+
+.
+(13)
+where normalization spans the entire sentence pool
+Sq. At inference, only the distilled selector runs;
+neither the teacher nor the retrieval probes are exe-
+cuted.
+Calibrator training.
+With the selector fixed, cal-
+ibrator training adjusts z0 so that the calibrated
+query z ranks unretrieved gold documents Mq
+above distracting non-gold documents, playing an
+analogous role to query-encoder contrastive train-
+ing in dense retrieval (Karpukhin et al., 2020; Yu
+et al., 2021) while updating only F∆and α. For
+each incomplete training question (Mq̸ = ∅), every
+missing gold document d+ ∈Mq serves as a posi-
+tive target. We pair the question with a negative set
+Nq of non-gold distractors—comprising non-gold
+5
+
+
+documents from C0, high-scoring false positives
+retrieved by z0 outside C0, in-batch negatives, and
+random corpus documents, while excluding all doc-
+uments in Gq and their content-equivalent copies
+Writing ρd = score(z, d), we optimize a multi-
+positive InfoNCE loss that contrasts each missing
+gold document d+ ∈Mq against Nq and averages
+across the |Mq| missing targets:
+p(d+ | q) =
+exp(ρd+/τ)
+exp(ρd+/τ) + P
+d∈Nq exp(ρd/τ),
+Lcal(q) = −
+1
+|Mq|
+X
+d+∈Mq
+log p(d+ | q).
+(14)
+where τ is a temperature hyperparameter. As data
+augmentation on a subset of questions where C0
+contains part of Gq, we also form a counterfactual
+set C′
+0 by swapping one retrieved and one missing
+gold document. For such questions, we average
+Lcal over C0 and C′
+0 before averaging across ques-
+tions in a mini-batch, giving every question equal
+weight (details in Appendix C).
+4
+Experiments
+4.1
+Experimental Setup
+Datasets.
+We
+evaluate
+on
+three
+multi-hop
+datasets: HotpotQA (Yang et al., 2018), 2WikiMul-
+tiHopQA (2Wiki; Ho et al., 2020), and MuSiQue-
+Ans (MuSiQue; Trivedi et al., 2022). Every ques-
+tion needs two or more gold documents. Each
+dataset marks them with document-level evidence
+annotations, which the sentence labels and evi-
+dence completeness both require. The multi-hop
+systems we compare against all report on these
+three datasets (Trivedi et al., 2023; Zhuang et al.,
+2024; Jin et al., 2025; Chen et al., 2025). All meth-
+ods search the same sentence-indexed corpus for
+each dataset (509k, 385k, and 102k documents, re-
+spectively). We report results on the development
+sets (7,405, 12,576, and 2,417 questions, respec-
+tively). Training and model-selection questions
+come from the official training sets and share no
+gold document with the evaluation questions (Ap-
+pendix A).
+Compared systems.
+Each baseline uses the re-
+triever from its original paper. Dense feedback
+methods encode retrieved text into the query:
+ANCE-PRF (Yu et al., 2021) on ANCE (Xiong
+et al., 2021a) and ColBERT-PRF (Wang et al.,
+2021) on ColBERT (Khattab and Zaharia, 2020).
+EfficientRAG (Zhuang et al., 2024) on Contriever
+(Izacard et al., 2022) builds its feedback query with
+a trained labeler and filter. Three LLM agents in-
+terleave reasoning with retrieval: IRCoT (Trivedi
+et al., 2023) on BM25 (Robertson and Zaragoza,
+2009), and Search-R1 (Jin et al., 2025) and Re-
+Search (Chen et al., 2025) on E5 (Wang et al.,
+2022). SFR uses BGE (Xiao et al., 2024) as its
+frozen encoder E. To test whether its gains depend
+on this backbone, we also run SFR with MPNet
+(Song et al., 2020) and retrain the selector and cali-
+brator. Top-70 is our one-pass control: it retrieves
+70 documents for the original question without
+feedback, as many candidates as each two-pass
+system collects.
+Retrieval setting.
+Each two-pass system re-
+trieves K0 = 50 documents initially and K1 = 20
+additional documents, yielding 70 candidates in
+C = C0 ∪C1. Both values come from a pilot
+study on HotpotQA and stay fixed for every dataset
+and encoder. We evaluate retrieval candidates with-
+out downstream reranking or answer generation.
+ANCE-PRF and ColBERT-PRF build their feed-
+back query from the top 3 documents of their own
+C0, and EfficientRAG from the top 10. We stop
+the LLM agents after two retrieval rounds; Ap-
+pendix D reports runs under their native stopping
+policies. Search-R1 and ReSearch write their own
+first query; every other system starts from the origi-
+nal question. SFR forms its sentence pool Sq from
+the top Kdoc = 16 documents of C0 and builds its
+feedback query from the L = 3 highest-scoring
+sentences.
+Metrics and reporting.
+Our primary metric is
+evidence completeness, EM@70: the fraction of
+questions whose final candidate set C contains a
+complete gold evidence set. For questions with
+Mq̸ = ∅, we also report missing-evidence recov-
+ery, PR@20 = |Mq ∩C1|/|Mq|. We measure
+full-request latency, from the question to C, on one
+NVIDIA L40S with batch size one. Distance to op-
+timum (DTO; Han et al., 2022) combines both axes:
+it is the normalized distance from a system’s com-
+pleteness and log latency to the point with complete
+evidence and the lowest latency, averaged over the
+datasets. We train SFR, ANCE-PRF, and Efficien-
+tRAG with three seeds each and report means; the
+agents use their public checkpoints. Appendix A
+gives the timing protocol, the DTO normalization,
+and details on the statistical tests.
+6
+
+
+Completeness (EM@70, %)
+Latency (ms)
+System
+Retriever
+HotpotQA
+2Wiki
+MuSiQue
+HotpotQA
+2Wiki
+MuSiQue
+DTO↓
+Dense feedback and multi-hop
+ANCE-PRF
+ANCE
+53.81
+48.61
+21.80
+21.7
+21.0
+18.5
+0.419
+ColBERT-PRF
+ColBERT
+60.57
+42.41
+26.73
+774.5
+763.1
+704.5
+0.602
+EfficientRAG
+Contriever
+81.65
+62.18
+49.86
+344.1
+365.5
+345.7
+0.447
+LLM agents
+IRCoT
+BM25
+76.69
+53.94
+27.55
+9031.9
+8580.0
+9261.2
+0.793
+Search-R1
+E5
+84.58
+70.77
+46.13
+2706.6
+2446.6
+2622.4
+0.629
+ReSearch
+E5
+77.16
+68.06
+41.70
+3438.9
+3397.7
+3596.1
+0.669
+SFR and same-backbone controls
+Top-70
+MPNet
+44.04
+27.51
+20.52
+16.2
+13.4
+9.3
+0.490
+SFR
+MPNet
+60.35
+46.82
+29.90
+41.4
+37.8
+27.8
+0.403
+Top-70
+BGE
+76.43
+46.00
+36.20
+14.8
+12.4
+7.9
+0.333
+SFR
+BGE
+87.27
+71.10
+43.55
+41.9
+39.4
+28.3
+0.268
+Table 1: Evidence completeness (EM@70, %), full-request latency (ms per question), and DTO (lower is better).
+Each system uses its own retriever; SFR and Top-70 share C0 within each backbone. Bold and underline mark the
+highest and second-highest completeness per dataset and the two lowest DTO.
+4.2
+Evidence Completeness and Efficiency
+Same-backbone comparison.
+SFR and Top-70
+share C0 and differ only in how they obtain the
+last 20 documents: SFR searches with its feed-
+back query, and Top-70 keeps the original question.
+The feedback query finds gold documents that the
+original question does not (Table 1). With BGE,
+SFR raises EM@70 by 7.4 to 25.1 points, with the
+largest gain on 2Wiki; with MPNet, it gains 9.4 to
+19.3 points. The second pass adds 20 to 27 ms per
+question with BGE. Appendix B gives the same
+comparison for every retriever.
+Cross-system comparison.
+SFR (BGE) achieves
+the highest completeness on HotpotQA and 2Wiki
+without an online LLM. It exceeds Search-R1 by
+2.7 points on HotpotQA and matches it on 2Wiki.
+101
+102
+103
+104
+Full-request latency (ms per question, log scale)
+30
+40
+50
+60
+70
+EM@70 (%)
+ANCE-PRF
+ColBERT-PRF
+EfficientRAG
+IRCoT
+Search-R1
+ReSearch
+Top-70 (MPNet)
+SFR (MPNet)
+Top-70 (BGE)
+SFR (BGE)
+Figure 3: Evidence completeness against full-request
+latency, averaged over the three datasets (geometric
+mean for latency). Up and left is better.
+On MuSiQue, EfficientRAG and Search-R1 remain
+ahead by 6.3 and 2.6 points.
+Efficiency.
+SFR (BGE) reaches its completeness
+at low latency: it has the lowest DTO in Table 1,
+and no system in Figure 3 is both faster and more
+complete on average. The latency of a two-pass
+system tracks what it runs between the passes, a
+step we call feedback construction and time sep-
+arately in Table 4 (Appendix A). The agents gen-
+erate text there, which takes 1.3 to 9.2 s per ques-
+tion, and their full requests take 62 to 327 times
+as long as those of SFR (BGE). EfficientRAG runs
+a DeBERTa-large labeler and filter and takes 8 to
+12 times as long. SFR runs its 4-layer selector,
+one encoder call, and F∆in 18 to 22 ms. Only
+ANCE-PRF is faster, and its completeness is 22 to
+33 points lower. On HotpotQA and 2Wiki, SFR
+(BGE) matches or exceeds the three agents in less
+than 2% of their time. This suggests that com-
+pleting the evidence set on these datasets does not
+require generation between the passes.
+4.3
+Ablation Study
+Table 2 isolates the two learned components with
+the BGE encoder.
+Sentence selection.
+We replace the selector
+with Maximal Marginal Relevance (MMR; Car-
+bonell and Goldstein, 1998) and disable calibration.
+MMR picks sentences from the same sentence pool
+by relevance to the question and redundancy among
+the selected sentences. It requires no training and
+improves on Top-70 by 4 to 9 points, so sentence
+7
+
+
+HotpotQA
+2Wiki
+MuSiQue
+Selection, calibration off
+Top-70
+76.43
+46.00
+36.20
+MMR
+80.38
+55.14
+40.67
+Learned selection
+86.20
+66.00
+42.90
+Calibration, fixed selector
+Learned selection
+86.21
+66.13
+42.99
++ F∆
+87.31
+70.87
+43.46
+Full SFR
+87.27
+71.10
+43.55
+Table 2: Component ablations with BGE (EM@70, %).
+The selection block averages three selector seeds; the
+calibration block fixes one selector. Full SFR repeats
+Table 1.
+HotpotQA
+2Wiki
+MuSiQue
+Partial
+Zero
+Partial
+Zero
+Partial
+Zero
+BGE
+Top-70
+10.9
+7.7
+3.2
+14.3
+8.6
+6.7
+SFR
+53.8
+15.3
+56.7
+14.0
+21.8
+5.4
+MPNet
+Top-70
+6.5
+7.3
+4.5
+6.5
+5.8
+8.1
+SFR
+39.3
+20.6
+35.5
+39.7
+20.9
+16.8
+Number of questions in each state
+BGE
+1,866
+84
+6,928
+56
+1,500
+137
+MPNet
+3,579
+799
+7,812
+1,609
+1,606
+381
+Table 3: Missing-evidence recovery (PR@20, %), aver-
+aged separately over Partial and Zero questions. Partial
+means C0 contains some but not all gold documents
+(Mq̸ = ∅and Mq̸ = Gq); Zero means it contains none
+(Mq = Gq). Each backbone defines its own states
+through its retrieved C0. Bold marks the higher value
+within each Top-70/SFR pair.
+feedback already helps without a learned selector.
+The learned selector adds a further 5.8, 10.9, and
+2.2 points on HotpotQA, 2Wiki, and MuSiQue. On
+HotpotQA questions whose C0 holds part of the
+gold evidence, it recovers 49.5% of the missing
+documents, against 26.5% for MMR (PR@20, Ta-
+ble 7). Relevance to the question is therefore a
+weaker selection signal than the sentence labels,
+which mark sentences that retrieve a missing gold
+document (Equation 12).
+Residual query calibration.
+With the selector
+and its feedback fixed, F∆adds 1.1, 4.7, and 0.5
+points on HotpotQA, 2Wiki, and MuSiQue. Selec-
+tion thus accounts for most of the gain over Top-70,
+and calibration adds a smaller one. Full SFR stays
+within 0.3 points of the controlled F∆row. Ap-
+pendices A and C give its training configuration,
+the MPNet comparisons, and the calibrator-positive
+analysis.
+4.4
+Recovery by Initial Evidence State
+SFR builds its feedback from C0, so its gain should
+depend on what C0 already contains. Table 3 sep-
+arates the partial state, where C0 holds some gold
+documents, from the zero state, where it holds none.
+In the partial state, SFR recovers 21% to 57% of
+the missing documents, against 3% to 11% for Top-
+70. This is the case SFR targets, where a retrieved
+gold document can supply a sentence that leads to
+the missing one. Partial-state questions also out-
+number zero-state questions in every setting, so the
+gains in Table 1 come mainly from them. 2Wiki
+has the most of them (6,928 of 12,576 questions
+with BGE) and the largest gain.
+Zero-state recovery is mixed. With MPNet, SFR
+recovers two to six times the one-pass rate. With
+BGE, it exceeds Top-70 only on HotpotQA, and
+each zero-state group has at most 137 questions.
+5
+Conclusion and Future Work
+We presented Selective Feedback Retrieval (SFR),
+a lightweight two-pass framework that improves
+multi-document evidence completeness without on-
+line text generation or modifications to the base
+encoder and document index. By supervising a
+distilled contextual selector with offline missing-
+evidence recovery labels and refining the result-
+ing query through a small residual calibrator, SFR
+consistently outperforms one-pass retrieval across
+three multi-hop benchmarks and two dense back-
+bones.
+Our analysis highlights two main find-
+ings. First, training sentence selection on missing-
+evidence recovery substantially outperforms heuris-
+tic selection based on question relevance and di-
+versity, accounting for most of the overall gain
+while residual calibration provides a further boost.
+Second, when first-pass retrieval captures partial
+gold evidence, selective sentence feedback recov-
+ers missing documents at millisecond-scale latency,
+matching or surpassing multi-second LLM search
+agents on two-hop benchmarks.
+Future work can extend selective sentence feed-
+back to deeper multi-hop chains that require mul-
+tiple sequential recovery steps, as well as to zero-
+evidence states where initial candidates lack direct
+bridging clues. Another natural direction is to pair
+SFR’s completed candidate pools with downstream
+rerankers, grounding verifiers, and answer gener-
+ators to evaluate end-to-end question answering
+gains.
+8
+
+
+Limitations
+First, SFR runs a supplemental search uncondition-
+ally on every query, incurring redundant computa-
+tion and adding K1 unnecessary distractor docu-
+ments whenever C0 already contains complete evi-
+dence. Ideally, a specific classifier would skip the
+second pass on such queries, yet in preliminary ex-
+periments a learned gate struggled to detect missing
+hops reliably, whereas invoking a stronger exter-
+nal decision model would incur significant online
+latency, leaving lightweight adaptive stopping unre-
+solved. Second, a single supplemental pass cannot
+chain multiple missing intermediate hops at once
+and relies on original sentences in C0, which limits
+gains on three- and four-hop questions. Finally,
+adapting SFR to a new dataset requires offline label
+generation and distillation, sentence-level index-
+ing increases memory usage over passage indexing,
+and our evaluation focuses on upstream candidate
+retrieval without a downstream reranker or reader.
+References
+Mubashara Akhtar, Rami Aly, Yulong Chen, Zhenyun
+Deng, Michael Schlichtkrull, Chenxi Whitehouse,
+and Andreas Vlachos. 2025. The 2nd automated
+verification of textual claims (AVeriTeC) shared task:
+Open-weights, reproducible and efficient systems.
+In Proceedings of the Eighth Fact Extraction and
+VERification Workshop (FEVER), pages 201–223.
+Association for Computational Linguistics.
+Akari Asai, Jacqueline He, Rulin Shao, Weijia Shi,
+Amanpreet Singh, Joseph Chee Chang, Kyle Lo,
+Luca Soldaini, Sergey Feldman, Mike D’Arcy, David
+Wadden, Matt Latzke, Jenna Sparks, Jena D. Hwang,
+Varsha Kishore, Minyang Tian, Pan Ji, Shengyan
+Liu, Hao Tong, Bohao Wu, Yanyu Xiong, Luke
+Zettlemoyer, Graham Neubig, Daniel S. Weld, Doug
+Downey, Wen-tau Yih, Pang Wei Koh, and Hannaneh
+Hajishirzi. 2026. Synthesizing scientific literature
+with retrieval-augmented language models. Nature,
+650(8103):857–863.
+Akari Asai, Zeqiu Wu, Yizhong Wang, Avirup Sil, and
+Hannaneh Hajishirzi. 2024. Self-RAG: Learning to
+retrieve, generate, and critique through self-reflection.
+In Proceedings of the Twelfth International Confer-
+ence on Learning Representations. OpenReview.net.
+Jaime Carbonell and Jade Goldstein. 1998. The use of
+MMR, diversity-based reranking for reordering doc-
+uments and producing summaries. In Proceedings
+of the 21st Annual International ACM SIGIR Confer-
+ence on Research and Development in Information
+Retrieval, pages 335–336.
+Mingyang Chen, Linzhuang Sun, Tianpeng Li, Haoze
+Sun, Yijie Zhou, Chenzheng Zhu, Haofen Wang,
+Jeff Z. Pan, Wen Zhang, Huajun Chen, Fan Yang,
+Zenan Zhou, and Weipeng Chen. 2025. ReSearch:
+Learning to reason with search for LLMs via rein-
+forcement learning. In Advances in Neural Informa-
+tion Processing Systems, volume 38, pages 94974–
+94994.
+Jacob Devlin, Ming-Wei Chang, Kenton Lee, and
+Kristina Toutanova. 2019. BERT: Pre-training of
+deep bidirectional transformers for language under-
+standing. In Proceedings of the 2019 Conference of
+the North American Chapter of the Association for
+Computational Linguistics: Human Language Tech-
+nologies, Volume 1 (Long and Short Papers), pages
+4171–4186.
+Justus-Jonas Erker, Nils Reimers, and Iryna Gurevych.
+2026. GRITHopper: Decomposition-free multi-hop
+dense retrieval. In Proceedings of the 19th Confer-
+ence of the European Chapter of the Association for
+Computational Linguistics (Volume 1: Long Papers),
+pages 77–94.
+Peng Gao, Shijie Geng, Renrui Zhang, Teli Ma,
+Rongyao Fang, Yongfeng Zhang, Hongsheng Li,
+and Yu Qiao. 2024. CLIP-Adapter: Better vision-
+language models with feature adapters. International
+Journal of Computer Vision, 132(2):581–595.
+Xudong Han, Timothy Baldwin, and Trevor Cohn. 2022.
+Balancing out bias: Achieving fairness through bal-
+anced training. In Proceedings of the 2022 Confer-
+ence on Empirical Methods in Natural Language
+Processing, pages 11335–11350, Abu Dhabi, United
+Arab Emirates. Association for Computational Lin-
+guistics.
+Xanh Ho, Anh-Khoa Duong Nguyen, Saku Sugawara,
+and Akiko Aizawa. 2020.
+Constructing a multi-
+hop QA dataset for comprehensive evaluation of
+reasoning steps. In Proceedings of the 28th Inter-
+national Conference on Computational Linguistics,
+pages 6609–6625.
+Neil Houlsby, Andrei Giurgiu, Stanislaw Jastrzebski,
+Bruna Morrone, Quentin De Laroussilhe, Andrea
+Gesmundo, Mona Attariyan, and Sylvain Gelly. 2019.
+Parameter-efficient transfer learning for NLP.
+In
+Proceedings of the 36th International Conference
+on Machine Learning, volume 97 of Proceedings
+of Machine Learning Research, pages 2790–2799.
+PMLR.
+Gautier Izacard, Mathilde Caron, Lucas Hosseini, Sebas-
+tian Riedel, Piotr Bojanowski, Armand Joulin, and
+Edouard Grave. 2022. Unsupervised dense informa-
+tion retrieval with contrastive learning. Transactions
+on Machine Learning Research.
+Soyeong Jeong, Jinheon Baek, Sukmin Cho, Sung Ju
+Hwang, and Jong C. Park. 2024. Adaptive-RAG:
+Learning to adapt retrieval-augmented large language
+models through question complexity. In Proceed-
+ings of the 2024 Conference of the North American
+Chapter of the Association for Computational Lin-
+guistics: Human Language Technologies (Volume
+9
+
+
+1: Long Papers), pages 7036–7050. Association for
+Computational Linguistics.
+Xiaoqi Jiao, Yichun Yin, Lifeng Shang, Xin Jiang, Xiao
+Chen, Linlin Li, Fang Wang, and Qun Liu. 2020.
+TinyBERT: Distilling BERT for natural language un-
+derstanding. In Findings of the Association for Com-
+putational Linguistics: EMNLP 2020, pages 4163–
+4174.
+Bowen Jin, Hansi Zeng, Zhenrui Yue, Jinsung Yoon,
+Sercan O. Arik, Dong Wang, Hamed Zamani, and
+Jiawei Han. 2025. Search-R1: Training LLMs to rea-
+son and leverage search engines with reinforcement
+learning. In Proceedings of the Second Conference
+on Language Modeling (COLM).
+Vladimir Karpukhin, Barlas Oguz, Sewon Min, Patrick
+Lewis, Ledell Wu, Sergey Edunov, Danqi Chen, and
+Wen-tau Yih. 2020. Dense passage retrieval for open-
+domain question answering. In Proceedings of the
+2020 Conference on Empirical Methods in Natural
+Language Processing (EMNLP), pages 6769–6781.
+Association for Computational Linguistics.
+Omar Khattab, Christopher Potts, and Matei Zaharia.
+2021. Baleen: Robust multi-hop reasoning at scale
+via condensed retrieval. In Advances in Neural Infor-
+mation Processing Systems, volume 34.
+Omar Khattab and Matei Zaharia. 2020. ColBERT: Effi-
+cient and effective passage search via contextualized
+late interaction over BERT. In Proceedings of the
+43rd International ACM SIGIR Conference on Re-
+search and Development in Information Retrieval,
+pages 39–48.
+Victor Lavrenko and W. Bruce Croft. 2001. Relevance-
+based language models. In Proceedings of the 24th
+Annual International ACM SIGIR Conference on Re-
+search and Development in Information Retrieval,
+pages 120–127.
+Hang Li, Ahmed Mourad, Bevan Koopman, and Guido
+Zuccon. 2022. How does feedback signal quality
+impact effectiveness of pseudo relevance feedback
+for passage retrieval. In Proceedings of the 45th
+International ACM SIGIR Conference on Research
+and Development in Information Retrieval, pages
+2154–2158.
+Hang Li, Ahmed Mourad, Shengyao Zhuang, Bevan
+Koopman, and Guido Zuccon. 2023. Pseudo rele-
+vance feedback with deep language models and dense
+retrievers: Successes and pitfalls. ACM Transactions
+on Information Systems, 41(3):1–40.
+Yi Luan, Jacob Eisenstein, Kristina Toutanova, and
+Michael Collins. 2021. Sparse, dense, and attentional
+representations for text retrieval. Transactions of the
+Association for Computational Linguistics, 9:329–
+345.
+Sunah O and Jay-Yoon Lee. 2026. Subtraction gets
+you more: Gap-aware retrieval for multimodal multi-
+hop QA. In Proceedings of the 2026 Conference on
+Empirical Methods in Natural Language Processing,
+pages 48472–48490.
+Stephen Robertson and Hugo Zaragoza. 2009. The prob-
+abilistic relevance framework: BM25 and beyond.
+Foundations and Trends in Information Retrieval.
+Kaitao Song, Xu Tan, Tao Qin, Jianfeng Lu, and Tie-
+Yan Liu. 2020. MPNet: Masked and permuted pre-
+training for language understanding. In Advances in
+Neural Information Processing Systems, volume 33.
+Mooho Song and Jay-Yoon Lee. 2026. Scoring a set,
+not summing passage scores: Effective and efficient
+set retrieval. arXiv preprint arXiv:2607.05712.
+Liyan Tang, Philippe Laban, and Greg Durrett. 2024.
+MiniCheck: Efficient fact-checking of LLMs on
+grounding documents. In Proceedings of the 2024
+Conference on Empirical Methods in Natural Lan-
+guage Processing, pages 8818–8847. Association for
+Computational Linguistics.
+Harsh Trivedi, Niranjan Balasubramanian, Tushar Khot,
+and Ashish Sabharwal. 2022.
+MuSiQue: Multi-
+hop questions via single-hop question composition.
+Transactions of the Association for Computational
+Linguistics, 10:539–554.
+Harsh Trivedi, Niranjan Balasubramanian, Tushar Khot,
+and Ashish Sabharwal. 2023. Interleaving retrieval
+with chain-of-thought reasoning for knowledge-
+intensive multi-step questions. In Proceedings of the
+61st Annual Meeting of the Association for Compu-
+tational Linguistics (Volume 1: Long Papers), pages
+10014–10037.
+Yiteng Tu, Weihang Su, Yujia Zhou, Yiqun Liu, Fen
+Lin, Qin Liu, and Qingyao Ai. 2025.
+General-
+ized pseudo-relevance feedback.
+arXiv preprint
+arXiv:2510.25488.
+Liang Wang, Nan Yang, Xiaolong Huang, Binxing
+Jiao, Linjun Yang, Daxin Jiang, Rangan Majumder,
+and Furu Wei. 2022. Text embeddings by weakly-
+supervised contrastive pre-training. arXiv preprint
+arXiv:2212.03533.
+Xiao Wang, Sean MacAvaney, Craig Macdonald, and
+Iadh Ounis. 2023. Effective contrastive weighting for
+dense query expansion. In Proceedings of the 61st
+Annual Meeting of the Association for Computational
+Linguistics (Volume 1: Long Papers), pages 12688–
+12704.
+Xiao Wang, Craig Macdonald, Nicola Tonellotto, and
+Iadh Ounis. 2021. Pseudo-relevance feedback for
+multiple representation dense retrieval. In Proceed-
+ings of the 2021 ACM SIGIR International Confer-
+ence on Theory of Information Retrieval, pages 297–
+306.
+Shitao Xiao, Zheng Liu, Peitian Zhang, Niklas Muen-
+nighoff, Defu Lian, and Jian-Yun Nie. 2024. C-Pack:
+Packed resources for general Chinese embeddings.
+10
+
+
+In Proceedings of the 47th International ACM SI-
+GIR Conference on Research and Development in
+Information Retrieval, pages 641–649.
+Lee Xiong, Chenyan Xiong, Ye Li, Kwok-Fung Tang,
+Jialin Liu, Paul Bennett, Junaid Ahmed, and Arnold
+Overwijk. 2021a. Approximate nearest neighbor neg-
+ative contrastive learning for dense text retrieval. In
+International Conference on Learning Representa-
+tions.
+Wenhan Xiong, Xiang Lorraine Li, Srini Iyer, Jingfei
+Du, Patrick Lewis, William Yang Wang, Yashar
+Mehdad, Wen-tau Yih, Sebastian Riedel, Douwe
+Kiela, and Barlas O˘guz. 2021b. Answering com-
+plex open-domain questions with multi-hop dense
+retrieval. In International Conference on Learning
+Representations.
+Fangyuan Xu, Weijia Shi, and Eunsol Choi. 2024. RE-
+COMP: Improving retrieval-augmented LMs with
+context compression and selective augmentation. In
+International Conference on Learning Representa-
+tions.
+Zhilin Yang, Peng Qi, Saizheng Zhang, Yoshua Bengio,
+William Cohen, Ruslan Salakhutdinov, and Christo-
+pher D. Manning. 2018. HotpotQA: A dataset for
+diverse, explainable multi-hop question answering.
+In Proceedings of the 2018 Conference on Empiri-
+cal Methods in Natural Language Processing, pages
+2369–2380.
+HongChien Yu, Chenyan Xiong, and Jamie Callan. 2021.
+Improving query representations for dense retrieval
+with pseudo relevance feedback. In Proceedings of
+the 30th ACM International Conference on Informa-
+tion and Knowledge Management, pages 3592–3596.
+Jianfei Zhao, Yifan Wang, Feng Zhang, Xin Sun, Chong
+Feng, Zhixing Tan, Yang Luo, Boyuan Pan, Xu Kai,
+and Yao Hu. 2026. Autoregressive retriever: Im-
+proving query understanding from item feedback
+for universal multimodal retrieval. arXiv preprint
+arXiv:2610.11666.
+Zhi Zheng, Kai Hui, Ben He, Xianpei Han, Le Sun,
+and Andrew Yates. 2020. BERT-QE: Contextualized
+Query Expansion for Document Re-ranking. In Find-
+ings of the Association for Computational Linguistics:
+EMNLP 2020, pages 4718–4728.
+Ziyuan Zhuang, Zhiyang Zhang, Sitao Cheng, Fangkai
+Yang, Jia Liu, Shujian Huang, Qingwei Lin, Saravan
+Rajmohan, Dongmei Zhang, and Qi Zhang. 2024. Ef-
+ficientRAG: Efficient retriever for multi-hop question
+answering. In Proceedings of the 2024 Conference
+on Empirical Methods in Natural Language Process-
+ing, pages 3392–3411.
+A
+Experimental Details
+Corpora and splits.
+For HotpotQA we use a
+canonical corpus of 509,115 documents (1,891,753
+sentences). For 2Wiki and MuSiQue we dedu-
+plicate all documents in the official question con-
+texts into one corpus each (384,778 and 101,962
+documents). We index every corpus at the sen-
+tence level (Section 3.1). We draw training and
+model-selection questions from the official training
+sets (45,219/5,024, 53,888/5,986, and 18,014/1,924
+questions for fitting and validation on HotpotQA,
+2Wiki, and MuSiQue). None of them shares a gold
+document, by identifier or by text, with the devel-
+opment questions; we checked this on the archived
+split files. We inspected the development sets while
+developing the method, so they are not blind test
+sets.
+Training.
+The teacher is bert-base-uncased.
+We train it for 5 epochs with class-weighted bi-
+nary cross-entropy on the sentence labels (Sec-
+tion 3.4). It uses an effective batch of 16 win-
+dows, learning rates of 3 × 10−5 for the en-
+coder and 10−4 for the linear head, weight de-
+cay 0.01, and 10% linear warm-up followed
+by linear decay.
+The selector is the 4-layer,
+312-dimensional TinyBERT_General_4L_312D. It
+trains for 5 epochs with the same optimizer settings.
+Its loss is the distillation objective Ldistill (Equa-
+tion 13) at temperature 1. We select teacher and
+selector checkpoints by PR@20 on the validation
+questions with Mq̸ = ∅, pooling the partial and
+zero states. This selection score uses a feedback
+sequence of three sentences and no F∆. We train
+the calibrator for 30 epochs with AdamW and a
+OneCycle schedule (peak learning rate 10−4, 10%
+warm-up), an effective batch of 64 questions, and
+τ = 0.05. The comparison set Nq of each state has
+48 documents: 16 non-gold documents of C0, the 8
+top non-gold hits of z0 outside C0, 16 missing gold
+documents of other questions in the batch, and 8
+random documents. For the SFR runs of Table 1,
+we selected the calibrator by EM@12 on the valida-
+tion questions. EM@12 applies the completeness
+test to a 12-document list: the top document of C1
+and the 11 other documents of C that score highest
+under score(q, d) (Equation 1). The BGE training
+wrapper declares EM@70 but builds the EM@12
+evaluator; we did not correct this after the fact. We
+use training seeds 13, 42, and 87. In SFR, the
+teacher, selector, and calibrator of one seed form
+one pipeline. We train the two calibrator-positive
+controls in Table 7 separately. They fix the selector
+at seed 42 and vary the calibrator seed over 13, 42,
+and 87. Both use one natural state per question
+11
+
+
+and validation EM@70 for checkpoint selection,
+verified by an independent scorer. The main SFR
+runs instead use the EM@12 selection criterion
+described above.
+Compared systems.
+EfficientRAG falls back
+to the original question when its filter returns
+nothing (about 15% of HotpotQA questions).
+We stop the LLM agents after exactly two
+passes. Search-R1 and ReSearch write their own
+first query, and IRCoT starts from the original
+question.
+MMR (Section 4.3) selects three
+sentences from the same sentence pool Sq as
+the selector. Table 7 also reports a cosine rule
+that ranks the sentence pool by similarity to
+the question alone. BGE is bge-base-en-v1.5
+and MPNet is all-mpnet-base-v2.
+ANCE is
+msmarco-roberta-base-ance-firstp. We train
+one ANCE-PRF query encoder per seed from
+this checkpoint with the authors’ code. We serve
+the Glasgow ColBERT MS MARCO checkpoint
+(colbert_model_checkpoint.zip)
+through
+PyTerrier. ColBERT-PRF clusters the token embed-
+dings of three feedback documents into 24 clusters
+and adds ten expansion embeddings with weight
+1. Contriever is facebook/contriever-msmarco.
+We train the EfficientRAG labeler and filter from
+microsoft/deberta-v3-large with the authors’
+code, one pair per seed. BM25 runs on Elastic-
+search 8.15.0 with default parameters over title
+and text. E5 is intfloat/e5-base-v2; Search-R1
+is the authors’ Qwen2.5-7B PPO checkpoint
+trained on NQ and HotpotQA; ReSearch is the
+authors’ Qwen-7B-Instruct checkpoint; IRCoT
+uses google/flan-t5-xxl in bfloat16.
+The
+source locks in our repository record the exact
+revisions and code commits.
+Statistics.
+We assess pre-registered contrasts
+with a paired bootstrap over gold connected compo-
+nents (10,000 resamples, seed 42). Questions that
+share gold documents thus stay together in every
+resample. For the six contrasts of Table 8 we also
+report Bonferroni-corrected intervals. The tables
+report seed means.
+Timing protocol and full requests.
+We mea-
+sure latency on one NVIDIA L40S (AWS
+g6e.8xlarge) after loading models and indexes.
+The process runs on eight pinned CPU cores. It
+handles one question at a time, so each latency is
+the time of one request and every system is timed
+the same way. We time each configuration on a
+fixed set of 200 questions per dataset after 20 warm-
+up questions. Each timing runs three times, and
+we report the mean. Table 5 gives the time of
+a full request, from the question to the final can-
+didate set C, for Top-70 with BGE and for SFR
+with each selection rule. Tables 1, 4, and 5 follow
+one index-placement policy: a dense index stays
+in GPU memory whenever it fits with 4 GiB of
+headroom. Every index did, including the sentence
+indexes of BGE and MPNet, the document indexes
+of ANCE, Contriever, and E5, and the token em-
+beddings of ColBERT. For IRCoT and Top-70 with
+BM25, an Elasticsearch process on the same host
+serves the inverted index on CPU. ColBERT-PRF
+generates candidates with its official IVFPQ index
+(100 partitions, depth 1,000) and scores them ex-
+actly; every other dense retriever uses exact inner-
+product search. For ANCE-PRF and EfficientRAG,
+the timed GPU search reproduces the candidates
+of the original CPU search for 67% to 100% of
+the questions per unit; the remainder swap near-
+tied documents at the tail of the ranking. EM@70
+changes by at most 0.03 points. Top-70 with E5 and
+with BM25 take 6.9 to 8.7 and 12.2 to 22.0 ms per
+request. We timed the three selection rules with the
+seed-42 weights under the same protocol. Beyond
+feedback construction (Table 4), the extra time of a
+full SFR request is the exact index search of sup-
+plemental retrieval. Relative to MMR, the selector
+with F∆and Gq positives adds 12.0 to 15.5 ms, or
+44% to 73%, to a full request. On the BGE index,
+SFR takes 2.8 to 3.6 times as long as Top-70; the
+second exact search accounts for 1 to 8 ms of the
+difference. Appendix F reports memory.
+Distance to optimum.
+For each dataset we di-
+vide EM@70 by 100 and min-max scale log latency
+over the systems in Table 1, so both lie in [0, 1].
+DTO is the Euclidean distance to the point with
+complete evidence and the lowest latency, divided
+by
+√
+2 and averaged over the three datasets. Its
+value depends on the set of compared systems.
+B
+One-Pass Control of Every Retriever
+Table 6 compares each system with original-
+question Top-70 on the same retriever. Search-R1
+and ReSearch write their own first query, so their
+differences from Top-70 include changes to both re-
+trieval rounds. These are within-retriever pipeline
+comparisons, not isolated effects of supplemental
+feedback.
+12
+
+
+HotpotQA
+2Wiki
+MuSiQue
+ANCE-PRF
+10.2
+10.4
+10.4
+SFR (MPNet)
+17.6
+19.6
+18.0
+SFR (BGE)
+19.1
+21.8
+19.6
+EfficientRAG
+336.7
+359.7
+343.8
+ColBERT-PRF
+568.5
+543.8
+532.9
+Search-R1
+1399.6
+1286.3
+1376.1
+ReSearch
+1662.7
+1661.4
+1731.5
+IRCoT
+8989.5
+8529.0
+9238.5
+Table 4: Feedback-construction latency on one L40S
+(ms per question, 200 questions per dataset). The inter-
+val starts when first-pass results are available and ends
+when the supplemental query representation is ready; it
+excludes index searches and first-query generation. Ta-
+ble 1 gives the full-request latency of the same pipelines.
+HotpotQA
+2Wiki
+MuSiQue
+Top-70 (BGE)
+14.8
+12.4
+7.9
+SFR
+41.9
+39.4
+28.3
+Cosine rule, no F∆
+31.2
+26.2
+16.9
+MMR, no F∆
+30.5
+25.5
+16.6
+Selector + F∆(Gq)
+43.8
+41.0
+28.6
+Table 5: Full request time (ms per question) with the
+BGE encoder, from the question to C, on one L40S with
+exact search over the GPU-resident sentence index. The
+upper block averages three seeds; the lower block uses
+the seed-42 weights.
+C
+Attribution Matrix
+MMR selection.
+MMR selects the first sentence
+by its cosine similarity to the question. For k ≥2,
+it selects an unchosen sentence according to
+s(k) = arg max
+s
+h
+0.7 sim(q, s)
+−0.3 max
+j<k sim(s, s(j))
+i
+,
+(15)
+where the maximization ranges over unselected sen-
+tences in Sq. sim denotes cosine similarity between
+representations from the frozen encoder E.
+Table 7 lists every configuration of the attribu-
+tion experiment behind Table 2. Table 8 gives the
+bootstrap intervals of the two pre-registered con-
+trasts. The selector improves on MMR by 5.82,
+10.86, and 2.23 points, and every interval excludes
+zero after the Bonferroni correction. The two pos-
+itive sets differ by 0.06, 0.13, and −0.14 points;
+every interval includes zero, and the single-seed
+differences stay within ±0.42 points with inconsis-
+tent sign. These results provide no clear evidence
+that missing-only positives outperform full-gold
+positives in this setting. We did not preregister
+an equivalence margin, so they do not establish
+equivalence.
+The two single-state configurations train the cal-
+ibrator only on the C0 that the encoder retrieved
+for each question. SFR adds a counterfactual sec-
+ond state for 20% of the training questions with
+Mq̸ = ∅. It picks these questions deterministically
+among those in the partial state and rounds the
+count down. The counterfactual state swaps one
+retrieved gold document in C0 for one missing gold
+document at the same rank. We then rebuild the
+feedback sequence, Mq, and Nq for this state. The
+loss averages over the positives of each state and
+then over the states of a question, so every question
+keeps the same total weight. Sentence labels never
+use the counterfactual state.
+D
+Native-Policy Diagnostic for the Agents
+On the same 200 timing questions per dataset,
+we also ran Search-R1, ReSearch, and IRCoT
+with their native stopping policies, capped at eight
+searches. We scored evidence completeness over
+the candidates each run collected. Table 9 lists the
+nine units. Search-R1 never reached the cap, and
+ReSearch reached it on 1.0% to 4.5% of the ques-
+tions. The effect of the native policy depends on the
+dataset. On 2Wiki the two reinforcement-learned
+agents stopped after 3.10 and 3.14 searches on av-
+erage and collected 7.4 and 12.7 documents. They
+reached 83.5% and 87.5% completeness, against
+71.0% and 69.0% in the two-pass setting on the
+same questions. Besides these two units, the na-
+tive policy scores higher only for ReSearch on
+MuSiQue and lower on the other six.
+IRCoT
+reached the cap on 68% to 88% of its runs, so its
+native score is a lower bound. We also retrieved 70
+documents for each reinforcement-learned agent’s
+own first query. On all three datasets, these lists
+are complete less often than the 70 documents for
+the original question on the same retriever (10.0%
+to 57.0% against 27.5% to 74.0%). Table 1 com-
+pares the systems in a two-pass setting with 70 final
+candidates, rather than under each agent’s native
+stopping policy.
+E
+A Recovered Evidence Set
+This case illustrates how a selected sentence ex-
+poses the entity needed to retrieve a missing gold
+document. The 2Wiki question in Table 10 asks
+for the nationality of Paul Richter’s wife. In SFR
+(BGE, seed 42), C0 contains the Paul Richter docu-
+ment but not hers. The first selected sentence states
+13
+
+
+HotpotQA
+2Wiki
+MuSiQue
+System
+C0 Top-70
+Two-pass
+C0 Top-70
+Two-pass
+C0 Top-70
+Two-pass
+ANCE / ANCE-PRF
+30.55
+32.80 53.81 (+21.00) 25.70
+27.77 48.61 (+20.84) 14.77
+16.92
+21.80 (+4.88)
+ColBERT / ColBERT-PRF 57.18
+59.99
+60.57 (+0.58) 37.82
+39.91
+42.41 (+2.50) 22.51
+25.24
+26.73 (+1.49)
+Contriever / EfficientRAG
+62.42
+65.08 81.65 (+16.57) 43.63
+45.36 62.18 (+16.83) 32.52
+36.41 49.86 (+13.45)
+BM25 / IRCoT
+63.28
+66.35 76.69 (+10.34) 35.81
+36.85 53.94 (+17.09) 17.67
+20.40
+27.55 (+7.16)
+E5 / Search-R1
+55.21
+74.88
+84.58 (+9.70) 27.62
+45.87 70.77 (+24.90) 19.40
+31.28 46.13 (+14.85)
+E5 / ReSearch
+20.65
+74.88
+77.16 (+2.28) 18.41
+45.87 68.06 (+22.19)
+9.97
+31.28 41.70 (+10.43)
+MPNet / SFR
+40.88
+44.04 60.35 (+16.31) 25.09
+27.51 46.82 (+19.31) 17.79
+20.52
+29.90 (+9.38)
+BGE / SFR
+73.67
+76.43 87.27 (+10.84) 44.47
+46.00 71.10 (+25.10) 32.27
+36.20
+43.55 (+7.35)
+Table 6: EM@50 of each system’s C0, and EM@70 of Top-70 with the same retriever and of the two-pass system
+built on it (%). Parentheses give the two-pass gain over Top-70. Search-R1 and ReSearch write their own first query,
+so their C0 differs from that of Top-70 with E5 (Appendix D).
+HotpotQA
+2Wiki
+MuSiQue
+Selection rule
+Calibrator positives
+Seeds
+EM@70
+PR@20
+EM@70
+PR@20
+EM@70
+PR@20
+Top-70
+1
+76.43
+10.93
+46.00
+3.18
+36.20
+8.57
+Cosine rule
+no F∆
+1
+80.90
+28.56
+56.26
+25.34
+40.05
+15.39
+MMR
+no F∆
+1
+80.38
+26.47
+55.14
+23.04
+40.67
+16.16
+Selector
+no F∆
+3
+86.20
+49.48
+66.00
+44.91
+42.90
+20.69
+Selector
+gold evidence set Gq
+3
+87.25
+53.68
+70.74
+56.16
+43.59
+22.04
+Selector
+missing evidence Mq
+3
+87.31
+54.00
+70.87
+56.59
+43.46
+21.89
+Selector
+Mq, two states (SFR)
+3
+87.27
+53.82
+71.10
+56.65
+43.55
+21.82
+Partial-state questions (PR@20 denominator)
+1,866
+6,928
+1,500
+Table 7: Selection and calibration configurations with BGE. All rows share C0; feedback rows also share the
+sentence pool and input packing. The upper block compares selection rules without calibration. The Gq and Mq
+controls fix the seed-42 selector, vary calibrator seeds, and differ only in calibration positives. Both train on one
+natural state per question and select checkpoints by validation EM@70. The last row repeats full SFR from Table 1:
+it pairs selector and calibrator seeds, adds counterfactual states for a subset of questions, and uses validation EM@12
+for checkpoint selection (Appendix A). PR@20 (%) averages over partial-state questions. Three-seed rows report
+means.
+Dataset
+Diff.
+95% CI
+Bonferroni CI
+Selector −MMR (no F∆)
+HotpotQA
++5.82
+[+4.72,+7.34]
+[+4.43,+7.67]
+2Wiki
++10.86 [+9.63,+12.39] [+9.33,+12.71]
+MuSiQue
++2.23
+[+0.98,+3.56]
+[+0.53,+4.04]
+Calibrator positives Mq −Gq (selector)
+HotpotQA
++0.06 [−0.15,+0.26]
+[−0.24,+0.37]
+2Wiki
++0.13 [−0.13,+0.34]
+[−0.21,+0.43]
+MuSiQue
+−0.14 [−0.58,+0.27]
+[−0.77,+0.42]
+Table 8: Pre-registered paired contrasts on EM@70
+(percentage points) with the BGE encoder. Intervals
+are paired bootstraps over gold connected components
+(10,000 resamples); the adjusted interval applies a Bon-
+ferroni correction over the six contrasts.
+the relation the question asks about and names the
+wife, Aud Egede-Nissen. Her document ranks first
+in C1. Its first sentence supplies the nationality:
+“Aud Egede-Nissen (30 May 1893 – 15 Novem-
+ber 1974) was a Norwegian actress, director and
+producer.” Top-70, Search-R1, ReSearch, and Effi-
+cientRAG all retrieve the Paul Richter document,
+and none retrieves hers within 70 candidates. Can-
+didate lists and texts are copied verbatim from the
+archived run outputs.
+F
+Resources
+We sample GPU memory once per second during
+the full request. The process peaks at 9.27 GiB for
+SFR (BGE) and 9.21 GiB for Top-70 with BGE,
+both including the resident index. Search-R1 and
+ReSearch peak at 16.8 to 16.9 GiB, and IRCoT
+at 44.2 GiB. Training three BGE pipelines, each
+comprising a teacher, selector, and calibrator, took
+24.37 GPU hours on the same hardware. The teach-
+ers accounted for 18.58 of these hours.
+14
+
+
+Agent
+Dataset
+EM (native) Docs Searches Capped (%) Own-query Top-70 Top-70 Two-pass
+Search-R1 HotpotQA
+74.0
+5.8
+2.65
+0.0
+57.0
+74.0
+84.5
+Search-R1 2Wiki
+83.5
+7.4
+3.10
+0.0
+32.0
+49.5
+71.0
+Search-R1 MuSiQue
+43.5
+7.4
+3.21
+0.0
+21.5
+27.5
+46.5
+ReSearch
+HotpotQA
+69.5
+10.4
+2.59
+1.5
+16.5
+74.0
+73.0
+ReSearch
+2Wiki
+87.5
+12.7
+3.14
+1.0
+19.0
+49.5
+69.0
+ReSearch
+MuSiQue
+43.0
+12.6
+3.22
+4.5
+10.0
+27.5
+38.0
+IRCoT
+HotpotQA
+54.0
+13.2
+7.02
+82.5
+66.5
+66.5
+78.0
+IRCoT
+2Wiki
+51.5
+13.3
+7.32
+87.5
+39.5
+39.5
+57.0
+IRCoT
+MuSiQue
+15.0
+14.7
+6.20
+68.0
+16.0
+16.0
+24.0
+Table 9: Native-policy diagnostic on the 200 timing questions per dataset. EM (native) is evidence completeness
+over the candidates each run collected under its own stopping policy, capped at eight searches; Docs and Searches
+are means per question; Capped is the share of questions that hit the cap. Own-query Top-70 applies the same
+measure to the 70 documents retrieved for the agent’s own first query. Top-70 is that of the original question on the
+same retriever, and Two-pass is the EM@70 under the setting of Table 1, all on the same 200 questions.
+Question
+What nationality is Paul Richter’s wife?
+Gold documents
+Paul Richter; Aud Egede-Nissen
+BGE C0
+Paul Richter at rank 3; Aud Egede-Nissen
+absent, also absent from Top-70
+Feedback
+se-
+quence
+(1) He married the actress Aud Egede-
+Nissen and was stepfather to Georg
+Richter. (2) At the end of the 1950s, a dif-
+ficult eye operation ended Richter’s film
+career. (3) Richter made his film debut
+right before World War I in “Der Sterbe-
+walzer” (1914), directed by Fritz Freund.
+SFR C1
+Aud Egede-Nissen at rank 1
+Search-R1
+Paul Richter at rank 6 of 70; second doc-
+ument absent
+ReSearch
+Paul Richter at rank 3; second document
+absent
+EfficientRAG
+Paul Richter at rank 10; second docu-
+ment absent
+Table 10: A 2Wiki question (id 85f535fa). SFR com-
+pletes its evidence set within 70 candidates; Top-70,
+Search-R1, ReSearch, and EfficientRAG do not.
+15
