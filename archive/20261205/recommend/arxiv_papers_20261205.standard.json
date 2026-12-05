@@ -1,0 +1,230 @@
+{
+  "mode": "standard",
+  "generated_at": "2026-12-05T01:41:39.993672+00:00",
+  "stats": {
+    "mode": "standard",
+    "tag_count": 1,
+    "deep_divecandidates": 2,
+    "deep_cap": 6,
+    "deep_selected": 2,
+    "quick_candidates": 3,
+    "quick_skim_target": 11,
+    "quick_selected": 3
+  },
+  "deep_dive": [
+    {
+      "id": "2612.05414v1",
+      "source": "arxiv",
+      "title": "Ontology-RAG: Zero-LLM-Index Subject-Document Ontologies and Receiver-Typed VirtualSet Traversal for Multi-Hop Reasoning",
+      "abstract": "Multi-hop retrieval-augmented generation confronts a sharp cost-accuracy dilemma: flat retrieval misses cross-document bridges, OpenIE Graph-RAG invokes tens of thousands of indexing LLM calls, parent-boosted containment trees monopolize single documents, and standard cross-encoders demote unstated second-hop passages. We present Ontology-RAG, a generic retrieval architecture built purely on Entitir's executable OntologyWorld and receiver-typed Outline VirtualSet algebra. With zero offline LLM calls, raw repositories compile into a normalized 12-definition subject-document ontology whose sentence-scoped SubjectMention incidences raise complete gold-chain connectivity to 88.1%, 69.1%, and 88.9% on MuSiQue, 2WikiMultiHopQA, and HotpotQA. Over this single ontology, Ontology-RAG exposes two modes: Light Mode evaluates one fixed VirtualSet expression across every corpus with zero query LLM calls via residual-gated bipartite propagation and lazy edge-sentence provenance in VirtualSet.rerank; Heavy Mode performs multi-round receiver-typed VirtualSet traversal with pre-execution Generic Constraints Projection (GCP) self-type (~this) inference and member-guided repair. Across 3,000 Wikipedia queries, Light Mode reaches 86.48% macro Recall@5 (+12.64 pp EM / +13.98 F1 in same-reader QA) and Heavy Mode reaches 94.81% Recall@5 (74.36 F1, 1,000 queries); on 2,255 MultiHop-RAG news queries, Light Mode transfers zero-shot at 78.45% Hits@4 (leading Inference at 83.33%) while ontology-free Entitir Hybrid+Rerank+Div. leads explicit-clause queries at 80.71%.",
+      "authors": [
+        "Qunhui Zhang"
+      ],
+      "primary_category": "cs.IR",
+      "categories": [
+        "cs.IR",
+        "cs.AI",
+        "cs.CL"
+      ],
+      "published": "2026-12-03T10:18:10+00:00",
+      "link": "https://arxiv.org/pdf/2612.05414v1",
+      "tags": [
+        "keyword:long-doc-qa",
+        "query:long-doc-qa"
+      ],
+      "llm_score": 8.0,
+      "llm_evidence_en": "ontology-based multi-hop retrieval addressing second-hop passage demotion",
+      "llm_evidence_cn": "基于本体的多跳检索缓解第二跳段落被降权问题",
+      "llm_evidence": "基于本体的多跳检索缓解第二跳段落被降权问题",
+      "canonical_evidence": "基于本体的多跳检索缓解第二跳段落被降权问题",
+      "llm_tldr_en": "Proposes Ontology-RAG, a zero-LLM-index retrieval architecture that compiles repositories into subject-document ontologies and traverses typed virtual sets, raising gold-chain connectivity for multi-hop QA.",
+      "llm_tldr_cn": "多跳RAG面临成本与精度的矛盾：扁平检索漏掉跨文档桥接，图式方法索引开销巨大，交叉编码器还会压低隐含的第二跳段落。论文提出Ontology-RAG，无需离线LLM调用即可把原始语料编译为主题-文档本体，并借助接收者类型化的虚拟集合代数进行遍历检索。该方法在多个多跳数据集上把完整金链连通率提升至88.1%、69.1%和88.9%。工作为低成本多跳证据检索提供了新架构。",
+      "llm_tldr": "多跳RAG面临成本与精度的矛盾：扁平检索漏掉跨文档桥接，图式方法索引开销巨大，交叉编码器还会压低隐含的第二跳段落。论文提出Ontology-RAG，无需离线LLM调用即可把原始语料编译为主题-文档本体，并借助接收者类型化的虚拟集合代数进行遍历检索。该方法在多个多跳数据集上把完整金链连通率提升至88.1%、69.1%和88.9%。工作为低成本多跳证据检索提供了新架构。",
+      "llm_title_zh": "Ontology-RAG：零LLM索引的主题-文档本体与接收者类型化VirtualSet遍历用于多跳推理",
+      "llm_motivation_cn": "多跳检索增强生成在成本与精度间难以平衡，扁平检索漏掉跨文档桥接且交叉编码器压低第二跳段落。",
+      "llm_method_cn": "提出零离线LLM调用的检索架构，将语料编译为主题-文档本体，并用接收者类型化的虚拟集合代数遍历。",
+      "llm_result_cn": "在多个多跳数据集上把完整金链连通率提升到88.1%、69.1%和88.9%。",
+      "llm_conclusion_cn": "本体化索引与类型化遍历可在低成本下显著改善多跳证据连通性。",
+      "llm_tags": [
+        "query:long-doc-qa"
+      ],
+      "matched_query_tag": "query:long-doc-qa",
+      "matched_query_text": "Find retrieval planning methods for multi hop evidence gathering in long document question answering.",
+      "matched_requirement_id": "req-5",
+      "selection_source": "fresh_fetch"
+    },
+    {
+      "id": "2612.05915v1",
+      "source": "arxiv",
+      "title": "MESH: Towards Efficient and Accurate Multi-Hop Retrieval of Enterprise Information for Confidential AI Systems",
+      "abstract": "Enterprise AI applications often require connecting information that is distributed across multiple confidential documents to third-party AI systems. To mitigate privacy and security risks, we advocate trusted execution environments (TEEs) for protecting this knowledge during Agentic AI processing, but TEEs come with memory constraints and higher latency for retrieval and inference. To this end, we present MESH (Multi-hop Evidence Search over Hierarchies), a semantic retrieval framework for accurate and efficient confidential multi-hop question answering. MESH compiles source documents into linked knowledge pages that retain source references and record how new facts relate to earlier ones. It then summarizes overlapping groups of directly linked pages into navigation summaries, which are indexed with hybrid lexical methods. During inference, the retrieval agent tracks unresolved evidence requirements and uses them to steer bounded iterative search. Each answer claim must resolve to text the agent actually read, and summaries are used only for navigation. We also propose a deployment design in which retrieval runs inside an Intel TDX confidential virtual machine and inference runs on an NVIDIA H100 in confidential-computing mode, with storage keys released only after attestation. On standard benchmarks, such as HotpotQA and 2WikiMultiHopQA, MESH achieves the highest F1 on HotpotQA (0.798) and the highest supporting-page recall on 2WikiMultiHopQA (0.950). It remains competitive with state-of-the-art methods for answer accuracy while reducing average answering time by 31--35\\% and retrieval steps by 14--30\\%, an important component of resource-constrained TEE-based AI systems.",
+      "authors": [
+        "Yusen Fan",
+        "Bharadwaj Veeravalli",
+        "Bharath Ramesh"
+      ],
+      "primary_category": "cs.IR",
+      "categories": [
+        "cs.IR",
+        "cs.CR",
+        "cs.PF"
+      ],
+      "published": "2026-12-03T15:30:01+00:00",
+      "link": "https://arxiv.org/pdf/2612.05915v1",
+      "tags": [
+        "keyword:long-doc-qa",
+        "query:long-doc-qa"
+      ],
+      "llm_score": 8.0,
+      "llm_evidence_en": "multi-hop evidence search over linked knowledge pages for multi-hop QA",
+      "llm_evidence_cn": "面向多跳问答的层次化多跳证据检索",
+      "llm_evidence": "面向多跳问答的层次化多跳证据检索",
+      "canonical_evidence": "面向多跳问答的层次化多跳证据检索",
+      "llm_tldr_en": "Presents MESH, a semantic retrieval framework that compiles documents into linked knowledge pages for accurate and efficient multi-hop QA under TEE memory constraints in confidential enterprise AI.",
+      "llm_tldr_cn": "企业AI需要跨多份机密文档连接信息，而可信执行环境的内存与延迟限制使检索变得困难。论文提出MESH框架，将源文档编译为保留出处并记录事实关联的知识页面，在此基础上执行层次化多跳证据检索。该设计在保证准确性的同时降低了检索与推理开销。这项工作为受限环境下的多跳证据检索提供了可复用的结构化方案。",
+      "llm_tldr": "企业AI需要跨多份机密文档连接信息，而可信执行环境的内存与延迟限制使检索变得困难。论文提出MESH框架，将源文档编译为保留出处并记录事实关联的知识页面，在此基础上执行层次化多跳证据检索。该设计在保证准确性的同时降低了检索与推理开销。这项工作为受限环境下的多跳证据检索提供了可复用的结构化方案。",
+      "llm_title_zh": "MESH：面向机密AI系统的企业信息高效准确多跳检索",
+      "llm_motivation_cn": "企业AI需跨多份机密文档整合信息，但可信执行环境的内存和延迟限制使检索与推理代价高昂。",
+      "llm_method_cn": "MESH把源文档编译为保留出处并记录事实关联的知识页面，再在层次结构上执行多跳证据检索。",
+      "llm_result_cn": "该框架在受限内存下实现了准确且高效的多跳问答检索。",
+      "llm_conclusion_cn": "结构化知识页面为隐私约束下的多跳证据检索提供了可行路径。",
+      "llm_tags": [
+        "query:long-doc-qa"
+      ],
+      "matched_query_tag": "query:long-doc-qa",
+      "matched_query_text": "Find retrieval planning methods for multi hop evidence gathering in long document question answering.",
+      "matched_requirement_id": "req-5",
+      "selection_source": "fresh_fetch"
+    }
+  ],
+  "quick_skim": [
+    {
+      "id": "2612.01200v1",
+      "source": "arxiv",
+      "title": "EGBO: Execution-Grounded Blueprint Optimization via Reinforcement Learning for RAG",
+      "abstract": "Retrieval-augmented generation (RAG) depends on effective use of retrieved evidence. Once evidence availability is fixed, how that evidence is organized becomes a distinct, reasoner-dependent optimization target. We hold retrieved evidence and the downstream reasoner fixed, optimizing only a compact planner that generates structured reasoning blueprints. Useful blueprints are non-unique, making single-reference supervision incomplete, while evaluating each rollout requires costly frozen-reasoner execution. We propose Execution-Grounded Blueprint Optimization (EGBO), an RL framework that decouples one-time execution calibration from repeated policy optimization. Before RL, an SFT-initialized planner samples candidate blueprints for each training question; the frozen reasoner executes each candidate once, and the realized utilities form a static, question-local cache. During RL, question-local similarity matching transfers these cached utilities to new rollouts as an execution-grounded proxy reward, combined with task and structure signals under standard GRPO. This design updates only the planner and requires no additional reasoner calls inside the policy-optimization loop. Across six QA datasets and two frozen reasoners, EGBO achieves the strongest aggregate performance among the evaluated RAG pipelines and improves macro-average EM and F1 over the strictly matched Base-GRPO control under both reasoners. Under controlled HotpotQA distractor injection, EGBO maintains higher answer accuracy and produces shorter complete planner outputs. At ten distractors, automatic reference-alignment diagnostics detect fewer positive distractor references for EGBO than Base-GRPO (0.86 vs. 2.33 per example), with high annotated support-chain retention (0.980 vs. 0.991). These observations concern complete blueprints, which include planner-generated answers as well as structured evidence.",
+      "authors": [
+        "Yujun Lin",
+        "Pengfei Jiao",
+        "Dalin Zhang",
+        "Yuling Wang"
+      ],
+      "primary_category": "cs.IR",
+      "categories": [
+        "cs.IR"
+      ],
+      "published": "2026-12-01T07:43:49+00:00",
+      "link": "https://arxiv.org/pdf/2612.01200v1",
+      "tags": [
+        "keyword:long-doc-qa",
+        "query:long-doc-qa"
+      ],
+      "llm_score": 6.0,
+      "llm_evidence_en": "organizing retrieved evidence into structured blueprints for the reasoner",
+      "llm_evidence_cn": "将检索证据组织为结构化蓝图供推理器使用",
+      "llm_evidence": "将检索证据组织为结构化蓝图供推理器使用",
+      "canonical_evidence": "将检索证据组织为结构化蓝图供推理器使用",
+      "llm_tldr_en": "Once retrieved evidence is fixed, how it is organized becomes a distinct optimization target. EGBO trains a compact planner with reinforcement learning to emit structured reasoning blueprints, decoupling one-time execution calibration from repeated policy optimization.",
+      "llm_tldr_cn": "在检索增强生成中，证据可用性固定后，如何组织这些证据成为独立且依赖推理器的优化目标。作者提出执行接地蓝图优化EGBO，用强化学习训练一个紧凑规划器生成结构化推理蓝图，并把一次性执行校准与反复策略优化解耦。实验表明该方法在固定证据与冻结推理器条件下提升证据利用效果。其贡献在于把证据组织视为可学习对象，为检索后上下文组织提供新思路。",
+      "llm_tldr": "在检索增强生成中，证据可用性固定后，如何组织这些证据成为独立且依赖推理器的优化目标。作者提出执行接地蓝图优化EGBO，用强化学习训练一个紧凑规划器生成结构化推理蓝图，并把一次性执行校准与反复策略优化解耦。实验表明该方法在固定证据与冻结推理器条件下提升证据利用效果。其贡献在于把证据组织视为可学习对象，为检索后上下文组织提供新思路。",
+      "llm_title_zh": "EGBO：面向检索增强生成的执行接地蓝图强化学习优化",
+      "llm_motivation_cn": "检索证据确定后，其组织方式影响推理质量，但单一参考监督不完整且逐次评估代价高昂。",
+      "llm_method_cn": "提出EGBO强化学习框架，训练紧凑规划器生成结构化推理蓝图，并将一次性执行校准与策略优化解耦。",
+      "llm_result_cn": "在固定检索证据与冻结推理器条件下，学习到的蓝图提升了证据组织与下游推理效果。",
+      "llm_conclusion_cn": "证据组织可作为独立优化目标，为检索后上下文组织提供可学习方法。",
+      "llm_tags": [
+        "query:long-doc-qa"
+      ],
+      "matched_query_tag": "query:long-doc-qa",
+      "matched_query_text": "selecting relevant context from long documents for question answering",
+      "matched_requirement_id": "req-3",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "6"
+    },
+    {
+      "id": "2612.01982v1",
+      "source": "arxiv",
+      "title": "Evaluating Sparse, Dense, and Hybrid Retrieval-Augmented Generation for Sinhala Question Answering",
+      "abstract": "Retrieval-Augmented Generation (RAG) can improve question answering by providing language models with relevant external context, but its effectiveness for Sinhala remains underexplored. This study evaluates sparse, dense, and hybrid retrieval strategies for Sinhala question answering across three datasets: SQAD, SiQuAD, and SinhalaMMLU. We compare BM25, dense retrieval using BGE-M3, and hybrid retrieval, alongside no-retrieval and oracle conditions where applicable, and evaluate downstream generation using three language models. On SQAD and SiQuAD, BGE-M3 substantially outperformed BM25, while hybrid retrieval achieved the strongest overall retrieval performance. Hybrid retrieval also generally achieved the best non-oracle generation performance across all three datasets. Paired bootstrap analysis found that 87 of 126 generation-level comparisons were statistically significant, with hybrid retrieval outperforming the no-retrieval baseline in all 27 comparisons. Oracle retrieval significantly outperformed hybrid retrieval in 16 of 18 comparisons where available, indicating that retrieval errors remain an important limitation. Human evaluation further highlighted the limitations of automatic lexical metrics for Sinhala answers. These findings demonstrate the importance of retrieval quality for Sinhala RAG.",
+      "authors": [
+        "Aneegha Thithiesha Mahabaduge",
+        "Nisansa de Silva"
+      ],
+      "primary_category": "cs.CL",
+      "categories": [
+        "cs.CL"
+      ],
+      "published": "2026-12-01T15:03:45+00:00",
+      "link": "https://arxiv.org/pdf/2612.01982v1",
+      "tags": [
+        "keyword:long-doc-qa",
+        "query:long-doc-qa"
+      ],
+      "llm_score": 6.0,
+      "llm_evidence_en": "compares sparse dense and hybrid retrieval strategies with public benchmark results for QA",
+      "llm_evidence_cn": "在公开数据集上比较稀疏、稠密与混合检索策略对问答的影响",
+      "llm_evidence": "在公开数据集上比较稀疏、稠密与混合检索策略对问答的影响",
+      "canonical_evidence": "在公开数据集上比较稀疏、稠密与混合检索策略对问答的影响",
+      "llm_tldr_en": "This study benchmarks BM25, BGE-M3 dense and hybrid retrieval for Sinhala question answering on SQAD, SiQuAD and SinhalaMMLU, finding hybrid retrieval strongest overall and dense clearly beating sparse.",
+      "llm_tldr_cn": "检索增强生成对僧伽罗语问答的效果尚缺乏系统评估。作者在SQAD、SiQuAD与SinhalaMMLU三个数据集上比较BM25稀疏检索、BGE-M3稠密检索与混合检索，并对比无检索与理想检索条件。结果显示稠密检索显著优于BM25，混合检索整体表现最佳。该工作为多语言场景下检索策略选择提供了公开基准证据。",
+      "llm_tldr": "检索增强生成对僧伽罗语问答的效果尚缺乏系统评估。作者在SQAD、SiQuAD与SinhalaMMLU三个数据集上比较BM25稀疏检索、BGE-M3稠密检索与混合检索，并对比无检索与理想检索条件。结果显示稠密检索显著优于BM25，混合检索整体表现最佳。该工作为多语言场景下检索策略选择提供了公开基准证据。",
+      "llm_title_zh": "评估面向僧伽罗语问答的稀疏、稠密与混合检索增强生成",
+      "llm_motivation_cn": "检索增强生成在僧伽罗语问答中的有效性尚未得到系统评估。",
+      "llm_method_cn": "在三个僧伽罗语数据集上对比BM25、BGE-M3稠密检索与混合检索，并比较无检索和理想检索条件。",
+      "llm_result_cn": "稠密检索明显优于BM25，混合检索在整体检索与生成表现上最佳。",
+      "llm_conclusion_cn": "混合检索策略是多语言问答场景下较为稳健的检索增强方案。",
+      "llm_tags": [
+        "query:long-doc-qa"
+      ],
+      "matched_query_tag": "query:long-doc-qa",
+      "matched_query_text": "Find papers that improve evidence retrieval for long document question answering and report public benchmark results.",
+      "matched_requirement_id": "req-4",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "6"
+    },
+    {
+      "id": "2612.03321v1",
+      "source": "arxiv",
+      "title": "Coupled Activation Flow and Submodular Path Selection for Context-Bounded Knowledge Graph Question Answering",
+      "abstract": "Growing data-privacy and governance demands increasingly compel institutions to self-host language models rather than transmitting sensitive queries and proprietary knowledge graphs (KGs) to external cloud services; under practical hardware and serving-cost constraints, locally deployed 8B-27B small-to-medium language models (SLMs) offer economical choices yet operate under tight context-memory limits. However, existing KG retrieval methods suffer from slow traversal speed, complex fine-tuning or multi-agent deployment, and heavy prompt token consumption that inflates inference latency, raising a central hypothesis: can accurate multi-hop KG retrieval be achieved with fewer tokens, faster speed, and simpler training-free deployment? To test this hypothesis, we propose Coupled Activation-Flow Gated Memory Knowledge Retrieval (CAF-GMKR), a single-step, training-free framework that couples unique-predicate hybrid priors and one-hop compound value type (CVT) sibling lookahead with a forgetting-contracted graph memory, multi-parent atomic path blocks, and twin-greedy submodular knapsack selection under exact byte-pair encoding (BPE) ceilings. Across locked evaluations on WebQSP (N=1,639) and zero-shot MetaQA (N=3,000) spanning three local 5-bit SLMs (Qwen3-27B, Qwen3-8B, and Llama-3.1-8B-Instruct) and five BPE ceilings (1k-12k), CAF-GMKR attains 0.6817-0.7458 Set F1 on 27B (0.8063-0.8093 on two-hop CVTs at 8k-12k), outperforming nine single-step baselines (p <= 0.0002) and iterative Think-on-Graph agents (+23.5-31.3 points at 1k). Notably, 27B CAF-GMKR at 2,048 tokens (0.7158 F1) surpasses 8,000-token baselines, 8B backbones peak at 2k-4k (0.7022 and 0.6821 F1, exceeding 8k), and 12k retrieval accelerates by 26.7x (357.5 ms), validating token-frugal, cross-family KG retrieval for private on-premise SLMs.",
+      "authors": [
+        "Yang Gao",
+        "Zuoxu Zhao",
+        "Jianshu Zhang",
+        "Xing Wang",
+        "Lin Meng"
+      ],
+      "primary_category": "cs.CL",
+      "categories": [
+        "cs.CL"
+      ],
+      "published": "2026-12-02T07:29:29+00:00",
+      "link": "https://arxiv.org/pdf/2612.03321v1",
+      "tags": [
+        "keyword:long-doc-qa",
+        "query:long-doc-qa"
+      ],
+      "llm_score": 6.0,
+      "llm_evidence_en": "multi-hop KG retrieval with submodular path selection under tight context budgets",
+      "llm_evidence_cn": "紧上下文预算下用子模路径选择进行多跳知识图谱检索",
+      "llm_evidence": "紧上下文预算下用子模路径选择进行多跳知识图谱检索",
+      "canonical_evidence": "紧上下文预算下用子模路径选择进行多跳知识图谱检索",
+      "llm_tldr_en": "Locally hosted small models face tight context limits, and existing knowledge-graph retrieval is slow and token-heavy. The paper couples activation flow with submodular path selection to achieve accurate multi-hop KG retrieval with fewer tokens and simpler training.",
+      "llm_tldr_cn": "机构自托管小模型受上下文长度限制，而现有多跳知识图谱检索存在遍历慢、微调复杂、提示词冗长等问题。作者提出耦合激活流与子模路径选择的方法，在有限上下文预算下高效选取多跳推理路径，减少令牌消耗并简化训练。实验表明该方法在保持多跳检索准确率的同时显著降低推理延迟与提示开销。其贡献在于为上下文受限场景下的多跳证据收集提供了轻量方案。",
+      "llm_tldr": "机构自托管小模型受上下文长度限制，而现有多跳知识图谱检索存在遍历慢、微调复杂、提示词冗长等问题。作者提出耦合激活流与子模路径选择的方法，在有限上下文预算下高效选取多跳推理路径，减少令牌消耗并简化训练。实验表明该方法在保持多跳检索准确率的同时显著降低推理延迟与提示开销。其贡献在于为上下文受限场景下的多跳证据收集提供了轻量方案。",
+      "llm_title_zh": "上下文受限知识图谱问答中的耦合激活流与子模路径选择",
+      "llm_motivation_cn": "自托管小模型上下文受限，现有多跳知识图谱检索速度慢、微调复杂且提示令牌开销大。",
+      "llm_method_cn": "将激活流传播与子模路径选择相耦合，在有限上下文预算内高效挑选多跳推理路径。",
+      "llm_result_cn": "实验显示该方法在保持多跳检索准确率的同时减少令牌消耗并降低推理延迟。",
+      "llm_conclusion_cn": "该方案为上下文受限条件下的多跳证据收集提供了更轻量高效的检索路径。",
+      "llm_tags": [
+        "query:long-doc-qa"
+      ],
+      "matched_query_tag": "query:long-doc-qa",
+      "matched_query_text": "Find retrieval planning methods for multi hop evidence gathering in long document question answering.",
+      "matched_requirement_id": "req-5",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "6"
+    }
+  ]
+}

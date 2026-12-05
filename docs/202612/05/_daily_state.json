@@ -1,0 +1,89 @@
+{
+  "date": "20261205",
+  "date_label": "",
+  "generated_at": "2026-12-05 01:42:47 UTC",
+  "recommend_exists": true,
+  "run_count": 1,
+  "papers": [
+    {
+      "paper_id": "2612.05414v1",
+      "route": "202612/05/2612.05414v1-ontology-rag-zero-llm-index-subject-document-ontologies-and-receiver-typed-virtualset-traversal-for-multi-hop-reasoning",
+      "title": "Ontology-RAG: Zero-LLM-Index Subject-Document Ontologies and Receiver-Typed VirtualSet Traversal for Multi-Hop Reasoning",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "long-doc-qa"
+        }
+      ],
+      "score": 8.0,
+      "evidence": "基于本体的多跳检索缓解第二跳段落被降权问题",
+      "first_seen_at": "2026-12-05 01:42:47 UTC",
+      "updated_at": "2026-12-05 01:42:47 UTC"
+    },
+    {
+      "paper_id": "2612.05915v1",
+      "route": "202612/05/2612.05915v1-mesh-towards-efficient-and-accurate-multi-hop-retrieval-of-enterprise-information-for-confidential-ai-systems",
+      "title": "MESH: Towards Efficient and Accurate Multi-Hop Retrieval of Enterprise Information for Confidential AI Systems",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "long-doc-qa"
+        }
+      ],
+      "score": 8.0,
+      "evidence": "面向多跳问答的层次化多跳证据检索",
+      "first_seen_at": "2026-12-05 01:42:47 UTC",
+      "updated_at": "2026-12-05 01:42:47 UTC"
+    },
+    {
+      "paper_id": "2612.01200v1",
+      "route": "202612/05/2612.01200v1-egbo-execution-grounded-blueprint-optimization-via-reinforcement-learning-for-rag",
+      "title": "EGBO: Execution-Grounded Blueprint Optimization via Reinforcement Learning for RAG",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "long-doc-qa"
+        }
+      ],
+      "score": 6.0,
+      "evidence": "将检索证据组织为结构化蓝图供推理器使用",
+      "first_seen_at": "2026-12-05 01:42:47 UTC",
+      "updated_at": "2026-12-05 01:42:47 UTC"
+    },
+    {
+      "paper_id": "2612.01982v1",
+      "route": "202612/05/2612.01982v1-evaluating-sparse-dense-and-hybrid-retrieval-augmented-generation-for-sinhala-question-answering",
+      "title": "Evaluating Sparse, Dense, and Hybrid Retrieval-Augmented Generation for Sinhala Question Answering",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "long-doc-qa"
+        }
+      ],
+      "score": 6.0,
+      "evidence": "在公开数据集上比较稀疏、稠密与混合检索策略对问答的影响",
+      "first_seen_at": "2026-12-05 01:42:47 UTC",
+      "updated_at": "2026-12-05 01:42:47 UTC"
+    },
+    {
+      "paper_id": "2612.03321v1",
+      "route": "202612/05/2612.03321v1-coupled-activation-flow-and-submodular-path-selection-for-context-bounded-knowledge-graph-question-answering",
+      "title": "Coupled Activation Flow and Submodular Path Selection for Context-Bounded Knowledge Graph Question Answering",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "long-doc-qa"
+        }
+      ],
+      "score": 6.0,
+      "evidence": "紧上下文预算下用子模路径选择进行多跳知识图谱检索",
+      "first_seen_at": "2026-12-05 01:42:47 UTC",
+      "updated_at": "2026-12-05 01:42:47 UTC"
+    }
+  ]
+}
