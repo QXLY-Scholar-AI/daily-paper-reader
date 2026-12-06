@@ -1,6 +1,9 @@
 * <a class="dpr-sidebar-root-link" href="#/">首页</a>
 * <a class="dpr-sidebar-root-link dpr-sidebar-noactive-link" href="javascript:void(0)" data-dpr-hash="#/tutorial/README">使用教程</a>
 * Daily Papers
+  * 2026-12-06 <!--dpr-date:20261206-->
+    * 速读区
+      * <a class="dpr-sidebar-item-link dpr-sidebar-item-structured" href="#/202612/06/2611.41869v1-mexas-measuring-exhaustive-agentic-search" data-sidebar-item="{&quot;title&quot;: &quot;MExAS: Measuring Exhaustive Agentic Search&quot;, &quot;link&quot;: &quot;https://arxiv.org/abs/2611.41869v1-mexas-measuring-exhaustive-agentic-search&quot;, &quot;score&quot;: &quot;6.0&quot;, &quot;tags&quot;: [{&quot;kind&quot;: &quot;query&quot;, &quot;label&quot;: &quot;long-doc-qa&quot;}], &quot;evidence&quot;: &quot;评测智能体在语料中搜集全部相关证据的基准&quot;}">MExAS: Measuring Exhaustive Agentic Search</a>
   * 2026-12-05 <!--dpr-date:20261205-->
     * 精读区
       * <a class="dpr-sidebar-item-link dpr-sidebar-item-structured" href="#/202612/05/2612.05414v1-ontology-rag-zero-llm-index-subject-document-ontologies-and-receiver-typed-virtualset-traversal-for-multi-hop-reasoning" data-sidebar-item="{&quot;title&quot;: &quot;Ontology-RAG: Zero-LLM-Index Subject-Document Ontologies and Receiver-Typed VirtualSet Traversal for Multi-Hop Reasoning&quot;, &quot;link&quot;: &quot;https://arxiv.org/abs/2612.05414v1-ontology-rag-zero-llm-index-subject-document-ontologies-and-receiver-typed-virtualset-traversal-for-multi-hop-reasoning&quot;, &quot;score&quot;: &quot;8.0&quot;, &quot;tags&quot;: [{&quot;kind&quot;: &quot;query&quot;, &quot;label&quot;: &quot;long-doc-qa&quot;}], &quot;evidence&quot;: &quot;基于本体的多跳检索缓解第二跳段落被降权问题&quot;}">Ontology-RAG: Zero-LLM-Index Subject-Document Ontologies and Receiver-Typed VirtualSet Traversal for Multi-Hop Reasoning</a>

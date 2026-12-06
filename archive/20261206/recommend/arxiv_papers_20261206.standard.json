@@ -1,0 +1,60 @@
+{
+  "mode": "standard",
+  "generated_at": "2026-12-06T01:03:54.630101+00:00",
+  "stats": {
+    "mode": "standard",
+    "tag_count": 1,
+    "deep_divecandidates": 0,
+    "deep_cap": 6,
+    "deep_selected": 0,
+    "quick_candidates": 1,
+    "quick_skim_target": 11,
+    "quick_selected": 1
+  },
+  "deep_dive": [],
+  "quick_skim": [
+    {
+      "id": "2611.41869v1",
+      "source": "arxiv",
+      "title": "MExAS: Measuring Exhaustive Agentic Search",
+      "abstract": "Language model-powered agents have become a popular approach to querying document corpora, providing users with easy access to vast amounts of data. However, prior work on agentic search has largely overlooked the problem of exhaustive search: identifying every relevant answer within a large-scale corpus. This setting is particularly important in high-stakes domains such as law and medicine, where failing to retrieve even a single relevant legal case or treatment option can have serious consequences. To address this gap, we introduce MExAS, a benchmark for systematically evaluating the exhaustive search capabilities of agents. MExAS introduces exhaustive search tasks over 10 corpora in fact-checking, programming, law, and medicine. Using MExAS, we evaluate the performance of frontier search agents built with the Codex and Claude Code harnesses. Our results show that all agents struggle on exhaustive search tasks, with the top performing Opus 5.5 reaching just 64.4% F1. Importantly, our analysis reveals misleading behavior, as Codex agents rarely acknowledge that their results may be incomplete even when reviewing less than 50% of the corpus. These findings underscore the limitations of existing agents in tackling exhaustive search tasks. Our codebase and data are publicly available at: https://huggingface.co/datasets/CogComp/MExAS",
+      "authors": [
+        "Lyuxin David Zhang",
+        "Dan Roth",
+        "Tomer Wolfson"
+      ],
+      "primary_category": "cs.AI",
+      "categories": [
+        "cs.AI",
+        "cs.IR"
+      ],
+      "published": "2026-11-30T18:48:23+00:00",
+      "link": "https://arxiv.org/pdf/2611.41869v1",
+      "tags": [
+        "keyword:long-doc-qa",
+        "query:long-doc-qa"
+      ],
+      "llm_score": 6.0,
+      "llm_evidence_en": "agentic search benchmark for gathering all relevant evidence across corpora",
+      "llm_evidence_cn": "评测智能体在语料中搜集全部相关证据的基准",
+      "llm_evidence": "评测智能体在语料中搜集全部相关证据的基准",
+      "canonical_evidence": "评测智能体在语料中搜集全部相关证据的基准",
+      "llm_tldr_en": "MExAS is a benchmark for exhaustive agentic search: finding every relevant answer across 10 corpora in fact-checking, programming, law and medicine, revealing gaps in frontier agents.",
+      "llm_tldr_cn": "语言模型智能体已成为查询大规模文档语料的常用手段，但已有工作忽视了穷尽式检索，即找出语料中全部相关答案。作者提出MExAS基准，在事实核查、编程、法律与医学等10个语料上系统评测智能体的穷尽搜索能力。实验评估了前沿模型的表现，揭示其在召回全部相关证据方面的明显不足。该基准为高风险领域的检索规划与证据搜集研究提供了评测基础。",
+      "llm_tldr": "语言模型智能体已成为查询大规模文档语料的常用手段，但已有工作忽视了穷尽式检索，即找出语料中全部相关答案。作者提出MExAS基准，在事实核查、编程、法律与医学等10个语料上系统评测智能体的穷尽搜索能力。实验评估了前沿模型的表现，揭示其在召回全部相关证据方面的明显不足。该基准为高风险领域的检索规划与证据搜集研究提供了评测基础。",
+      "llm_title_zh": "MExAS：衡量穷尽式智能体搜索",
+      "llm_motivation_cn": "智能体检索研究忽视穷尽式搜索，而法律医学等高风险场景漏掉一条证据后果严重。",
+      "llm_method_cn": "构建MExAS基准，在10个语料上评测智能体找全所有相关答案的能力。",
+      "llm_result_cn": "前沿模型在穷尽搜索任务上表现有限，暴露出召回不全的问题。",
+      "llm_conclusion_cn": "该基准为检索规划与证据搜集研究提供了系统评测手段。",
+      "llm_tags": [
+        "query:long-doc-qa"
+      ],
+      "matched_query_tag": "query:long-doc-qa",
+      "matched_query_text": "Find retrieval planning methods for multi hop evidence gathering in long document question answering.",
+      "matched_requirement_id": "req-5",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "6"
+    }
+  ]
+}

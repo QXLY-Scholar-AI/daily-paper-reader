@@ -1,0 +1,25 @@
+{
+  "date": "20261206",
+  "date_label": "",
+  "generated_at": "2026-12-06 01:04:04 UTC",
+  "recommend_exists": true,
+  "run_count": 1,
+  "papers": [
+    {
+      "paper_id": "2611.41869v1",
+      "route": "202612/06/2611.41869v1-mexas-measuring-exhaustive-agentic-search",
+      "title": "MExAS: Measuring Exhaustive Agentic Search",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "long-doc-qa"
+        }
+      ],
+      "score": 6.0,
+      "evidence": "评测智能体在语料中搜集全部相关证据的基准",
+      "first_seen_at": "2026-12-06 01:04:04 UTC",
+      "updated_at": "2026-12-06 01:04:04 UTC"
+    }
+  ]
+}

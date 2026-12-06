@@ -1,0 +1,24 @@
+{
+  "label": "2026-12-06",
+  "date": "2026-12-06",
+  "generated_at": "2026-12-06T01:04:05",
+  "count": 1,
+  "papers": [
+    {
+      "paper_id": "202612/06/2611.41869v1-mexas-measuring-exhaustive-agentic-search",
+      "section": "quick",
+      "title_en": "MExAS: Measuring Exhaustive Agentic Search",
+      "authors": "Lyuxin David Zhang, Dan Roth, Tomer Wolfson",
+      "date": "2026-11-30",
+      "pdf": "https://arxiv.org/pdf/2611.41869v1",
+      "score": "6.0",
+      "evidence": "评测智能体在语料中搜集全部相关证据的基准",
+      "tldr": "语言模型智能体已成为查询大规模文档语料的常用手段，但已有工作忽视了穷尽式检索，即找出语料中全部相关答案。作者提出MExAS基准，在事实核查、编程、法律与医学等10个语料上系统评测智能体的穷尽搜索能力。实验评估了前沿模型的表现，揭示其在召回全部相关证据方面的明显不足。该基准为高风险领域的检索规划与证据搜集研究提供了评测基础。",
+      "tags": "query:long-doc-qa",
+      "abstract_en": "Language model-powered agents have become a popular approach to querying document corpora, providing users with easy access to vast amounts of data. However, prior work on agentic search has largely overlooked the problem of exhaustive search: identifying every relevant answer within a large-scale corpus. This setting is particularly important in high-stakes domains such as law and medicine, where failing to retrieve even a single relevant legal case or treatment option can have serious consequences. To address this gap, we introduce MExAS, a benchmark for systematically evaluating the exhaustive search capabilities of agents. MExAS introduces exhaustive search tasks over 10 corpora in fact-checking, programming, law, and medicine. Using MExAS, we evaluate the performance of frontier search agents built with the Codex and Claude Code harnesses. Our results show that all agents struggle on exhaustive search tasks, with the top performing Opus 5.5 reaching just 64.4% F1. Importantly, our analysis reveals misleading behavior, as Codex agents rarely acknowledge that their results may be incomplete even when reviewing less than 50% of the corpus. These findings underscore the limitations of existing agents in tackling exhaustive search tasks. Our codebase and data are publicly available at: https://huggingface.co/datasets/CogComp/MExAS",
+      "source": "arxiv",
+      "selection_source": "fresh_fetch"
+    }
+  ],
+  "errors": []
+}
