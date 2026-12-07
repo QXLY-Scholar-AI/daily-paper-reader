@@ -1,10 +1,10 @@
 {
-  "generated_at": "2026-12-06T01:03:54.630735+00:00",
-  "updated_date": "20261206",
+  "generated_at": "2026-12-07T00:46:17.692393+00:00",
+  "updated_date": "20261207",
   "carryover_days": 9,
   "tag_states": {
     "long-doc-qa": {
-      "updated_date": "20261206",
+      "updated_date": "20261207",
       "carryover_days": 9,
       "items": []
     }

@@ -1,0 +1,89 @@
+{
+  "date": "20261207",
+  "date_label": "",
+  "generated_at": "2026-12-07 00:46:32 UTC",
+  "recommend_exists": true,
+  "run_count": 1,
+  "papers": [
+    {
+      "paper_id": "2612.00706v1",
+      "route": "202612/07/2612.00706v1-siftmax-progressive-maxsim-reranking-with-quantization-bounds-for-multi-vector-retrieval",
+      "title": "SiftMax: Progressive MaxSim Reranking with Quantization Bounds for Multi-vector Retrieval",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "long-doc-qa"
+        }
+      ],
+      "score": 7.0,
+      "evidence": "基于量化界的分阶段 MaxSim 重排",
+      "first_seen_at": "2026-12-07 00:46:32 UTC",
+      "updated_at": "2026-12-07 00:46:32 UTC"
+    },
+    {
+      "paper_id": "2611.39967v1",
+      "route": "202612/07/2611.39967v1-vibes-learning-budgeted-multimodal-evidence-selection-for-agentic-reasoning",
+      "title": "ViBES: Learning Budgeted Multimodal Evidence Selection for Agentic Reasoning",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "long-doc-qa"
+        }
+      ],
+      "score": 6.0,
+      "evidence": "面向智能体推理的预算受限证据选择",
+      "first_seen_at": "2026-12-07 00:46:32 UTC",
+      "updated_at": "2026-12-07 00:46:32 UTC"
+    },
+    {
+      "paper_id": "2611.41208v1",
+      "route": "202612/07/2611.41208v1-conversation-as-data-rag-comparing-graph-based-retrieval-architectures-for-cross-meeting-question-answering",
+      "title": "Conversation-as-Data RAG: Comparing Graph-Based Retrieval Architectures for Cross-Meeting Question Answering",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "long-doc-qa"
+        }
+      ],
+      "score": 6.0,
+      "evidence": "跨会议问答的图检索流水线基准比较",
+      "first_seen_at": "2026-12-07 00:46:32 UTC",
+      "updated_at": "2026-12-07 00:46:32 UTC"
+    },
+    {
+      "paper_id": "2612.01979v1",
+      "route": "202612/07/2612.01979v1-how-to-guide-relation-free-graphs-coverage-aware-graph-retrieval-augmented-generation-via-syntax-constrained-propagation",
+      "title": "How to Guide Relation-Free Graphs? Coverage-Aware Graph Retrieval-Augmented Generation via Syntax-Constrained Propagation",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "long-doc-qa"
+        }
+      ],
+      "score": 6.0,
+      "evidence": "提出覆盖感知图检索以改善RAG证据覆盖",
+      "first_seen_at": "2026-12-07 00:46:32 UTC",
+      "updated_at": "2026-12-07 00:46:32 UTC"
+    },
+    {
+      "paper_id": "2612.02851v1",
+      "route": "202612/07/2612.02851v1-llm-compiled-wiki-versus-rag-for-classroom-question-answering",
+      "title": "LLM-Compiled Wiki versus RAG for Classroom Question Answering",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "long-doc-qa"
+        }
+      ],
+      "score": 6.0,
+      "evidence": "比较语料结构化与检索数量对RAG课程问答的影响",
+      "first_seen_at": "2026-12-07 00:46:32 UTC",
+      "updated_at": "2026-12-07 00:46:32 UTC"
+    }
+  ]
+}
