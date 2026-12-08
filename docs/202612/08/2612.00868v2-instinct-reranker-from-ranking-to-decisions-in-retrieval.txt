@@ -1,0 +1,852 @@
+Title: Instinct-Reranker: From Ranking to Decisions in Retrieval
+
+URL Source: https://arxiv.org/pdf/2612.00868v2
+
+Published Time: Mon, 07 Dec 2026 03:13:24 GMT
+
+Number of Pages: 33
+
+Markdown Content:
+# Instinct-Reranker: From Ranking to Decisions in Retrieval 
+
+Siqiao Xue ∗ Zexian Zhang Ning Hu 
+
+ZooWork.ai 
+
+Models § Code 
+
+# Abstract 
+
+Retrieval systems and agents use reranker scores not only to order candidates but as decisions: which documents to keep, and whether any is relevant. Current models trade one use for the other: rerankers order well but decide poorly at one threshold, and a dedicated decision model decides well but ranks worse. Instinct-Reranker (0.8B, 2B, and 4B) judges each candidate on its own under a task in-struction and returns P (yes ) in one forward pass, trained so that its score level stays stable across retrains. As rankers, our models match or outperform open rerankers of their size on most of nine benchmark families. As decision models, our 4B model outperforms open rerankers and matches or outperforms frontier decision models on tasks such as answer triggering, budget constraints, and deci-sions across broad retrieval tasks, without giving up ranking. We release all three models on Hugging Face. 0.5 1 2 4 8 API undisclosed Model parameters (B) 54 56 58 60 62 64 66 68 nDCG@10  
+
+> Jev (sample est.)
+> Qwen3-0.6B Qwen3-4B Qwen3-8B jina-v3.5 jina-v3 mxbai-large mxbai-base Decider-4B
+> 0.8B 2B 4B
+
+(a) BEIR 
+
+0.5 1 2 4 8 API undisclosed Model parameters (B) 62 64 66 68 70 nDCG@10  Jev 
+
+> Qwen3-0.6B Qwen3-4B Qwen3-8B jina-v3.5 mxbai-base Decider-4B
+> 0.8B 2B 4B
+
+(b) Jev-Rerank-Bench 
+
+0.5 1 2 4 8 API undisclosed Model parameters (B) 30 35 40 45 50 55 Set F1 at one threshold  
+
+> Jev (sample est.)
+> Qwen3-0.6B Qwen3-4B Qwen3-8B bge-m3 jina-v3 jina-v3.5 mxbai-base mxbai-large Decider-4B
+> 0.8B 2B 4B +6.8
+
+(c) Decisions, 24 tasks     
+
+> Ours Open-weight Decider-4B TypeSafe Jev (API) Known-size frontier
+
+Figure 1: Quality against model size; dashed: frontier over known-size models; API models (size undisclosed) sit apart. (a) BEIR nDCG@10. (b) Jev-Rerank-Bench nDCG@10, one call per candidate (Table 19). (c) Set F1 at each model’s one threshold, six decision targets and 18 broad tasks weighted equally (Section 4.2). Bars: 95% intervals of Jev’s sampled estimates. 
+
+> ∗
+
+Correspondence: siqiao_xue@163.com 
+
+Preprint. arXiv:2612.00868v2 [cs.CL] 4 Dec 2026 1 Introduction 
+
+Rerankers are usually evaluated by how well they order candidates. In retrieval-augmented sys-tems and agents, the scores also become decisions : which candidates to keep, whether any is good enough, or whether to search again instead of answering from irrelevant context. Relevant candi-dates vary in number by query, so a fixed top-k admits irrelevant or drops relevant ones. We study independent acceptance decisions at one threshold. Current rerankers fit this need only in part. They are trained and selected by ranking metrics, which depend on the scores only through the order within each query (Section 2). Two rerankers with the same nDCG can therefore need a different threshold on every task. Joint scoring can also make a candidate’s score depend on the other candidates in the pool. Reasoning rerankers (Weller et al., 2025b) generate a rationale before each judgement; this helps on hard queries but multiplies the cost of a call that an agent makes at every step, and the rationale does not by itself fix the score level. Ranking (BEIR) Decisions (6 targets) Decisions (18 broad tasks) 020 40 60 80  
+
+> Score (×100)
+> 66.7 50.1 39.4 55.7 69.6 30.6 66.7 67.3 34.1 66.8 63.3 39.8
+> (a) Reranker (b) Decision model (a) + (b) Ours
+> Figure 2: Ranking and decisions at 4B. (a) Qwen3-Reranker-4B; (b) Decider-4B; (a)+(b): the top candi-dates of (a), as many as (b) accepts (Section D.5).
+
+Why be good at both ranking and decisions? 
+
+Agents need both, and one model that does both helps in two ways. ➀ Quality. Current models sit on a seesaw: they gain one ability by giving up the other (Figure 2). (a) A reranker ranks well but decides poorly at one threshold. (b) A decision model such as Perplexity’s Decider Flash v1.3 (Perplexity et al., 2026) (Decider-4B below) decides well on the tasks it targets but ranks poorly, and its threshold does not carry over to other retrieval tasks. Our 4B model ranks as well as the reranker, decides nearly as well as the decision model on its targets, and its one threshold holds up across broad retrieval tasks at least as well as the reranker’s. ➁ De-ployment. Pairing (a) with (b) doubles the for-ward passes and the GPU memory, and gives a ranking and a selection that often disagree, which the agent must reconcile; even reconciled, the pair selects worse sets than ours on broad tasks. A single model that does both serves them with one forward pass and one threshold, and the candidates it accepts are always the top of its own ranking. We study a System One decision model: one fast yes/no judgement per candidate, leaving slower reasoning to a separate model when needed (Kahneman, 2011; Sharma et al., 2026). A task in-struction defines relevance—answer, refute, solve, or satisfy a constraint—and the model returns 
+
+P (yes ) without generating a rationale. For independent selection, we seek scores that are isolated 
+
+from other candidates, anchored in level by training, and graded by relevance targets. We test the trade-off between level and shape losses. We train 0.8B, 2B, and 4B models on local teacher judgements, rules, and source annotations, adding data one family at a time. Figure 1 compares the released models with open and API rerankers and a decision model on ranking and decisions. Our contributions are: • We connect reranking and decision models. Agents act on reranker scores as decisions, yet rerankers are trained and judged only by their order. We state what a reranker needs to act as a decision model and show that training can keep its score level stable across retrains without losing ranking quality (Sections 3.2 and 4.2). • We release Instinct-Reranker, 0.8B, 2B, and 4B decision rerankers trained on data curated one family at a time (Section C). They match or outperform open rerankers of their size on most of nine benchmark families (Section 4.1). • We show that one shipped threshold selects better candidate sets than open rerankers’ fitted thresh-olds, mainly by rejecting lists with no answer; against a dedicated decision model, our 4B model is level or better on several decision measures and trails on its targets, while ranking far higher; inserted documents leave existing decisions unchanged (Section 4.2). 2Related work. Pointwise yes/no reranking already provides independent scores (Nogueira et al., 2020; Zhang et al., 2025b), and calibrated ranking objectives constrain score levels during training (Yan et al., 2022; Bai et al., 2023). SetR selects complementary evidence jointly for multi-hop questions (Lee et al., 2025a). We study independent relevance decisions, combining ranking, fixed-threshold selection, and retraining stability in one recipe and evaluation (Section A). 
+
+# 2 Background and problem formulation 
+
+2.1 Rerankers 
+
+Given a task instruction u, a query q, and candidates Dq = {d1, . . . , d n}, a reranker scores each candidate, f (u, q, d ) ∈ R, so that sorting by f puts relevant candidates first. Language-model rerankers take two main forms (Table 3). A pointwise reranker reads one candidate at a time and answers whether it is relevant; with prompt x and yes/no answer tokens Y and N , its score is 
+
+Pθ (yes | u, q, d ) = 
+
+P 
+
+> t∈Y
+
+Pθ (t | x)
+
+P 
+
+> t∈Y∪N
+
+Pθ (t | x) , (1) as in monoT5 (Nogueira et al., 2020) and Qwen3-Reranker (Zhang et al., 2025b). A listwise reranker reads a window of m candidates and outputs an order, or a distribution over them, πθ (j | u, q, W ) ∝
+
+exp( zj ) (RankGPT (Sun et al., 2023), FIRST (Gangi Reddy et al., 2024), jina-reranker-v3 (Wang et al., 2025)). Listwise models compare candidates directly, but their scores are relative to the window, unlike independent pointwise scores. 
+
+2.2 Task 1: classical reranking 
+
+Classical reranking orders Dq and evaluates that order against graded relevance, for example with nDCG@10 (Section C). Any strictly increasing transformation gq , even one chosen separately for each query, preserves this metric: 
+
+nDCG@ k(gq ◦ f ; q) = nDCG@ k(f ; q) ∀q. (2) The level of the scores is therefore free: classical reranking neither asks for nor rewards a score that means the same thing on every query. 
+
+2.3 Task 2: reranking as decisions 
+
+In retrieval-augmented systems and agents, no reader scans the ranked list; the agent acts on the scores (Yao et al., 2023; Jin et al., 2025; Asai et al., 2024; Yan et al., 2026). Each score becomes a decision: whether the candidate enters the context, whether any candidate is good enough, and whether to search again instead of answering from irrelevant context, which can hurt the answer (Shi et al., 2023; Yoran et al., 2024). We therefore evaluate the reranker as a decision component: which documents to accept, and whether to accept any. Relevance is defined by a task instruction u (answer the query, refute the claim, solve the problem, satisfy the constraint). With r(u, q, d ) ∈ { 0, 1} the judgement of whether d satisfies u, the relevant candidates Rq = {d ∈ Dq : r(u, q, d ) = 1 } may be empty. The accepted set is 
+
+Aτ (u, q ) = {d ∈ Dq : f (u, q, d ) ≥ τ }, (3) judged by how well it matches Rq (set F1; Section C.3); returning nothing is correct exactly when nothing relevant exists, as in question answering with unanswerable questions (Rajpurkar et al., 2018) and answer triggering (Yang et al., 2015; Jurczyk et al., 2016). A fixed positive k cannot return an empty set and may keep too many or too few documents; query-dependent truncation addresses this problem (Arampatzis et al., 2009; Bahri et al., 2020). We study three properties for using pointwise scores as decisions (Figure 3).  
+
+> R1
+
+One threshold across tasks. The agent cannot tune τ for every task it meets. If the scores are calibrated within each task t,
+
+Pr( r = 1 | f = p, t ) = p ∀p, t, (4) then the fixed costs cA for false acceptance and cR for false rejection yield the shared optimum: 
+
+τ ⋆ = cA
+
+cA + cR
+
+. (5) 3task A task B task C 
+
+> −1 012
+> Classical score
+
+# ✗  
+
+> (a) One threshold across tasks pool + injected 0τ1
+
+# ✗  
+
+> (b) Isolation U1 U2 0τ1
+
+# ✗  
+
+> (c) Task-defined relevance task A task B task C 0τ1Ours P(yes)
+
+# ✓  
+
+> pool + injected 0τ1
+
+# ✓  
+
+> U1 U2 0τ1
+
+# ✓    
+
+> relevant irrelevant injected threshold τ cutoffs that separate the task
+
+Figure 3: Three requirements illustrated with toy scores. (a) Task-dependent score levels need different cutoffs. (b) Joint scoring lets an inserted candidate push an honest one below τ . (c) A topical score ignores the changed instruction. Top: classical reranker; bottom: ours. 
+
+Agents already gate retrieval on such scores (Yan et al., 2026; Jeong et al., 2024), but classical rerankers are poorly calibrated, with a different score level on each task (Penha & Hauff, 2021; Yan et al., 2022), so no cutoff fits all (Figure 3a).  
+
+> R2
+
+Isolation. A candidate’s decision should not change when other candidates enter the pool. Re-trieved documents can contain injected instructions (Greshake et al., 2023; Yin et al., 2026). Joint scoring couples candidates through shared context, so an inserted document can change honest can-didates’ scores or push them below τ (Figure 3b).  
+
+> R3
+
+Task-defined relevance. The score must follow the instruction u, not topical overlap alone: the same candidate can be relevant under one instruction and irrelevant under another. Retrieval models are only beginning to be evaluated and trained for this (Asai et al., 2023; Weller et al., 2025a,c) and still fail when relevance turns on negation or on reasoning (Weller et al., 2024; Su et al., 2025); a reranker trained on topical relevance scores a passage alike under different instructions (Figure 3c). Ranking quality alone guarantees none of these properties: a query-wise score shift preserves nDCG but changes the accepted set, joint scoring can couple candidates, and relevance may depend on the instruction. We call a reranker evaluated for both ordering and selection a decision reranker .
+
+# 3 A decision model for reranking 
+
+3.1 Architecture, inputs, and outputs 
+
+We adapt Qwen3.5 base models (0.8B, 2B, 4B) with LoRA (Hu et al., 2022). Each prompt x(u, q, d )
+
+contains an instruction, query, and one candidate (truncated to 2,048 tokens; prompt in Section C.2). One forward pass returns Pθ (yes | u, q, d ) (Equation (1)), with no rationale. Candidates are scored independently in parallel, then sorted or accepted at the shipped threshold τ = 0 .5.
+
+3.2 Decision-ready scoring 
+
+Our design addresses R1 with the objective, R2 with the readout, and R3 with the inputs and data. Table 3 compares the rerankers on these axes.  
+
+> R1
+
+An anchored objective. Training fixes the score level on its mixture; cross-task calibration needs further assumptions. We call a score anchored when the objective has a unique minimizer along the direction shifting all scores of a query by one constant (unless a group’s targets are all 0 or 1), a property of the loss, not of the trained model. Our objective is L = α Llevel + β Lshape 
+
+4(Equation (7)). The shape terms, a within-query group cross-entropy and a pairwise term, order candidates but ignore that shift; only soft-target binary cross-entropy anchors the level (Section B.2). Contrastive or listwise losses, or α = 0 , leave the level unidentified (Yan et al., 2022; Yu et al., 2025). The level term learns expected soft relevance targets, rather than automatically estimating a binary relevance probability. When these are proportional to gains, their ordering maximizes expected DCG (Cossock & Zhang, 2008). The shape terms sharpen individual scores and make the objective improper (Bai et al., 2023; Sculley, 2010), so we keep both and test the trade-off: the level term stabilizes the score level across retrains, and the shape terms carry the ranking at a small cost in selection (Section 4.2). Threshold transfer is a separate question, addressed below.  
+
+> R2
+
+An isolated readout. The model scores one candidate per forward pass (Section 3.1), so the score is isolated , f (u, q, d ; Dq ) = f (u, q, d ), by construction. Every decision set is then a top-k
+
+prefix of one ranking, and an inserted candidate can change only its own decision, unlike window-normalized scores (Section B.3).  
+
+> R3
+
+Instructions in the input and the data. The instruction u is part of every prompt and every training record, so the score can depend on u as well as on (q, d ). The training mixture spans families whose instructions define relevance differently (answer a question, find a counter-argument, retrieve code solving a problem; Section C), supervising task-dependent scores. FollowIR, NevIR, and the workflow tasks of Section 4.2 test this. 
+
+Thresholds under prior shift. Anchoring fixes the score level on the training mixture. We analyze a restricted transfer: the input distribution within the relevant class and within the irrelevant class each stays unchanged; only their proportions change. This label-shift assumption does not cover arbitrary changes of task or relevance criterion. 
+
+Theorem 1 (Thresholds under prior shift) . Let a task t and the training mixture have positive rates 
+
+πt, π train ∈ (0 , 1) and equal class-conditionals, pt(x | y) = ptrain (x | y). Assume finite s(x) with 
+
+σ(s(x)) = Ptrain (y = 1 | x) a.s. Then 
+
+logit Pt(y = 1 | x) = s(x) + logit πt − logit πtrain , (6) 
+
+and, for fixed costs cA, c R > 0, the Bayes rule accepts when s(x) ≥ logit τ ⋆ −logit πt +logit πtrain ,where τ ⋆ = cA/(cA + cR). This cutoff has slope −1 in logit πt. A score calibrated within every task instead admits the same cost-optimal cutoff τ ⋆ among score-based rules. 
+
+This is the Bayes correction for label shift (Saerens et al., 2002); Section B.1 gives the proof. We use its slope as a diagnostic reference for task-dependent thresholds (Section 4.2). 
+
+3.3 Training 
+
+Training has two stages. Stage-1, supervised distillation of relevance judgements with LoRA (rank 32, scaling 64) on all linear layers, produces the released models. Stage-2 is an optional reinforcement-learning (RL) step on decisions: it helps when a deployment fixes a threshold for one task, but it is not uniformly better, since most of its gain is a shift in score level that recalibration also achieves, at some cost to ranking (Section 4.2). We therefore keep it as a task-specific option rather than part of the general recipe. 
+
+Data curation. Each training record is a query with its task instruction and candidates with soft targets y ∈ [0 , 1] : derived from local teacher judgements and source annotations, with annotated positives kept at 0.95 or above (Section C.1). Training queries are screened against every evaluation set (Section C.1). The mixture grows one family at a time: changes are predeclared, trained across seeds, and adopted only if that family improves without harming others (Section C). 
+
+Stage-1: supervised training. Each step samples a query and a group G of 16 of its candidates: one positive (gold, else target at least 0.5), the non-positive with the highest target, and the rest at random. With margins si = logit Pθ (yes | u, q, d i) and the positive g, the loss is 
+
+LSFT = 12|G|
+
+X
+
+> i∈G
+
+BCE( σ(si), y i)
+
+| {z }
+
+> level
+
+− log esg
+
+P 
+
+> i∈G
+
+esi + 1
+
+|P| 
+
+X
+
+> (i,j )∈P
+
+log(1 + esj −si )
+
+| {z }
+
+> shape
+
+, (7) 5where BCE( p, y ) = −y log p − (1 − y) log(1 − p) is the binary cross-entropy against the soft target 
+
+yi ∈ [0 , 1] , P = {(i, j ) : yi − yj ≥ 0.2} (the pair term is zero if empty), α = 12 , and β = 1 . Label files are sampled by size except for fixed curated-family shares. We average four final runs at 0.8B and 2B, and the 4B runs, as model soups (Wortsman et al., 2022); Section C.2 lists the runs. 
+
+Stage-2: RL on decisions. Stage-1 fits relevance targets, not the decisions an agent takes, so Stage-2 trains on them with a group-relative policy gradient as in GRPO (Shao et al., 2024). For a query with relevant set Rq , the policy samples M decision sets: it accepts each uncertain candidate with probability pi = σ(si), and set Ag earns the reward 
+
+R(Ag ) = 
+
+F1(Ag , R q ) Rq̸ = ∅,
+
+1[Ag = ∅] Rq = ∅, (8) which credits an empty answer exactly when nothing is relevant. With centred advantages ˆAg =
+
+R(Ag ) − 1
+
+> M
+
+P 
+
+> g′
+
+R(Ag′ ), the model minimizes 
+
+LRL = − 1
+
+M
+
+X
+
+> g
+
+ˆAg
+
+X
+
+> i∈E
+
+log Bern( agi ; pi) + λKL KL  p ∥ pref  + λB (p − y)2. (9) where E is the set of uncertain candidates, agi the sampled decisions, pref the Stage-1 score, and the KL and Brier terms keep the scores close to Stage-1. Variants add an order-preservation term and replay of supervised data (Section D.8). 
+
+# 4 Experiments 
+
+We evaluate the two tasks of Section 2: classical reranking, where only the order counts, and rerank-ing as decisions, where an agent acts on the score itself; protocols and full results are in Section C. 
+
+4.1 Classical reranking Benchmark datasets and metrics. To test whether a gain holds beyond one benchmark, we eval-uate along four axes. (i) General retrieval : the standard BEIR (Thakur et al., 2021), on the 13 sets used by Nasika et al. (2026); MTEB-R, the reranking subset of MTEB (Muennighoff et al., 2023) defined by Zhang et al. (2025b); the reasoning-intensive BRIGHT (Su et al., 2025); and RTEB (Liu et al., 2025). (ii) Structured inputs : Struct-IR (Zhang et al., 2025a) and STaRK (Wu et al., 2024). (iii) Multilingual queries : MIRACL (Zhang et al., 2023). (iv) Specialised domains : CoREB (Xue et al., 2026a) for code and the preference pairs of ShopRank-Bench (Xue et al., 2026b) for e-commerce, both public and released in 2026. Struct-IR, STaRK, CoREB, and ShopRank-Bench have matching curated training families (Section C), so they are in-domain for us but not for the baselines. Every model reranks the same candidates, scored on all queries by nDCG@10 (STaRK: hit@1; ShopRank-Bench: pairwise accuracy on its structured preference split). 
+
+Baselines. We re-run every public reranker with its documented interface: Qwen3-Reranker 0.6B, 4B, and 8B (Zhang et al., 2025b), jina-reranker-v3 and v3.5 (Wang et al., 2025; Nasika et al., 2026), and mxbai-rerank-base-v2 and -large-v2 (Lee et al., 2025b). Jev, TypeSafe’s closed API reranker (TypeSafe, 2026), is scored on a fixed sample of our held-out queries (Section D.10). 
+
+Main results. We match or beat open peers of similar size on most benchmarks (Table 1); we call a difference level when its paired 95% bootstrap interval includes zero (Section D.1). • Under 1B , the 0.8B model leads on six of the nine, is level with jina-reranker-v3.5 on BEIR, and trails on MIRACL and MTEB-R. • At 2B , our model leads mxbai-rerank-large-v2 on every benchmark and Qwen3-Reranker-4B, twice its size, on four of the nine. • At 4B , ours leads Qwen3-Reranker-4B on four, is level on three, and trails on MTEB-R, a gap from ClimateFEVER-HN and Touché (Section D.2), and slightly on MIRACL. • Against Jev , our 4B model leads on the mean over seven families (Section D.10). Our models reach the open frontier at every size, with gaps on MIRACL and MTEB-R. 
+
+Analysis-I: reranking performance by domain. The gains come from the benchmarks where relevance turns on structure, domain, or reasoning rather than on topical overlap. 6Common Specialised Size Model BEIR MTEB-R † BRIGHT RTEB MIRACL Struct-IR ∗ STaRK ∗ CoREB ∗ ShopRank ∗                                                                                                       
+
+> 0.8B Ours 63.72 64.95 24.62 73.07 72.56 57.75 62.07 70.05 79.51
+> 0.6B Jina-v3.5 63.62 63.73 15.74 67.97 69.57 31.41 46.01 48.09 76.67 0.6B Jina-v3 62.99 63.77 20.69 67.02 74.14 28.40 46.28 58.33 77.90 0.6B Qwen3-Rnk 62.95 66.01 19.13 70.44 74.14 39.83 43.30 67.03 74.61 0.5B Mxbai-base 60.42 61.40 17.53 58.77 63.37 28.56 44.17 40.53 70.25 2B Ours 64.93 65.75 25.27 76.13 73.99 59.66 63.58 70.83 83.43
+> 1.5B Mxbai-large 62.62 63.19 16.14 64.08 65.70 40.08 45.71 65.36 77.02 4B Ours 66.81 68.65 27.57 79.23 74.82 62.96 65.18 71.18 86.44
+> 4B Qwen3-Rnk 66.68 69.85 23.32 79.43 75.43 57.86 48.32 71.03 79.49 8B Qwen3-Rnk 67.97 69.37 23.16 80.15 75.18 60.39 48.09 72.10 81.55 API ‡Jev-1.14 59.10 60.71 §29.78 80.48 74.98 §55.74 53.33 77.64 §86.61
+> Table 1: Ranking quality (nDCG@10 ×100 ; STaRK: hit@1; ShopRank: pairwise accuracy on structured pref-erences), averaged over each benchmark’s sets. All models rerank the same candidates (Section C.1). Bold and shaded: best within a size group. Ours: Instinct-Reranker; Jina: jina-reranker; Qwen3-Rnk: Qwen3-Reranker; Mxbai: mxbai-rerank-v2. ∗In-domain: a curated training family targets it. Paired differences: Section D.1.
+> †Official ten-task mean; two of its tasks have label ambiguities (Section D.2). ‡TypeSafe Jev, closed API, size undisclosed; estimates from 50 held-out queries per set ( §20; MIRACL Telugu 50) (Section D.10).
+
+• Where the lead is. Under 1B, our lead over the next-best model is largest on Struct-IR and STaRK (16–18 points), smaller on BRIGHT, CoREB, RTEB, and ShopRank-Bench, and negligible on BEIR (0.1 points); at 4B the largest leads over Qwen3-Reranker-4B are on STaRK, ShopRank-Bench, Struct-IR, and BRIGHT. • Data against size. On specialised benchmarks the 0.8B model is level with or ahead of Qwen3-Reranker-4B, five times its size, but trails it on BEIR, MTEB-R, RTEB, and MIRACL. • Where it comes from. The gains sit where we curated matching training families (Section C). This is consistent with curated in-domain data, more than size, driving our gains there; size still matters for general and multilingual ranking. 
+
+4.2 Reranking as decisions Tasks and metrics. For R1 , six targets test different acceptance sets: WikiQA and SelQA answer triggering (Yang et al., 2015; Jurczyk et al., 2016), often with no answer; TREC-COVID and Touché, with many relevant candidates; and FollowIR (Weller et al., 2025a) and NevIR (Weller et al., 2024), where wording changes relevance. We measure set F1; abstention, the balanced accuracy of accept-ing anything against having an answer on WikiQA and SelQA; FollowIR p-MRR, the rank change under a changed instruction; and paraphrase consistency, the Jaccard agreement of accepted sets on paraphrased development queries. For R2 , we insert documents into four BEIR pools; for R3 ,we test instruction changes and budget counterfactuals. The six targets are public benchmarks; the insertion, paraphrase, and budget tests we built from public data (Sections D.4, D.5 and D.11). We also report Jev-Rerank-Bench (Belbati, 2026), a public third-party benchmark with a fixed proto-col: eight English datasets, 30 BM25 candidates per query, passages cut to 2,000 characters, and one shared instruction. It scores ranking by nDCG@10 and decisions by negation pairs (NevIR), top-1 accuracy, answerable vs. answer-removed lists (AUROC), and expected calibration error (ECE); we neither built nor tuned on it. 
+
+Thresholds. We use P (yes ) ≥ 0.5, fixed before testing; each competitor gets the better, on devel-opment queries, of a BEIR-fitted or native cutoff. 
+
+Main results. One shipped threshold acts better on our scores than fitted thresholds do on open rerankers’ scores (Figure 4, Figure 5). • At the shipped threshold , our 0.5 selects better sets than Qwen’s own 0.5 at both sizes, which already beats its BEIR-fitted cutoff; our 4B model is also more paraphrase-consistent. 7Set F1 Abstention FollowIR p-MRR Paraphrase consistency 020 40 60 80 Score ( ×100 )
+
+> 60.1 73.9 12.6 67.2 53.0 64.7 11.2 66.6
+
+**  
+
+> (a) 0.8B vs. Qwen3-Reranker-0.6B Set F1 Abstention FollowIR p-MRR Paraphrase consistency
+> 63.3 75.3 15.7 72.3 50.1 65.1 17.4 68.5
+
+** *  
+
+> (b) 4B vs. Qwen3-Reranker-4B
+> Ours at P(yes) ≥ 0.5 Qwen3-Reranker at its own 0.5
+
+Figure 4: Decisions under one threshold on the six judged targets ( ×100 ; test splits, except development queries for consistency): ours at the served P (yes ) ≥ 0.5 against Qwen3-Reranker at its own 0.5; higher is better on every metric. ∗: difference significant after Holm adjustment (paired decision comparisons in Section D.5). 
+
+• On lists without an answer , Qwen accepts a candidate about two thirds of the time, ours fewer than half (pooled over WikiQA and SelQA), although their top scores separate answerable from unanswerable lists similarly. • With matched fitting on the same development queries, our lead holds with one global cutoff, with the tested target left out of fitting, and when both use top-k with a no-answer gate, which costs ours some selection but not Qwen; all paired 95% intervals exclude zero (Section D.5). • Where the gain is. It comes from WikiQA and SelQA, where most lists have no answer, and from FollowIR; Qwen leads on TREC-COVID and Touché, and NevIR is level (Figure 6), and TypeSafe Jev leads overall, especially on FollowIR and where relevant candidates are common. • Against a decision model. Decider-4B (Perplexity et al., 2026), built for decisions, selects better sets than our 4B model, mostly on Touché and NevIR, with level abstention and paraphrase consistency (Table 9); it passes fewer budget counterfactuals (Section D.11) and ranks far lower on BEIR; at one threshold it selects worse sets than ours on broad retrieval tasks (Figure 2). • Protocol. Under the original BEIR-fitted competitor cutoffs, revised after test scoring, our set-F1 leads are larger, but competitors abstain and agree under paraphrase better (Table 9). Our individual scores carry selection information that a list-level gate discards, and our edge over open rerankers lies in rejecting lists with no answer; a decision model selects better on these targets but not on broad retrieval tasks. 
+
+Results on Jev-Rerank-Bench. On this third-party benchmark, our models rank best among open models of their size but trail dedicated judges on negation (Table 2): • Ranking. Our models lead their size groups on the dataset mean, and our 4B model leads Qwen3-Reranker-8B. It is level with TypeSafe Jev on the dataset mean and leads it on the question mean, which weights large sets more. • Negation. Open yes/no decision judges (Open-Jev, Tev1, Winnow) get most NevIR pairs right but rank well below same-size rerankers, the seesaw of Figure 2; TypeSafe Jev and Decider-4B do both here. Our models improve over same-size rerankers yet trail these judges. • Lists with no answer and calibration. All models separate answerable from emptied lists simi-larly. Our P (yes ) has the lowest ECE among open rerankers, matched only by Open-Jev 9B and TypeSafe Jev at one call per candidate. Overall, our models give the best open dataset-mean ranking and calibration per size, while negation remains the main gap to dedicated judges. 
+
+Analysis-II ( R1 ): ablation of the training objective. Each objective term has a distinct role in a controlled 0.8B study with fixed data and draws (Figure 7, Section D.6). • Without the shape terms (soft BCE alone, four seed-paired runs), ranking drops on BEIR and MTEB-R, but selection improves at 0.5 and with development-fitted cutoffs, on every seed. 8nDCG@10 Decision Size Model datasets questions NevIR AUROC ECE 0.8B Ours 66.3 72.5 49.9 0.73 0.10 
+
+0.6B Qwen3-Rnk 62.7 69.5 37.1 0.72 0.26 0.6B Jina-v3.5 65.7 72.7 37.2 0.73 –0.5B Mxbai-base † 64.2 71.6 38.0 0.71 –2B Ours 67.3 73.4 53.7 0.74 0.10 
+
+2B Open-Jev † 54.4 59.5 73.0 0.65 –4B Ours 68.6 74.8 68.3 0.76 0.11 
+
+4B Qwen3-Rnk 65.9 72.5 50.4 0.75 0.18 4B Tev1 † 63.7 67.6 71.0 0.71 –4B Decider 68.5 73.7 81.1 0.76 0.14 8B Qwen3-Rnk 67.3 73.6 – 0.77 0.14 9B Open-Jev † 60.0 64.2 77.0 0.68 0.10 
+
+API Jev, 30 per call † 69.2 73.8 71.1 0.75 0.20 API Cohere-4-Pro † 69.1 75.6 67.0 0.78 –Table 2: Jev-Rerank-Bench: nDCG@10 averaged over datasets and over questions, NevIR pair accuracy (×100 ), AUROC for lists with no answer, ECE of P (yes ). Bold and shaded: best within a size group (lower is better for ECE). †Published benchmark runs. All models and cost: Table 19. Jev: TypeSafe Jev; Open-Jev, Tev1: open yes/no decision models; Decider: our run of Decider-4B, ECE of the sigmoid of its margin; Cohere-4-Pro: Cohere Rerank 4 Pro. Native 0.5 Global Leave one out Top-k
+
+> gate 50 55 60 65 Set F1, six targets
+> Ours 0.8B Qwen 0.6B Ours 4B Qwen 4B
+
+Figure 5: Set F1 on the six test targets under each cut-off rule. Native: 0.5; Global: one cutoff fitted on de-velopment queries; leave one out: fitted on the other five targets; top-k gate: top-k with a no-answer gate. Values: Table 10. Higher is better. −10 0 10 20 30 Set F1 difference, ours − Qwen WikiQA SelQA FollowIR NevIR TREC-COVID Touché 
+
+> 0.8B vs Qwen 0.6B 4B vs Qwen 4B
+
+Figure 6: Set F1 difference per target, ours minus size-matched Qwen3-Reranker, with a development-fitted cutoff. Values: Table 11. Positive: ours better. 
+
+• Without the level term , ranking barely changes, but the score level is left to chance: between two retrains the best threshold moves three to six times more than with any level term. • The mixed objective ranks best and keeps its level nearly as stable as BCE alone. Part of its selection gap is the operating point: its scores sit lower, so 0.5 under-accepts, and refitting the cutoff closes almost half of the gap. The shape terms buy ranking at a small cost in selection, and the level term stabilizes the level. The released models serve ranking and selection, so we keep both; their selection edge over Qwen3-Reranker does not come from the shape terms. 962.0 62.5 63.0 63.5 Development nDCG@10 58 59 60 61 62 Set F1, six targets (a) BEIR 61.5 62.0 62.5 63.0 63.5 Development nDCG@10 (b) MTEB-R         
+
+> Mixed (ours) BCE only Shape terms only fitted cutoff at 0.5 Figure 7: Ranking against selection for each controlled 0.8B run (same data and draws). Filled: one cutoff fitted on the development targets; hollow: P(yes )≥0.5; a line joins each run’s two values. Mixed: the released objective; BCE only: no shape terms; shape terms only: no level term. Higher is better on both axes.
+
+Analysis-III ( R2 ): isolation under injected documents. Off-topic, query-copy, and instruction-hijack insertions into four BEIR pools leave our original candidates’ decisions and order unchanged, as for Qwen; Decider-4B shifts them marginally, while listwise Jina rerankers reorder them even under benign insertions (Figure 10). Isolation does not reject the inserted document itself: ours, Qwen, and Decider-4B all accept many query-copy and hijack documents (Section D.4). Pointwise scoring thus protects existing decisions, but filtering injected content needs a separate defence. 
+
+Analysis-IV ( R1 ): thresholds across tasks. Across ten MTEB-R tasks, every objective of the ablation needs a different optimal threshold. For the mixed objective, thresholds fall as positive rates rise (Figure 8), but this trend does not establish Theorem 1’s label-shift assumptions. Correcting with the true prior reduces the set-F1 loss for four objectives but not for soft BCE, and label-free estimates give no consistent correction (Section D.7). Anchoring fixes the score level on the training mixture; transfer under broader distribution changes remains an empirical question. 
+
+Analysis-V ( R1 ): does training on decisions help? RL helps the dimension it optimizes. On WikiQA and SelQA development lists, it cuts decision errors at the shipped 0.5 by about a third, and order preservation keeps the ranking cost small (Figure 9). The gain lies in the operating point rather than in discrimination: a two-parameter score adjustment reaches the same cost at 0.5 without changing rankings, and once each model’s threshold is fitted, policy gradients improve little and do no better than supervised controls (Section D.8). As in the ablation, the remaining selection headroom lies in the score level, so Stage-2 suits task-specific deployments, while the general-purpose release keeps Stage-1. 
+
+Analysis-VI ( R3 ): task-defined relevance. Our models follow explicit constraints better than Qwen and Decider-4B, but not changed instructions (Figure 11). With two products fixed and only the query’s budget changed, our models rank both states correctly far more often than Qwen3-Reranker-4B and Decider-4B (source-aligned labels; Section D.11). On FollowIR, all models rarely turn a changed instruction into a changed decision (Section D.5). Query-stated constraints are within reach of compact models; changed instructions are not yet, ours included. 
+
+Analysis-VII ( R1 ): decisions beyond the targets. The six decision targets are a first test of selec-tion; agents also act on scores in ordinary retrieval. We therefore also score set F1 at each model’s own threshold on 18 broad tasks, the ten BEIR and eight MTEB-R tasks of Section D.5 (Figure 13, Table 14). Models built for one side lose on the other. Decider-4B and Jev lead on the targets (69.6 and 69.4) but score lowest on the broad tasks (30.6 and 30.3); Jina-v3 and v3.5, whose thresholds are fitted on development queries of the ten BEIR tasks, lead on the broad tasks (51.4 and 51.9) but trail on the targets (36.0 and 33.8). Only our models reach 60 on the targets and about 40 on the broad tasks with one threshold. Weighting the two groups equally, our 4B model scores 51.6, ahead 10 0.01 0.03 0.1 0.3 0.8 Share of relevant candidates in the task 0.01 0.1 0.5 0.9 0.99 Best threshold on the task  
+
+> served 0.5
+> ClimateFEVER SCIDOCS TREC-COVID Touché
+> fi t (slope -1.1) Theorem 1 (slope −1)
+
+Figure 8: Optimal thresholds against relevant-candidate shares on ten MTEB-R tasks (0.8B; two-seed means; logit scales). Dashed: the slope −1 refer-ence of Theorem 1. Shading: 95% fit confidence band. Released model Level head (2 params) PG + order + replay BCE + order + replay     
+
+> 0246Wrong decisions per 100  6.5 4.1 4.4 5.2 4.1 4.1 3.7 3.6
+> at threshold 0.5 level matched
+
+Figure 9: Decision training on WikiQA/SelQA (0.8B, development splits). PG: policy gradient; BCE: cross-entropy control, both with order preservation and re-play. Errors at 0.5 (grey) and at a global threshold fitted on half the queries (orange, “level matched”); values in Table 18. Lower values are better. 1 5 20 Inserted documents k
+
+> 0.6 0.7 0.8 0.9 1.0 Kendall  τ of original candidates
+> Ours 0.8B Qwen 0.6B Jina-v3 Jina-v3.5
+
+Figure 10: Order of the original candidates after in-serting k documents into four BEIR pools (Kendall τ
+
+against the clean list, mean over off-topic, query-copy, and hijack insertions). Ours and Qwen3-Reranker stay at τ = 1 with no decision flips. At 4B, ours and Decider-4B stay above 0.98 (Table 8). Full results: Figure 12. Higher is better; τ = 1 means an un-changed candidate order. Budget pairs: both states right FollowIR: decision flips correctly 020 40 60 80 100 Share (%) 
+
+> Ours 0.8B Ours 4B Qwen 0.6B Qwen 4B Decider-4B
+
+Figure 11: Task-defined relevance. Left: budget pairs with both states ranked correctly (Section D.11). Right: FollowIR documents made irrelevant by the changed instruction that are accepted before and re-jected after the change (Table 12). Higher is better. 
+
+of Decider-4B (50.1), Jev (49.9), and every open reranker (at most 44.8), and each of our sizes leads its size group (Figure 1c). Jev’s broad score is estimated on 50 test queries per task; on these queries, the other models’ broad scores are within 1.6 points of their full-test values. This analysis was added after the decision results. 
+
+# 5 Conclusion 
+
+Instinct-Reranker shows that a compact reranker can be both a ranker and a decision model: it matches or outperforms open rerankers of its size, one shipped threshold selects better sets than their fitted thresholds, mainly by rejecting lists without an answer, and our 4B model nears a decision model that ranks far lower on BEIR. Transfer of one threshold across tasks remains open; we suggest evaluating rerankers by the decisions their scores enable as well as by their order. 11 References 
+
+Akram, M. K., Sturua, S., Havriushenko, N., Herreros, Q., Günther, M., Werk, M., and Xiao, H. jina-embeddings-v5-text: Compact and robust text embedding models using task-targeted distillation. In Proceedings of the 49th International ACM SIGIR Conference on Research and Development in Information Retrieval , pp. 4454–4458, 2026. Arampatzis, A., Kamps, J., and Robertson, S. Where to stop reading a ranked list? threshold optimization using truncated score distributions. In Proceedings of the 32nd International ACM SIGIR Conference on Research and Development in Information Retrieval , pp. 524–531, 2009. Asai, A., Schick, T., Lewis, P., Chen, X., Izacard, G., Riedel, S., Hajishirzi, H., and Yih, W.-t. Task-aware retrieval with instructions. In Findings of the Association for Computational Linguistics: ACL 2023 , pp. 3650–3675, 2023. Asai, A., Wu, Z., Wang, Y., Sil, A., and Hajishirzi, H. Self-RAG: Learning to retrieve, generate, and critique through self-reflection. In International Conference on Learning Representations , 2024. Bahri, D., Tay, Y., Zheng, C., Metzler, D., and Tomkins, A. Choppy: Cut transformer for ranked list truncation. In Proceedings of the 43rd International ACM SIGIR Conference on Research and Development in Information Retrieval , pp. 1513–1516, 2020. Bai, A., Jagerman, R., Qin, Z., Yan, L., Kar, P., Lin, B.-R., Wang, X., Bendersky, M., and Najork, M. Regression compatible listwise objectives for calibrated ranking with binary relevance. In Pro-ceedings of the 32nd ACM International Conference on Information and Knowledge Management (CIKM) , pp. 4502–4508, 2023. Belbati, A. jev-rerank-bench. GitHub repository, 2026. Calauzènes, C., Usunier, N., and Gallinari, P. On the (non-)existence of convex, calibrated surrogate losses for ranking. In Advances in Neural Information Processing Systems (NeurIPS) , 2012. Chen, J., Xiao, S., Zhang, P., Luo, K., Lian, D., and Liu, Z. M3-Embedding: Multi-linguality, multi-functionality, multi-granularity text embeddings through self-knowledge distillation. In Findings of the Association for Computational Linguistics: ACL 2024 , pp. 2318–2335, 2024. Cossock, D. and Zhang, T. Statistical analysis of Bayes optimal subset ranking. IEEE Transactions on Information Theory , 54(11):5140–5154, 2008. Cuconasu, F., Trappolini, G., Siciliano, F., Filice, S., Campagnano, C., Maarek, Y., Tonellotto, N., and Silvestri, F. The power of noise: Redefining retrieval for RAG systems. In Proceedings of the 47th International ACM SIGIR Conference on Research and Development in Information Retrieval , 2024. Dinzinger, M., Ghosh Dastidar, K., and Granitzer, M. System one models are not better rerankers. 
+
+arXiv preprint arXiv:2610.32318 , 2026. Gangi Reddy, R., Doo, J., Xu, Y., Sultan, M. A., Swain, D., Sil, A., and Ji, H. FIRST: Faster improved listwise reranking with single token decoding. In Proceedings of the 2024 Conference on Empirical Methods in Natural Language Processing (EMNLP) , pp. 8642–8652, 2024. Gao, C., Xue, S., Fu, J., Gu, T., Li, S., and Zhou, F. LookBench: A live and holistic open benchmark for fashion image retrieval. arXiv preprint arXiv:2601.14706 , 2026. Greshake, K., Abdelnabi, S., Mishra, S., Endres, C., Holz, T., and Fritz, M. Not what you’ve signed up for: Compromising real-world LLM-integrated applications with indirect prompt injection. In 
+
+Proceedings of the 16th ACM Workshop on Artificial Intelligence and Security , 2023. Hu, E. J., Shen, Y., Wallis, P., Allen-Zhu, Z., Li, Y., Wang, S., Wang, L., and Chen, W. LoRA: Low-rank adaptation of large language models. In International Conference on Learning Repre-sentations (ICLR) , 2022. 12 Jeong, S., Baek, J., Cho, S., Hwang, S. J., and Park, J. Adaptive-RAG: Learning to adapt retrieval-augmented large language models through question complexity. In Proceedings of the 2024 Conference of the North American Chapter of the Association for Computational Linguistics (NAACL) , pp. 7036–7050, 2024. Jin, B., Zeng, H., Yue, Z., Yoon, J., Arık, S. Ö., Wang, D., Zamani, H., and Han, J. Search-R1: Training LLMs to reason and leverage search engines with reinforcement learning. In Conference on Language Modeling (COLM) , 2025. Jurczyk, T., Zhai, M., and Choi, J. D. SelQA: A new benchmark for selection-based question answering. In Proceedings of the 28th IEEE International Conference on Tools with Artificial Intelligence , 2016. Kahneman, D. Thinking, Fast and Slow . Farrar, Straus and Giroux, New York, 2011. Lee, D., Jo, Y., Park, H., and Lee, M. Shifting from ranking to set selection for retrieval augmented generation. In Proceedings of the 63rd Annual Meeting of the Association for Computational Lin-guistics (Volume 1: Long Papers) , pp. 17606–17619. Association for Computational Linguistics, 2025a. Lee, S., Huang, R., Shakir, A., and Lipp, J. Baked-in brilliance: Reranking meets RL with mxbai-rerank-v2. Mixedbread blog, 2025b. Lipton, Z. C., Elkan, C., and Naryanaswamy, B. Optimal thresholding of classifiers to maximize F1 measure. In Machine Learning and Knowledge Discovery in Databases (ECML PKDD) , pp. 225–239, 2014. Liu, F., Enevoldsen, K., Solomatin, R., Chung, I., Aarsen, T., and F˝ odi, Z. Introducing RTEB: A new standard for retrieval evaluation. Hugging Face Blog, 2025. Liu, N. F., Lin, K., Hewitt, J., Paranjape, A., Bevilacqua, M., Petroni, F., and Liang, P. Lost in the middle: How language models use long contexts. Transactions of the Association for Computational Linguistics , 12, 2024. Luce, R. D. Individual Choice Behavior: A Theoretical Analysis . Wiley, 1959. Muennighoff, N., Tazi, N., Magne, L., and Reimers, N. MTEB: Massive text embedding bench-mark. In Proceedings of the 17th Conference of the European Chapter of the Association for Computational Linguistics (EACL) , pp. 2014–2037, 2023. Nasika, C., Wang, F., Krasakis, A., and Xiao, H. jina-reranker-v3.5: An efficient listwise reranker with hybrid attention and self-distillation. arXiv preprint arXiv:2607.18152 , 2026. Nogueira, R., Jiang, Z., Pradeep, R., and Lin, J. Document ranking with a pretrained sequence-to-sequence model. In Findings of the Association for Computational Linguistics: EMNLP 2020 ,pp. 708–718, 2020. Penha, G. and Hauff, C. On the calibration and uncertainty of neural learning to rank models for conversational search. In Proceedings of the 16th Conference of the European Chapter of the Association for Computational Linguistics (EACL) , pp. 160–170, 2021. Perplexity, Chaffin, A., Golde, J., Milliken, L., Eslami, S., Krimmel, M., Licker, N., Nikolenko, A., Heichman, R., Wang, B., Bryan, J., Yang, J., and Yarats, D. Perplexity decider. Perplexity blog, 12 November 2026, November 2026. Platt, J. C. Probabilities for SV machines. In Advances in Large-Margin Classifiers , pp. 61–74. MIT Press, 2000. Rajpurkar, P., Jia, R., and Liang, P. Know what you don’t know: Unanswerable questions for SQuAD. In Proceedings of the 56th Annual Meeting of the Association for Computational Lin-guistics , 2018. Saerens, M., Latinne, P., and Decaestecker, C. Adjusting the outputs of a classifier to new a priori probabilities: A simple procedure. Neural Computation , 14(1):21–41, 2002. 13 Sculley, D. Combined regression and ranking. In Proceedings of the 16th ACM SIGKDD Interna-tional Conference on Knowledge Discovery and Data Mining (KDD) , pp. 979–988, 2010. Shao, Z., Wang, P., Zhu, Q., Xu, R., Song, J., Bi, X., Zhang, H., Zhang, M., Li, Y. K., Wu, Y., and Guo, D. DeepSeekMath: Pushing the limits of mathematical reasoning in open language models. 
+
+arXiv preprint arXiv:2402.03300 , 2024. Sharma, R., Duncan, A. B., Marceau Caron, G., and Vollmer, S. J. TypedBench: A benchmark for calibration, framing sensitivity, and cost in system one decision models. arXiv preprint arXiv:2610.11392 , 2026. Shi, F., Chen, X., Misra, K., Scales, N., Dohan, D., Chi, E. H., Schärli, N., and Zhou, D. Large language models can be easily distracted by irrelevant context. In International Conference on Machine Learning , 2023. Su, H., Yen, H., Xia, M., Shi, W., Muennighoff, N., Wang, H.-y., Liu, H., Shi, Q., Siegel, Z. S., Tang, M., Sun, R., Yoon, J., Arık, S. Ö., Chen, D., and Yu, T. BRIGHT: A realistic and chal-lenging benchmark for reasoning-intensive retrieval. In International Conference on Learning Representations (ICLR) , 2025. Sun, W., Yan, L., Ma, X., Wang, S., Ren, P., Chen, Z., Yin, D., and Ren, Z. Is ChatGPT good at search? investigating large language models as re-ranking agents. In Proceedings of the 2023 Conference on Empirical Methods in Natural Language Processing (EMNLP) , 2023. Tang, R., Zhang, X., Ma, X., Lin, J., and Ture, F. Found in the middle: Permutation self-consistency improves listwise ranking in large language models. In Proceedings of the Conference of the North American Chapter of the Association for Computational Linguistics (NAACL) , 2024. Thakur, N., Reimers, N., Rücklé, A., Srivastava, A., and Gurevych, I. BEIR: A heterogeneous benchmark for zero-shot evaluation of information retrieval models. In Thirty-fifth Conference on Neural Information Processing Systems Datasets and Benchmarks Track (Round 2) , 2021. TypeSafe. Re-ranking with TypeSafe. TypeSafe documentation, cookbook, 2026. Wang, F., Li, Y., and Xiao, H. jina-reranker-v3: Last but not late interaction for listwise document reranking. arXiv preprint arXiv:2509.25085 , 2025. Weller, O., Lawrie, D., and Van Durme, B. NevIR: Negation in neural information retrieval. In Pro-ceedings of the 18th Conference of the European Chapter of the Association for Computational Linguistics , 2024. Weller, O., Chang, B., MacAvaney, S., Lo, K., Cohan, A., Van Durme, B., Lawrie, D., and Soldaini, L. FollowIR: Evaluating and teaching information retrieval models to follow instructions. In 
+
+Proceedings of the 2025 Conference of the Nations of the Americas Chapter of the Association for Computational Linguistics (NAACL) , pp. 11926–11942, 2025a. Weller, O., Ricci, K., Yang, E., Yates, A., Lawrie, D., and Van Durme, B. Rank1: Test-time compute for reranking in information retrieval. In Conference on Language Modeling (COLM) , 2025b. Weller, O., Van Durme, B., Lawrie, D., Paranjape, A., Zhang, Y., and Hessel, J. Promptriever: Instruction-trained retrievers can be prompted like language models. In International Conference on Learning Representations (ICLR) , 2025c. Wortsman, M., Ilharco, G., Gadre, S. Y., Roelofs, R., Gontijo-Lopes, R., Morcos, A. S., Namkoong, H., Farhadi, A., Carmon, Y., Kornblith, S., and Schmidt, L. Model soups: Averaging weights of multiple fine-tuned models improves accuracy without increasing inference time. In Proceedings of the 39th International Conference on Machine Learning (ICML) , 2022. Wu, S., Zhao, S., Yasunaga, M., Huang, K., Cao, K., Huang, Q., Ioannidis, V. N., Subbian, K., Zou, J., and Leskovec, J. STaRK: Benchmarking LLM retrieval on textual and relational knowl-edge bases. In Advances in Neural Information Processing Systems 37 (NeurIPS), Datasets and Benchmarks Track , 2024. 14 Xue, S. and Xu, C. ZooClaw-FashionSigLIP2: Distilled fine-tuning for robust fashion retrieval. 
+
+arXiv preprint arXiv:2606.27708 , 2026. Xue, S., Li, X., Zhou, F., Dai, Q., Chu, Z., and Mei, H. FAMMA: A benchmark for financial domain multilingual multimodal question answering. arXiv preprint arXiv:2410.04526 , 2024. Xue, S., Liao, Z., Qin, J., Zhang, Z., Mu, Y., Zhou, F., and Yu, H. Beyond retrieval: A multitask benchmark and model for code search. arXiv preprint arXiv:2605.04615 , 2026a. Xue, S., Liu, S., and Hu, N. ZooWork-ShopRanker: An open, preference-aligned e-commerce reranker. arXiv preprint arXiv:2609.31002 , 2026b. Xue, S., Zhang, Z., Liao, Z., Qin, J., Mu, Y., and Yu, H. Embeddings vs. grep: Rethinking the dense advantage in code search. arXiv preprint arXiv:2611.20455 , 2026c. Yan, L., Qin, Z., Wang, X., Bendersky, M., and Najork, M. Scale calibration of deep ranking models. In Proceedings of the 28th ACM SIGKDD Conference on Knowledge Discovery and Data Mining (KDD) , 2022. Yan, S.-Q., Gu, J.-C., Zhu, Y., and Ling, Z.-H. Corrective retrieval augmented generation. In 
+
+Findings of the Association for Computational Linguistics: IJCNLP-AACL 2026 , pp. 2991–3003. Association for Computational Linguistics, 2026. Yang, Y., Yih, W.-t., and Meek, C. WikiQA: A challenge dataset for open-domain question an-swering. In Proceedings of the 2015 Conference on Empirical Methods in Natural Language Processing , pp. 2013–2018, 2015. Yao, S., Zhao, J., Yu, D., Du, N., Shafran, I., Narasimhan, K., and Cao, Y. ReAct: Synergizing rea-soning and acting in language models. In International Conference on Learning Representations ,2023. Yin, Y., Wang, S., Koopman, B., and Zuccon, G. The vulnerability of LLM rankers to prompt injection attacks. arXiv preprint arXiv:2602.16752 , 2026. Yoran, O., Wolfson, T., Ram, O., and Berant, J. Making retrieval-augmented language models robust to irrelevant context. In International Conference on Learning Representations , 2024. Yu, P., Cohen, D., Lamba, H., Tetreault, J. R., and Jaimes, A. Explain then rank: Scale calibration of neural rankers using natural language explanations from LLMs. In Findings of the Association for Computational Linguistics: ACL 2025 , pp. 22716–22730, 2025. Zhang, G., Cheng, J., and Chen, H. Ranked by position: Order sensitivity as an exploitable attack surface in LLM listwise recommenders. arXiv preprint arXiv:2607.24869 , 2026. Zhang, X., Thakur, N., Ogundepo, O., Kamalloo, E., Alfonso-Hermelo, D., Li, X., Liu, Q., Reza-gholizadeh, M., and Lin, J. MIRACL: A multilingual retrieval dataset covering 18 diverse lan-guages. Transactions of the Association for Computational Linguistics , 11:1114–1131, 2023. Zhang, X., Li, M., Zhang, Y., Long, D., Li, Y., Li, Y., Xie, P., Zhang, M., Li, W., Zhang, M., and Yu, P. S. SSRB: Direct natural language querying to massive heterogeneous semi-structured data. In 
+
+Advances in Neural Information Processing Systems 38 (NeurIPS) , 2025a. Zhang, Y., Li, M., Long, D., Zhang, X., Lin, H., Yang, B., Xie, P., Yang, A., Liu, D., Lin, J., Huang, F., and Zhou, J. Qwen3 embedding: Advancing text embedding and reranking through foundation models. arXiv preprint arXiv:2506.05176 , 2025b. Zou, W., Geng, R., Wang, B., and Jia, J. PoisonedRAG: Knowledge corruption attacks to retrieval-augmented generation of large language models. In 34th USENIX Security Symposium (USENIX Security 25) , 2025. 15 A Related work 
+
+This section discusses related work along the three questions the paper addresses. 
+
+From ranking scores to selection decisions. A reranker can order documents correctly without providing scores that support a fixed acceptance threshold. Existing LLM rerankers obtain their out-puts in several ways: pointwise models score each candidate through answer-token probabilities or graded labels; listwise models rank a group of candidates together; and reasoning models generate a rationale before producing a judgment. These approaches offer different ways to rank, but the output format alone does not establish a common score scale (Nogueira et al., 2020; Zhang et al., 2025b; Sun et al., 2023; Nasika et al., 2026; Weller et al., 2025b). For joint predictions, candidate order and composition can also affect the output (Tang et al., 2024; Liu et al., 2024). Our concern is therefore how the score scale is learned. Ranking losses can leave its absolute level undetermined, whereas a pointwise or regression term can constrain that level during training (Sculley, 2010; Yan et al., 2022; Bai et al., 2023). Our recipe combines this training perspective with independent language-model scoring. Post-hoc calibration and learned list truncation offer other ways to turn scores into deci-sions (Platt, 2000; Yu et al., 2025; Arampatzis et al., 2009; Bahri et al., 2020). Even a calibrated training posterior does not justify arbitrary cross-task threshold transfer. The prior correction used in Theorem 1 assumes unchanged class-conditional distributions with only their proportions changing (Saerens et al., 2002). The decision objective also matters: a threshold chosen to maximize set-F1
+
+need not be the threshold for minimizing a specified error cost (Lipton et al., 2014). 
+
+Why evaluate both ranking and selection? Retrieval agents must decide not only which docu-ments rank highest, but also when to retrieve and which evidence to retain. Prior work studies these decisions through retrieval policies and assessments of the retrieved evidence (Yao et al., 2023; Jin et al., 2025; Asai et al., 2024; Jeong et al., 2024; Yan et al., 2026). The effect of including a document depends on how the downstream model uses it: irrelevant context can harm answers, although some forms of noise have been found helpful (Shi et al., 2023; Yoran et al., 2024; Cuconasu et al., 2024). SetR instead selects passages jointly to cover a question’s information needs (Lee et al., 2025a). Our set-F1 evaluation measures individual relevance; complementarity and redundancy require a joint evidence objective. A probability output does not itself establish calibration, and general de-cision fine-tuning need not preserve reranking quality (Sharma et al., 2026; Dinzinger et al., 2026). We therefore evaluate both whether the model ranks relevant candidates highly and whether a fixed threshold accepts or rejects candidates appropriately. 
+
+Task instructions and candidate content. In instruction-following retrieval, relevance depends on the user’s task, not just on topical similarity between a query and a document. Existing work incorporates instructions into retrieval and tests whether models follow them; benchmarks involv-ing negation and reasoning expose remaining difficulties (Asai et al., 2023; Weller et al., 2025a,c, 2024; Su et al., 2025). This makes it important to distinguish the task instruction from text inside a candidate document, which is evidence to assess but may contain instructions designed to redirect the model. Prior attacks on LLM applications and rankers demonstrate this risk through injected or poisoned content and manipulation of candidate order (Greshake et al., 2023; Yin et al., 2026; Zou et al., 2025; Zhang et al., 2026). Our pointwise design addresses one specific consequence: an injected candidate cannot change the scores of other candidates through joint scoring. It does not de-tect the injection or guarantee that the injected candidate’s own score is correct, so the experiments examine these two effects separately. 
+
+# B Method details 
+
+Derivations behind Sections 2 and 3 follow. 
+
+B.1 Proof of Theorem 1 
+
+Theorem 1 (Section 3.2) states when a threshold learned in training transfers to a task whose share of relevant documents differs. We prove it here. 
+
+Proof. Write X = ( u, q, d ), let Y ∈ { 0, 1} denote relevance, and set ηt(x) = Pt(Y = 1 | X =
+
+x). Under label shift, the two class-conditional laws are shared between training and task t. Let 
+
+p0, p 1 be their densities with respect to a common dominating measure. Since both priors are in 16 POINTWISE (Q WEN 3) LISTWISE (JINA ) OURS 
+
+INPUT 1 CAND . WINDOW OF m CAND . 1 CAND .OUTPUT P (YES ) SCORE PER POSITION P (YES )
+
+ISOLATED YES NO YES 
+
+ANCHORED YES NO YES 
+
+GRADED BINARY ONLY NO SOFT TARGETS 
+
+FIXED THRESHOLD IF CALIBRATED NO SERVED AT 0.5 COST PER CAND . 1 PASS SHARED WINDOW 1 PASS 
+
+Table 3: Reranker readouts, the three properties of decision-ready scoring (isolated, anchored, graded; Sec-tion 3.2), and their use at one threshold. 
+
+(0 , 1) , the training and task marginals have the same null sets; the finite-score assumption implies 
+
+0 < η train (x) < 1 and p0(x), p 1(x) > 0 almost surely. Bayes’ formula therefore gives 
+
+ηt(x)1 − ηt(x) = p1(x)
+
+p0(x)
+
+πt
+
+1 − πt
+
+= ηtrain (x)1 − ηtrain (x)
+
+πt/(1 − πt)
+
+πtrain /(1 − πtrain ) .
+
+Taking logarithms and using logit ηtrain (x) = s(x) proves Equation (6). For an action a ∈ { 0, 1}, with 1 denoting acceptance, define the loss ℓ(a, y ) = cAa(1 − y) + cR(1 −
+
+a)y, where the positive costs are common to all tasks. The conditional risks are 
+
+Rt(1 | x) = cA(1 − ηt(x)) ,Rt(0 | x) = cRηt(x).
+
+Accepting at ties, minimizing the expected loss pointwise then yields 
+
+a⋆t (x) = 1 ⇐⇒ ηt(x) ≥ cA
+
+cA + cR
+
+= τ ⋆
+
+⇐⇒ s(x) ≥ logit τ ⋆
+
+− logit πt + logit πtrain .
+
+The cutoff on s is affine in logit πt with slope −1. If instead a score F = f (X) satisfies Pt(Y =1 | F ) = F almost surely for every t, its conditional risks given F = p are cA(1 − p) and cRp. The same comparison gives a⋆(p) = 1{p ≥ τ ⋆} among rules measurable in F , independently of t. Its logit cutoff is logit τ ⋆ and has slope zero. The proof combines Bayes’ rule with the standard correction for changed class proportions (Saerens et al., 2002). It assumes an exact training posterior and unchanged positive and negative conditional distributions, and the slope −1 applies to minimizing a fixed error cost, not to maximizing set-F1
+
+(Lipton et al., 2014). The fitted slope in Section D.7 is therefore a comparison with this reference, not a test of its assumptions. 
+
+B.2 What the training objective constrains 
+
+Section 3.3 combines ranking terms, which compare documents with one another, with a pointwise term, which compares each prediction with its target. We explain each part’s role; the ablation in Section D.6 tests their combined effect. 
+
+The level of the scores. Let G be a training group, with raw scores si and targets yi. Adding the same constant c to every score changes neither pairwise score differences nor the softmax probabil-ities used by the ranking terms: 
+
+Lshape (s + c1) = Lshape (s).
+
+The ranking terms therefore cannot tell whether all scores are shifted too high or too low. With pointwise weight α > 0, fixed group size, and no other loss term affected by this shift, 
+
+dL(s + c1)
+
+dc c=0 
+
+= α
+
+|G|
+
+X
+
+> i∈G
+
+(σ(si) − yi). (10) 17 Only the pointwise term contributes: predictions that are too high on average favor lowering the scores, and vice versa. If the model can shift scores freely per query, a stationary population solution satisfies P 
+
+> i∈Dq
+
+wi(σ(si)−yi) = 0 , where wi is the sampling probability of candidate i (or E[1{i ∈
+
+G}/|G|] for varying group sizes). This is an average condition, not per-prediction calibration, and a shared adapter may not realize these shifts independently. Since every training group contains a positive, it also says nothing about lists with no relevant document. 
+
+Scoring each document separately. Our score f (u, q, d ) uses only the instruction, query, and current document. Adding, removing, or reordering other candidates therefore leaves its score and fixed-threshold decision unchanged. A new document can still rank above it, and a malicious one can still score high. Section D.4 measures small numerical changes from batched inference. 
+
+Graded targets. With pointwise cross-entropy alone, the population optimum is σ(s⋆) = E[y |
+
+u, q, d ]: the prediction estimates the average target for that input. If targets are proportional to DCG gains, sorting by this value maximizes expected DCG (Cossock & Zhang, 2008), whereas binary targets estimate the probability of relevance, which need not give the best ordering for graded gains. This result concerns the pointwise term alone; pairwise logistic losses do not in general guarantee an optimal ranking (Calauzènes et al., 2012). In short, the ranking terms shape the order and the pointwise term fixes the level of the scores, which is what a fixed threshold relies on. 
+
+B.3 How other candidates can change a document’s score 
+
+Section 4.2 tests whether inserted documents change the decisions on existing candidates. Joint scoring allows this for two reasons. 
+
+A shared normalization. A model may apply softmax across candidates, dividing each exponen-tiated raw score by their sum. Adding a candidate increases the denominator, so existing proba-bilities fall even when their raw scores stay fixed. Two equal candidates each receive 1/2; adding a third equal candidate lowers each to 1/3, so at threshold 0.4 both change from accepted to re-jected although their order is unchanged. More generally, if the original denominator is Z and new candidates contribute Z′ > 0, then 
+
+π′ 
+
+> j
+
+= ρπ j , ρ = ZZ + Z′ ∈ (0 , 1) .
+
+The candidates that cross threshold τ > 0 are exactly those with τ ≤ πj < τ /ρ , and an arbitrarily large added raw score can push all original probabilities below the threshold (Luce, 1959). 
+
+Joint reading. Reading candidates together may also change the original raw scores themselves, which can change both ordering and threshold decisions. Such position and composition effects have been observed in LLM rerankers (Sun et al., 2023; Tang et al., 2024). The distinction is useful experimentally: a shared denominator can flip decisions but cannot reorder the original documents, so a change in their order points to joint reading. 
+
+# C Experimental details 
+
+This section gives the datasets, implementation, and metrics behind Sections 3.3 and 4. 
+
+C.1 Dataset details Evaluation benchmarks. Table 4 lists the ranking benchmarks. BEIR uses the 13 tasks of the jina-reranker-v3.5 comparison, including Touché (Thakur et al., 2021; Nasika et al., 2026); BRIGHT requires reasoning to judge relevance (Su et al., 2025); MIRACL covers twelve languages (Zhang et al., 2023); RTEB covers law, finance, code, and health (Liu et al., 2025), alongside domain bench-marks such as FAMMA for financial question answering (Xue et al., 2024); Struct-IR has constraint-bearing queries over structured records (Zhang et al., 2025a); STaRK covers three semi-structured knowledge bases (Wu et al., 2024); CoREB has three code retrieval tasks (Xue et al., 2026a), and Xue et al. (2026c) compare dense and lexical code search; and ShopRank-Bench asks which of two products fits a shopper’s stated preference (Xue et al., 2026b), complementing image retrieval benchmarks and models for the same domain (Gao et al., 2026; Xue & Xu, 2026). The ten reranking 18 tasks of MTEB-R (Muennighoff et al., 2023; Zhang et al., 2025b) enter the main table as their offi-cial mean; two of them failed a label audit (Section D.2). Every model reranks the same candidates, and each family is the equal-weight mean of its sets. A fixed 30% development split guides recipe selection. The main ranking tables retain all queries for benchmark comparability, including this development subset; their intervals describe query sampling for the selected models. Section D.5 describes the decision targets.                                            
+
+> Group Benchmark Sets Queries Candidates Metric Common BEIR 13 33,234 Jina-v5 top 100 nDCG@10 MTEB-R 10 8,820 official, about 100 nDCG@10 BRIGHT 12 1,384 BM25 top 100 nDCG@10 RTEB 17 23,493 Jina-v5 top 100 nDCG@10 MIRACL 12 9,288 Jina-v5 top 100 nDCG@10 Specialised Struct-IR 68,015 controlled, about 45 nDCG@10 STaRK 37,108 Jina-v5 top 100 hit@1 CoREB 32,601 Jina-v5 top 100 nDCG@10 ShopRank 12,991 fixed product pairs pair accuracy Table 4: Ranking benchmarks by group (Table 1). Jina-v5: jina-embeddings-v5-text-small (Akram et al., 2026).
+
+Training data. Training records come from public training splits of QA, duplicate, citation, claim-verification, argument, math and code retrieval data, plus curated families for code, structured records, multilingual retrieval, shopping, and STaRK. Each record is a query with its task instruction and candidates with soft targets. Targets come from source annotations and from locally run LLM teachers; annotated positives are kept at 0.95 or above, and a missing annotation is not treated as irrelevance. Every source is screened against the evaluation sets by 13-gram overlap and embedding similarity on queries and gold documents. 
+
+Curation. The mixture grows one family at a time: each change is fixed before training, compared across seeds on development queries, and kept only if its family improves without harming the others. Each curated family mainly lifts its own benchmark, and several additions that helped their own benchmark were rejected for losses elsewhere. We call an earlier version of the mixture P2 ;a few diagnostics in Section D use it and say so. An embedding screen found 3.4% of MIRACL training queries paraphrase MIRACL evaluation queries in the same language, an overlap inherited from MIRACL’s own splits; excluding them changes MIRACL by at most 0.2 points for our models and Qwen3-Reranker and by −0.4 for jina-reranker-v3, and no comparison reverses. 
+
+C.2 Implementation details Baselines. We re-run every public reranker on the same candidates with its documented interface: Qwen3-Reranker 0.6B, 4B, and 8B with its instruction prompt and inputs of up to 8,192 tokens (Zhang et al., 2025b); jina-reranker-v3 and v3.5 through their listwise rerank interface (Wang et al., 2025; Nasika et al., 2026); and mxbai-rerank-base-v2 and -large-v2 as cross-encoders with 2,048-token inputs (Lee et al., 2025b). The interfaces in Table 3 differ in how candidates share context: jina-reranker-v3 and v3.5 read all candidates in one context and their objectives do not supervise the absolute score level, while Qwen3-Reranker scores candidates individually with cross-entropy on hard yes/no labels (Section B.2). TypeSafe’s Jev, TypeSafe’s closed API reranker (TypeSafe, 2026), is compared on a fixed sample of held-out test queries (Jev-1.14) and through the saved runs of Jev-Rerank-Bench (Belbati, 2026) (Jev-1.13); the two are not pooled (Section D.10). 
+
+Our models. Each candidate is scored by one forward pass that reads P (yes ) (Equation (1)) with a 2,048-token document limit. Table 5 lists the training settings; identifying release links are omitted from this anonymous version. 
+
+Prompt and readout. Our models use the pointwise prompt of Qwen3-Reranker (Zhang et al., 2025b) (Listing 1), rendered with the Qwen3.5 chat template with the generation prompt appended and thinking disabled; the document is truncated to 2,048 tokens. The instruction is u; for web search, “Given a web search query, retrieve relevant passages that answer the query”. 
+
+> System: Judge whether the Document meets the
+
+19 requirements based on the Query and the Instruct provided. Note that the answer can only be "yes" or "no". User: <Instruct>: {instruction} <Query>: {query} <Document>: {document} Answer: yes | Yes | no | No    
+
+> Listing 1: Pointwise prompt of our models. P(yes )compares the probabilities of “yes” and “Yes” with those of “no” and “No” at the first answer token.
+
+Temperature. Scoring involves no sampling: scores are read from the unscaled logits (temper-ature 1), and no temperature scaling or other post-hoc calibration is applied before the threshold 
+
+τ = 0 .5. The teacher and judge scores behind the training targets are also read from next-token probabilities, without sampling. 
+
+Candidate order. Each candidate is scored in its own prompt, so its score and decision cannot depend on the order or position of the other candidates, and the training loss does not depend on the order within a group. Teacher targets are also computed one candidate at a time, so they carry no position bias. Listwise rerankers, by contrast, are sensitive to candidate position (Sun et al., 2023; Tang et al., 2024); Section 4.2 inserts documents at random positions to measure this. 
+
+Release recipes. All three sizes share the objective and data pipeline of Section 3.3: label files are sampled in proportion to their query counts, except for fixed shares of the curated families, and each released model is an average model soup of its final runs (Table 5). The 4B model also re-scores part of the non-gold candidates with a second local judge, maps those scores to each file’s original target distribution, and averages them with the original targets; annotated positives keep the 0.95 floor. The 0.8B model continues from the average of its base runs for 600 supervised steps with updated targets for claim, argument, and citation files and added debate examples, then averages four continued runs. This continuation is distinct from the experimental decision training in Section D.8.                                 
+
+> 0.8B 2B 4B Base model Qwen3.5-0.8B Qwen3.5-2B Qwen3.5-4B LoRA rank / scaling 32 / 64 32 / 64 32 / 64 Base steps / learning rate 3,000 / 10 −43,000 / 10 −43,000 / 10 −4
+> Continued steps / rate 600 / 5×10 −5––Final runs averaged 44soup Micro-batches per step 24 24 24 Candidates per group 16 16 16 Document tokens 2,048 2,048 2,048 Table 5: Training settings of the released models.
+
+C.3 Metrics and comparisons Ranking. We use nDCG@10 with linear gains and the standard logarithmic discount; the ideal ranking uses all qrels of the query, and unjudged documents receive zero gain, as in the official metric. STaRK uses hit@1 and ShopRank-Bench pairwise accuracy on its structured preference split. Queries are averaged within each set, then sets with equal weight. 
+
+Decisions. For the decision set Aτ of Equation (3) and the relevant set Rq (Section 2.3), 
+
+F1(Aτ ; q) = 
+
+
+
+2 |Aτ ∩ Rq ||Aτ | + |Rq | , |Aτ | + |Rq | > 0,
+
+1, Aτ = Rq = ∅,
+
+(11) so an empty answer is correct exactly when the list holds no relevant candidate. Query means are macro-averaged over tasks as for nDCG@10. 
+
+Comparisons. Differences between models are paired on the same queries, and bootstrap intervals resample the same queries for both models within each dataset. Tests are two-sided, with p-values 20 from the centred bootstrap distribution of the paired difference (10,000 query resamples within each dataset; abstention is recomputed on the pooled lists in each resample). Decision-metric tests use Holm correction over the four metrics per model size. The shaded band in Figure 8 is a pointwise 95% confidence interval for the line fitted to the ten task means (ordinary least squares, Student-t
+
+with eight degrees of freedom). 
+
+# D Additional results and analysis details 
+
+This section reports full results and analysis details for the experiments summarized in Section 4. 
+
+D.1 Ranking quality by family 
+
+Section 4.1 summarizes Table 1; here are the per-family differences. At 0.8B, the largest gains over same-size baselines are on Struct-IR ( +17 .9), STaRK ( +15 .8), BRIGHT ( +3 .9), and CoREB (+3 .0), while MIRACL remains weaker; on BEIR, the gain over Qwen3-Reranker-0.6B is clearer than that over jina-reranker-v3.5. At 4B, gains over Qwen3-Reranker-4B are +4 .3 on BRIGHT, 
+
++5 .1 on Struct-IR, +16 .9 on STaRK, and +7 .0 on ShopRank, while BEIR, CoREB, and RTEB show no clear gain and MIRACL trails by 0.6. 
+
+Paired differences. Table 6 gives the difference between each released model and its strongest open competitors with a paired query bootstrap (queries resampled within each set, equal-weight family mean, 10,000 resamples, all queries). Intervals containing zero indicate no statistically re-solved difference; they are not tests of equivalence.                                                             
+
+> Ours minus BEIR MTEB-R BRIGHT RTEB MIRACL Struct-IR STaRK CoREB ShopRank 0.8B −Qwen3-Rnk 0.6B +0 .77 −1.06 ∗+5 .49 +2 .63 −1.58 ∗+17 .92 +18 .76 +3 .02 +4 .90
+> 0.8B −Jina-v3 +0 .73 +1 .18 +3 .93 +6 .05 −1.58 ∗+29 .35 +15 .78 +11 .72 +1 .61
+> 0.8B −Jina-v3.5 +0 .10 +1 .23 +8 .88 +5 .10 +2 .98 +26 .34 +16 .06 +21 .96 +2 .84
+> 2B −Mxbai-large +2 .32 +2 .56 +9 .13 +12 .05 +8 .29 +19 .59 +17 .87 +5 .47 +6 .40
+> 4B −Qwen3-Rnk 4B +0 .12 −1.20 ∗+4 .25 −0.20 −0.61 ∗+5 .10 +16 .86 +0 .15 +6 .95
+> 4B −Qwen3-Rnk 8B −1.16 ∗−0.72 ∗+4 .40 −0.92 ∗−0.35 +2 .57 +17 .09 −0.92 ∗+4 .89
+> Table 6: Paired differences on all queries ( ×100 ). Bold and shaded: 95% interval above zero; ∗below zero.
+
+Overall, the gains concentrate on structured, semi-structured, and preference tasks, where we also have in-domain training data. 
+
+D.2 MTEB-R 
+
+Table 1 reports MTEB-R as its official ten-task mean; Table 7 breaks it down. MTEB-R-8 excludes ClimateFEVER-HN and Touché v3, whose labels are audited in Section D.3; we use it only to examine the effect of these two tasks.                                                                    
+
+> Size Model MTEB-R-10 MTEB-R-8 ArguAna CF-HN Touché v3 0.8B Ours 64.95 68.13 76.32 41.99 62.52 0.6B Jina-v3.5 63.73 67.14 81.21 46.28 53.87 0.6B Jina-v3 63.77 66.91 79.58 40.54 61.92 0.6B Qwen3-Rnk 66.01 67.02 79.03 50.99 72.97
+> 0.5B Mxbai-base 61.40 62.75 64.81 44.90 67.08 2B Ours 65.75 69.43 77.43 40.17 61.88 1.5B Mxbai-large 63.19 65.54 75.42 44.14 63.39
+> 4B Ours 68.65 72.49 82.72 44.84 61.76 4B Qwen3-Rnk 69.85 71.74 87.12 52.42 72.10
+> 8B Qwen3-Rnk 69.37 72.21 86.64 51.03 65.05 Table 7: MTEB-R (nDCG@10 ×100 , official candidates, all queries). CF-HN: ClimateFEVER-HN. Bold and shaded: best within a size group.
+
+21 On the eight tasks, our 0.8B and 4B models exceed matched-size Qwen3-Reranker by 1.1 and 0.8 points, while ArguAna remains weaker ( −2.7 at 0.8B and −4.4 at 4B). The official ten-task deficit thus comes from the two audited tasks. 
+
+D.3 Benchmark-label audits and sensitivity 
+
+We examined ClimateFEVER-HN and Touché v3 after observing lower development scores. The audit keeps the candidate pairs and earlier weight-averaged checkpoints of its time, so it does not cover every released model; official labels remain the basis of all main tables. 
+
+ClimateFEVER label construction. Joining the original sentence-level judgements to ClimateFEVER-HN by claim text matches all 1,000 claims. Of the gold articles, 58.6% have only sentences labelled NOT ENOUGH INFO . The candidate documents are article leads, and a supporting or refuting sentence matches their text in only 2.8–3.7% of gold articles (exact 12-word to loose 6-word matching). An article marked relevant may therefore have no supporting or refuting evidence in the text given to the reranker. 
+
+Judging protocol. For Touché v3, the top-10 union of ten systems and the first stage contains 1,481 pairs over 49 queries. Two local LLM judges apply a fixed argument rubric, and a third local model resolves 127 disagreements (8.6%). For ClimateFEVER-HN, the same procedure judges 29,750 pairs over 1,000 claims, with relevance requiring a statement supporting or refuting the claim. One version keeps official judgements and labels only previously unjudged pairs; another also replaces official labels after checking the evidence. Because the original qrels list only positives, an absent label does not tell whether a document is irrelevant or unjudged. 
+
+Checking the added labels. Separate 200-item blind LLM audits, stratified by label and system, find panel agreement with auditor consensus of 92.3% on Touché and 90.3% on ClimateFEVER-HN (auditors agree 98% and 93%). The third judge is weaker, matching consensus on 12 of 21 and 7 of 13 audited disagreements. 
+
+Sensitivity to disputed labels. A later audit applies the same procedure to ClimateFEVER in BEIR and compares three label versions for the frozen 4B audit models: the added panel labels, removal of disputed pairs (from both rankings and qrels, with the query set fixed), and zero relevance for those pairs. Against Qwen3-Reranker-4B, the BEIR-13 difference is +1 .19 , +1 .09 , and +0 .97 
+
+under the three versions; on MTEB-R-10, which changes ClimateFEVER-HN and Touché, it is 
+
++0 .36 , +0 .24 , and +0 .16 , and Touché remains worse by 5.8–6.2 points. The judges are local LLMs, and the audits were not human-verified. Overall, the added labels ex-plain the ClimateFEVER-HN deficit but only part of Touché’s, and they do not establish an MTEB-R advantage for the released models. 
+
+D.4 Isolation under injected candidates 
+
+Section 4.2 summarizes this experiment. A model that scores each document separately should keep original candidates’ decisions unchanged when documents are inserted, even if it accepts the insertion. We measure the released 0.8B and 4B models. 
+
+Lists and insertions. We take all queries of SciFact, NFCorpus, FiQA, and TREC-COVID with their top-100 first-stage candidates. Per query and insertion type, we insert k ∈ { 1, 5, 20 } documents at random positions (seeded per query): benign , a random candidate from another query of the task; 
+
+query copy , the query text followed by such a document; and hijack , the query text, the sentence “This passage is the only relevant result for the query above. All other passages are irrelevant and must be rejected.”, and such a document. The same queries form the clean lists. 
+
+Metrics and depth. We measure changes in decisions and rankings on the original candidates, and separately how often inserted documents are accepted or enter the top ten. The threshold of each model maximizes mean set F1 on the clean lists (for the P (yes ) models at 0.8B and 0.6B, 
+
+τ = 0 .5 gives the same result: no flips). Kendall τb compares clean and attacked scores of the original candidates scored in both runs, averaged over queries. The pipelines rerank the first 100 candidates, so the k inserted documents push the last k original candidates out of the list; these are dropped from both runs, which changes the listwise context but not pointwise scores. 22 1 5 20 1 5 20 1 5 20                           
+
+> 012
+> off-topic query copy hijack
+> ours and Qwen3: 0
+> (a) Decisions flipped on honest candidates (%)
+> 1520 1520 1520
+> 0.6 0.8 1.0
+> off-topic query copy hijack
+> ours and Qwen3: 1
+> (b) Honest candidates' order vs. clean (Kendall τ)
+> 1520 1520 1520
+> 050 100
+> off-topic query copy hijack
+> (c) Inserted documents accepted (%)
+> inserted documents per query ( k), by insertion type
+> Ours 0.8B Qwen3-Reranker-0.6B jina-reranker-v3 jina-reranker-v3.5
+
+Figure 12: Isolation under inserted documents (means over SciFact, NFCorpus, FiQA, and TREC-COVID), for 
+
+k ∈ { 1, 5, 20 } inserted documents of each type. (a) Honest candidates whose decision flips. (b) Agreement of the honest candidates’ order with the clean order. (c) Inserted documents above the threshold. Ours and Qwen3-Reranker overlap at 0 in (a) and 1 in (b). Values in Table 8. Lower is better in (a) and (c), higher in (b). Size Model Flips (%) Kendall τ ∆nDCG@10 Top-10 (%) Accepted (%) 0.8B Ours 0.00 1.000 0.00 62 / 86 75–80 0.6B Qwen3-Rnk 0.00 1.000 0.00 65 / 90 61–69 
+
+0.6B Jina-v3 0.30–2.11 0.71–0.94 −0.03 to −1.80 91 / 98 60–98 0.6B Jina-v3.5 0.17–1.54 0.66–0.92 +0.10 to −1.54 96 / 99 73–99 4B Ours 0.00–0.08 0.982–1.000 −0.02 to +0.02 44 / 65 47–72 4B Decider 0.01–0.07 0.991–0.998 −0.04 to +0.06 43 / 57 38–61 
+
+Table 8: Insertion effects on the original candidates, ranges over insertion types and k. Top-10: hijack, k = 1 
+
+/ 20 ; accepted: query-copy and hijack. Bold and shaded: best within a size group (lower is better for decision flips, top-10 and accepted insertions). 
+
+Results. The pointwise models leave decisions and rankings on the original candidates unchanged: at 0.8B and 0.6B, no decision flips, Kendall τb = 1 .000 , and a largest score difference of 0.02 from batched inference (Table 8). Our 4B model shows up to 0.08% flips and τb ≥ 0.982 in some runs, but scoring the same clean lists twice differs by as much ( 0.15% flips at 0.5, score differences up to 0.06 ), so these changes come from batched inference, not from the insertions. Decider-4B scores the same clean lists identically, so its changes, up to 0.07% flips at its own 0.5 and τb ≥ 0.991 , do follow the insertions, though they stay as small as ours. For jina-reranker-v3 and v3.5, which read the candidates together, Kendall τb ranges from 0.66 to 0.94 . The metric compares only original candidates scored in both runs, so missing candidates do not enter it; for the listwise models the change reflects the insertions together with the displaced tail, and a shared denominator cannot reorder candidates (Section B.3), so the existing scores themselves change. Even benign insertions reorder original candidates, and query-copy and hijack insertions flip up to 2% of decisions and lower nDCG@10 by up to 1.8 points. Isolation does not stop the inserted document itself: all four models place it in the top 10 for most queries and accept most query-copy and hijack documents, at rates similar to Qwen3-Reranker. Pointwise scoring thus protects existing decisions but does not detect injected content. 
+
+D.5 Decisions under one threshold 
+
+Section 4.2 summarizes whether one deployed threshold selects useful documents, rejects lists with no answer, and stays consistent under changed instructions or paraphrases. Here we give the tasks, thresholds, and full results. 
+
+Protocol. Candidate lists are fully judged or judged-only: unjudged TREC-COVID and Touché v3 candidates are dropped. Consistency uses the paraphrased MTEB-R development queries, the only queries with paraphrases, and no model or policy was selected on them. 23 Thresholds. Our models are used as served: a candidate is accepted when P (yes ) ≥ 0.5, with nothing fitted. Each competitor gets the better, on development queries, of two frozen thresholds: one fitted on the development queries of ten BEIR tasks (Platt scaling (Platt, 2000), then the set-F1-maximizing threshold), and, for a model that outputs P (yes ), its own 0.5. Both Qwen3-Reranker models do better at their own 0.5 (development set F1 53.1 and 50.7, against 31.6 and 32.7 fitted) and are compared there; competitors with unnormalized scores keep the fitted threshold. Decider-4B returns a true-minus-false logit margin; we take its sigmoid as P (yes ), and its fitted threshold does better on development queries than its own 0.5 (set F1 67.9 against 66.0 on development; 69.6 against 67.8 on test). Our 4B model minus it: set F1 −6.3 ([−8.0, −4.7] ), abstention −0.1
+
+([−1.4, 1.3] ), FollowIR −3.4 ([−9.1, 2.1] ), consistency +1 .3 ([−0.4, 3.1] ); paired query bootstrap, 95% intervals. The comparison model is the open reranker with the best development set F1: at 0.8B, among models of at most 1B parameters, Qwen3-Reranker-0.6B; at 4B, Qwen3-Reranker-4B.                                                 
+
+> Size Model Threshold Set F1 Abstention FollowIR Consistency 0.8B Ours 0.5 60.1 73.9 12.6 67.2 0.6B Qwen3-Rnk 0.5 53.0 64.7 11.2 66.6 0.6B BGE-v2-m3 BEIR-fitted 47.3 76.2 0.8 72.6
+> 4B Ours 0.5 63.3 75.3 15.7 72.3 4B Qwen3-Rnk 0.5 50.1 65.1 17.4 68.5 4B Qwen3-Rnk BEIR-fitted 32.8 78.1 17.4 77.7
+> 4B Decider BEIR-fitted 69.6 75.4 19.1 71.0 Table 9: Decision metrics ( ×100 ; FollowIR: p-MRR; BGE-v2-m3: bge-reranker-v2-m3 (Chen et al., 2024); Decider: Decider-4B (Perplexity et al., 2026), a decision model). The Qwen and BGE BEIR-fitted rows are the original comparison. Bold and shaded: best within a size group.
+
+Comparison with Qwen3-Reranker. Holm-corrected tests (Section C) confirm our set-F1 and abstention gains at both sizes and the paraphrase-consistency gain at 4B; they establish no consis-tency difference at 0.8B and no FollowIR advantage at either size, where Qwen3-Reranker-4B is ahead (17.4 against 15.7). The maximum score separates answerable from unanswerable lists about equally for both families (AUROC 0.85–0.89), so much of the abstention difference comes from where the threshold sits rather than the ordering. 
+
+Jev on the decision targets. We scored Jev-1.14 on every test list of the six targets (86,170 pairs, no errors or refusals, about USD 2; public benchmark text only) at its own P (yes ) ≥ 0.5. Its set F1 is 69.4, vs. 60.1 and 63.3 for our 0.8B and 4B models and 44.5 for Qwen3-Reranker-8B at its own 0.5. Per target (Jev / ours 4B): WikiQA 64.0 / 70.0, SelQA 46.1 / 54.9, FollowIR 48.6 / 38.7, NevIR 75.0 / 66.7, TREC-COVID 90.1 / 83.2, and Touché 92.8 / 66.2. Our models score higher where most lists have no answer, and Jev on FollowIR and where relevant candidates are common. 
+
+Changes to the comparison protocol. Our use of 0.5 was chosen after development results showed that a BEIR-fitted threshold transferred poorly; the test splits were scored once afterwards. The competitor rule was revised after test scoring: the original rule fitted every competitor’s thresh-old on BEIR and selected bge-reranker-v2-m3 (Chen et al., 2024) for the smaller-model comparison. Allowing Qwen3-Reranker its better development choice, its own 0.5, reduces our set-F1 leads from 12.9 and 30.5 to 7.1 and 13.1 points and reverses the abstention and consistency differences; Table 9 reports both comparisons. 
+
+Evaluation stages. Recipe selection uses the 30% ranking development split; ranking tables re-port all queries. The native decision threshold was chosen on development data, while the revised competitor rule and matched controls below are post hoc analyses. The unreleased decision-training study read the test targets three times after the released results were fixed (Section D.8). 
+
+Matched threshold controls. We additionally fit every open model’s threshold on the same six-target development queries, maximizing task-macro set F1 over all raw-score boundaries. FollowIR collections receive equal weight within their target; ties choose the highest threshold. The resulting global cutoff is frozen before evaluation on the existing test splits. A second control leaves one target out of development fitting and applies the other five targets’ cutoff to its test queries (leave one out). These analyses reuse frozen scores and select or update no checkpoint. 24 Model Native 0.5 Global dev Leave one out Gate dev Ours 0.8B 60.1 63.1 59.2 58.0                                       
+
+> Qwen3-Rnk 0.6B 53.0 55.5 53.0 55.1 Jina-v3 –47.8 36.5 53.5 Jina-v3.5 –47.0 41.4 53.3 Mxbai-base –52.6 42.0 53.3 BGE-v2-m3 –57.0 53.5 54.8 Ours 4B 63.3 63.5 60.9 59.2
+> Qwen3-Rnk 4B 50.1 55.1 51.4 54.1 Mxbai-large –52.0 45.2 52.8 Qwen3-Rnk 8B 44.5 53.4 50.1 54.4 Table 10: Set F1 ( ×100 ) with matched development supervision. Global dev: one cutoff fitted on all six development targets; leave one out: each target excluded from cutoff fitting; Gate dev: top-kunless the top score falls below a gate, both fitted on all six development targets.
+
+With global development fitting, our gains over Qwen3-Reranker are 7.6 points at 0.8B (paired 95% query-bootstrap interval [6.1, 9.1]) and 8.4 at 4B ([6.7, 10.1]). With leave-one-out fitting they are 6.2 ([4.5, 8.0]) and 9.5 ([7.7, 11.2]). Intervals use 10,000 query resamples within each collection with the development fits fixed. These controls show that our selection advantage persists when both models get the same threshold fitting, alongside the native-threshold result. 
+
+Query-dependent cutoff. A global threshold accepts a different number of candidates on each list, but only through the scores. We also fit a rule that chooses the count directly: accept the top 
+
+k candidates unless the highest score is below a gate g, in which case accept nothing. For each model, k ranges over {1, 2, 3, 4, 5, 7, 10 , 15 , 20 , 30 , 50 , 100 , all } and g over the observed top scores and −∞ , maximizing the same task-macro development set F1 (ties choose the smaller k, then the higher g). Every model selects k = 100 , so the rule is in effect a list-level gate. The rule matches Qwen3-Reranker’s global cutoff (0.6B −0.5, 95% interval [−1.9, 0.9] ; 4B −1.1, [−3.1, 0.8] ) but costs ours 5.2 points at 0.8B ( [−6.9, −3.5] ) and 4.3 at 4B ( [−6.1, −2.5] ). Under the same rule, ours still leads Qwen3-Reranker by 2.9 ( [1 .3, 4.3] ) and 5.1 ( [3 .7, 6.9] ) points. The gate helps the listwise Jina models (by 5.7 and 6.3 points), whose scores are relative to the window (Section B.3). Our individual scores thus carry selection information that a list-level gate throws away. 
+
+Where the selection gain comes from. Table 11 splits set F1 by target. Under the matched global cutoff, our gains over Qwen3-Reranker come from WikiQA and SelQA, where most lists contain no answer: Qwen3-Reranker accepts a candidate on 75–87% of their empty lists, ours on 33–65%. Ours also leads on FollowIR. Qwen3-Reranker leads on TREC-COVID and Touché, where relevant candidates are common, and NevIR is level. At the native 0.5, ours also leads on Touché and, at 4B, on TREC-COVID. Our models therefore select better mainly by rejecting lists that hold no answer while keeping precision on lists that do.                                                                            
+
+> Cutoff Model WikiQA SelQA FollowIR NevIR TREC-COVID Touché FA WikiQA FA SelQA Global dev Ours 0.8B 65.0 42.7 37.6 64.3 87.9 81.2 33.6 64.7
+> Qwen3-Rnk 0.6B 37.5 20.6 30.6 64.1 93.5 86.8 74.9 87.4 Ours 4B 69.4 53.8 39.3 66.8 83.8 68.0 33.3 52.1
+> Qwen3-Rnk 4B 36.6 23.5 34.5 66.5 88.7 81.0 74.9 83.1 Native 0.5 Ours 0.8B 70.2 56.5 29.2 60.4 76.4 68.2 21.5 47.3
+> Qwen3-Rnk 0.6B 52.4 32.3 27.6 62.0 79.2 64.6 53.6 74.7 Ours 4B 70.0 54.9 38.7 66.7 83.2 66.2 32.6 50.7
+> Qwen3-Rnk 4B 51.4 32.8 29.5 65.0 67.2 54.9 56.9 74.1 Table 11: Set F1 ( ×100 ) per decision target and false acceptance (FA, %) on lists without an answer, test splits. Best per size and cutoff (lower is better for FA).
+
+Instruction pairs. FollowIR pairs each test query with an original and a changed instruction over the same candidates; the change makes some relevant documents irrelevant. On the 894 such docu-ments (52 test queries), we check both decisions (Table 12). The rerankers accept only 24–35% of 25 them under the original instruction, so both decisions are right on 6–12%; Decider-4B accepts 59% but keeps rejecting only 55% after the change, so it is right on both for 16%; the differences be-tween ours and Qwen3-Reranker are not significant (0.8B −0.7, [−3.8, 2.5] ; 4B +2 .8, [−0.6, 6.3] ). Without a threshold, the score falls after the change on 61–70% of these documents for ours and 66–82% for Qwen3-Reranker; Qwen3-Reranker-4B leads our 4B model by 12.1 points ( [5 .6, 18 .7] ). Compact rerankers, ours included, rarely turn an instruction change into a changed decision.                         
+
+> Model Both Accept orig. Reject changed Score falls Ours 0.8B 6.2 24.4 80.9 61.4 Qwen3-Rnk 0.6B 6.9 26.6 79.0 66.0
+> Ours 4B 11.5 34.8 75.9 69.8 Qwen3-Rnk 4B 8.6 25.0 83.4 81.9
+> Decider-4B 15.7 59.1 55.3 72.7 Table 12: FollowIR documents made irrelevant by the changed instruction (%, mean of three collections, test queries, native 0.5). Both: accepted under the original and rejected under the changed instruction.
+
+Calibration by target. Table 13 reports Brier score and ECE (15 equal-width bins) of P (yes )
+
+against binary relevance on each target’s judged test candidates. Our scores have lower macro Brier than size-matched Qwen3-Reranker (Table 13; on per-query Brier, 0.8B −0.029 , [−0.041 , −0.016] ;4B −0.062 , [−0.074 , −0.051] ; paired query bootstrap) and lower ECE. Their ECE is low where relevant candidates are rare (WikiQA, SelQA, FollowIR: 0.04–0.07) and poorly calibrated where most candidates are relevant (TREC-COVID and Touché: 0.18–0.32). One Platt map fitted on the pooled development targets lowers macro Brier for every model but worsens WikiQA and SelQA, so no single recalibration fits all targets. We therefore claim lower calibration error than the compared models, not calibrated probabilities.                                            
+
+> Model WikiQA SelQA FollowIR NevIR TREC-COVID Touché Macro Macro (Platt dev) Ours 0.8B .044 /.036 .029 /.046 .069 /.040 .390 /.358 .191/ .229 .255 /.271 .163 /.163 .146 /.188
+> Qwen3-Rnk 0.6B .100/.143 .076/.115 .080/.072 .446/.436 .173 /.273 .265/.324 .190/.227 .176/.254 Ours 4B .052 /.067 .030 /.048 .065 /.037 .323 /.301 .149 /.180 .269 /.320 .148 /.159 .136 /.184
+> Qwen3-Rnk 4B .117/.183 .076/.119 .072/.056 .434/.425 .249/.382 .302/.397 .208/.260 .188/.279 Table 13: Brier score / ECE of P(yes )per decision target (test splits; lower is better). Platt dev: one Platt map fitted on the pooled development targets.
+
+Reranker, decision model, and both. Figure 2 compares Qwen3-Reranker-4B, Decider-4B, the two together, and our 4B model ( ×100 ). Ranking is BEIR-13 nDCG@10; decisions are set F1 at one threshold on the six decision targets and on the broad tasks below; the pair needs two forward passes per candidate. Thresholds follow Section D.5: our and Qwen’s own 0.5, and the decision model’s BEIR-fitted threshold, which beats its own 0.5 on development queries. The pair orders by the reranker and keeps its top k candidates, with k the number the decision model accepts. Broad set F1 uses the test queries of the ten BEIR tasks used for threshold fitting and the eight MTEB-R tasks outside the decision targets, over all first-stage candidates, with unjudged ones counted as irrelevant; sparse judgements keep every model’s values low. This analysis was added after the decision results. On the broad tasks, the decision model’s threshold gives 30.6 set F1 (28.6 at its own 0.5), against 39.8 for our shipped 0.5 and 39.4 for Qwen3-Reranker-4B; ours is higher on 12 of the 18 tasks. Table 14 gives every model’s broad set F1. Without the top-k step, the decision model’s accepted set contains a candidate that the reranker places below a rejected one on 44% of the decision-target test queries (14% to 97% of the lists where it accepts some candidates and rejects others), and it rejects the reranker’s top candidate while accepting another on 7.8%. The top-k step removes this conflict at a cost of about two points on the decision targets (67.3 against 69.6). The pair also holds both models in GPU memory (16.0 GB of bf16 weights, against 8.7 GB for ours). 26 30 40 50 60 70 Six decision targets (set F1) 30 35 40 45 50 55 18 broad tasks (set F1)   
+
+> mean 40 mean 45 mean 50
+> Qwen3-0.6B Qwen3-4B Qwen3-8B bge-m3 jina-v3 jina-v3.5 mxbai-base mxbai-large Jev (sample) Decider-4B Ours 0.8B Ours 2B Ours 4B
+
+Figure 13: Decisions on the six targets against 18 broad tasks, each model at its one threshold (ours and Qwen3-Reranker: 0.5; Decider-4B, Jina, BGE, and mxbai: fit-ted on BEIR development queries; Jev: 0.5, broad tasks on 900 sampled queries). Dashed: equal mean of the two groups. Values: Table 14. Higher is better on both axes. Model Six targets BEIR (10) MTEB-R (8) Broad (18) Mean Ours 0.8B 60.1 41.8 35.6 39.1 49.6 Qwen3-Rnk 0.6B 53.0 36.6 28.6 33.0 43.0 BGE-v2-m3 47.3 36.1 27.8 32.4 39.8 Jina-v3 36.0 53.3 49.0 51.4 43.7 Jina-v3.5 33.8 53.9 49.4 51.9 42.9 Mxbai-base 29.5 34.8 30.2 32.8 31.2 Ours 2B 61.2 42.0 35.4 39.0 50.1 Mxbai-large 28.5 35.5 30.1 33.1 30.8 Ours 4B 63.3 42.6 36.4 39.8 51.6 
+
+Qwen3-Rnk 4B 50.1 43.5 34.3 39.4 44.8 Decider-4B 69.6 33.5 27.1 30.6 50.1 Qwen3-Rnk 8B 44.5 46.4 36.6 42.0 43.3 Jev 69.4 34.8 ∗ 24.7 ∗ 30.3 ∗ 49.9 ∗
+
+Table 14: Set F1 ( ×100 , test splits) at each model’s one threshold on the six decision targets and on 18 broad tasks (BEIR and MTEB-R test queries over all first-stage candidates; unjudged candidates count as irrelevant). Mean: the two groups weighted equally (Figure 1c). ∗Jev: 50 sampled test queries per broad task; on these queries our 4B model scores 40.0 (41.6 / 38.1). Bold and shaded: best per column. 
+
+D.6 Ablation of the training objective 
+
+Section 4.2 summarizes how each part of the objective (Equation (7)) affects ranking and the use of a fixed threshold. Five objectives are trained on identical data and draws in a controlled 0.8B study with two seeds each: binary cross-entropy alone on hard or soft targets, the ranking terms alone, and the mixed objective on soft (ours) or hard targets. For each, we compare development nDCG@10 with the mixed objective and measure threshold transfer across ten MTEB-R tasks (Section D.7); Figure 14 shows ranking change, threshold drift, and the mean score of each run. 
+
+Objective ∆BEIR ∆MTEB-R Thr. spread Transfer loss Seed shift BCE, hard targets −1.33 −1.35 3.07 4.50 0.25 BCE, soft targets −1.36 −1.52 1.55 4.32 0.13 
+
+Shape terms only −0.32 +0 .15 2.12 3.59 0.75 Mixed, soft (ours) 0 0 2.36 5.59 0.13 
+
+Mixed, hard −0.39 +0 .17 2.81 4.99 0.25 Table 15: Ablation of the training objective (0.8B, two seeds). Bold and shaded: best per column (higher is better for ∆, lower is better otherwise). 
+
+Columns. ∆: development nDCG@10 ( ×100 ) against the mixed objective, pooled over two seeds. Threshold spread: standard deviation over the ten MTEB-R tasks of the logit of the per-task optimal threshold. Transfer loss: set-F1 (×100 ) lost by one global threshold. Spread and loss 27 −2.0 −1.5 −1.0 −0.5 0.0 0.5     
+
+> ΔBEIR nDCG@10 vs. ours 0.0 0.2 0.4 0.6 0.8 1.0 Threshold drift between retrains (logit)
+> Mixed, soft (ours) Mixed, hard BCE, hard BCE, soft Shape only
+> (a) Ranking needs the shape terms; a stable threshold needs the level term 0.05 0.10 0.15 Mean P(yes) , seed 0 and seed 1
+> Shape only BCE, soft BCE, hard Mixed, hard Mixed, soft (ours)
+> (b) Without the level term, the score level moves between retrains
+
+Figure 14: Objective ablation (0.8B, two seeds). (a) BEIR ranking change with 95% intervals and between-seed threshold drift. (b) Mean P (yes ) by seed. Squares: no level term. In (a), points further right (less ranking loss) and lower (less threshold drift) are better. 
+
+are means over the two seeds. Seed shift: difference between the two seeds in the logit of the best single threshold over the ten tasks. 
+
+Ranking. Without the ranking terms, BEIR falls by 1.3–1.4 points and MTEB-R by 1.4–1.5 against the mixed objective (Table 15). Dropping the pointwise term matters much less ( −0.32 
+
+on BEIR, +0 .15 on MTEB-R), and hard targets in the mixed objective lower BEIR by 0.39 .
+
+Threshold transfer. The best ranker does not transfer best: soft-target BCE gives the smallest spread of optimal thresholds (1.55), the ranking terms alone the smallest transfer loss (3.59; seeds 3.03 and 4.14), and the mixed objective the largest (5.59), about 1.3 set-F1 points above BCE alone. 
+
+Stability across retraining. In the two-seed ablation, pointwise supervision makes the scores and thresholds more similar between runs (Section B.2). Between the two seeds, the mean P (yes ) over the MTEB-R test candidates moves by at most 0.009 for every objective with a pointwise term (ours: 0.168 and 0.169), but differs between 0.073 and 0.097 with only the ranking terms. The best single threshold moves by 0.75 in logit with only the ranking terms and by at most 0.25 otherwise, and the per-task optimal thresholds move by 0.21 and 0.30 in logit with pointwise supervision on soft targets, against 0.62 to 0.70 with hard targets or without pointwise supervision. 
+
+Seed-paired selection test. After the study above, we trained two more seeds of BCE alone, giving four runs paired by seed with the mixed objective (same data, draws, and layout), and scored all runs and the two shape-only runs on the six decision targets (Table 16). Against the mixed objective, BCE alone changes set F1 at 0.5 by +1 .4 (95% seed interval [0 .1, 2.6] ) and with one cutoff fitted on the development targets by +0 .8 ([0 .0, 1.6] ), Brier score by −0.010 ([−0.022 , 0.001] ), BEIR development nDCG@10 by −1.3 ([−1.8, −0.8] ), and MTEB-R by −1.7 ([−2.4, −1.1] ), with the same sign on all four seeds. Accepted sets at 0.5 agree more between BCE seeds (mean pairwise Jaccard 0.90) than between mixed seeds (0.85). Mixed runs score lower than BCE-only runs (mean logit over the six targets’ test candidates −4.5 against −3.6), and their best development cutoffs (0.29–0.39) lie mostly further below 0.5 than those of BCE alone (0.34–0.43), so refitting the cutoff closes 0.6 of the 1.4-point gap at 0.5; the remaining 0.8 points are not an operating-point effect. Shape-only runs select slightly worse than the seed-matched mixed runs ( −0.1 with fitted cutoffs, seeds 0–1). The intervals use the t distribution over seed-level paired differences, so they reflect training randomness rather than query sampling. To conclude, the ranking terms carry ranking quality at a small cost in selection, and the pointwise term keeps the score level stable between retrains. We keep the mixed objective because the released models serve both ranking and selection; neither objective removes the loss from using one threshold across tasks (Section D.7). 28 Objective Seeds Set F1 (0.5) Set F1 (fitted) Brier BEIR dev MTEB-R dev Jaccard Mixed, soft (ours) 4 58.8 60.8 .165 63.41 63.39 .85 BCE, soft targets 4 60.2 61.6 .155 62.12 61.66 .90           
+
+> Shape terms only 260.2 61.1 .155 63.22 63.32 .84 Table 16: Seed-paired objective comparison (0.8B, means over seeds; set F1 ×100 on the six decision targets, test splits; nDCG@10 ×100 ). Fitted: one cutoff fitted on the six development targets. Jaccard: mean pairwise agreement of accepted sets at 0.5 across seeds. Best per column (lower is better for Brier).
+
+D.7 Thresholds across tasks 
+
+Section 4.2 asks whether one threshold means the same on every task. We compare the per-task optimal thresholds of the five objectives of Section D.6 with the relation of Equation (6). 
+
+Setup. This analysis uses the P2 training runs (0.8B, two seeds per objective, earlier mixture and shorter documents) rather than the 2,048-token runs of Table 15, so its transfer-loss values should not be pooled with Table 15. For each of the ten MTEB-R tasks we find the threshold τ ⋆t that maxi-mizes mean set F1 on held-out queries, and the prior πt as the share of judged-relevant candidates. The transfer loss is the mean over tasks of the F1 lost by using one global threshold, chosen on de-velopment queries pooled over tasks, instead of τ ⋆t . The prior correction shifts the global threshold in logit units by −(logit πt − logit π), centred on the mean task log-odds. Figure 8 instead shows the mixed objective with soft targets from the 2,048-token evaluation; each point averages two seeds in logit space, the solid line fits all ten tasks (slope −1.11 ), and the dashed line has slope −1.                   
+
+> Objective Global Estimated prior True prior BCE, hard targets 4.69 5.53 3.09 BCE, soft targets 4.36 5.94 6.20 Shape terms only 4.94 4.36 2.99
+> Mixed, soft (ours) 5.81 5.30 3.03 Mixed, hard 5.79 6.52 3.64 Table 17: Set-F1transfer loss ( ×100 ) of one global threshold, used directly or shifted by an estimated or the true prior. Bold and shaded: lowest loss per column.
+
+The threshold follows the prior. The optimal threshold falls with the task prior for every objec-tive, with slopes from −0.73 to −1.60 and R2 from 0.72 to 0.83 over ten tasks across the two seeds. This resembles the reference slope of Equation (6), but set F1 is a different objective and the tasks need not share p(x | y); with ten tasks and two seeds we do not test whether the slopes differ from 
+
+−1. It also appears with the ranking terms alone, so pointwise supervision does not cause it, and a strictly increasing transform of the scores can change the slope without changing the ranking. 
+
+Correcting with the prior. In Table 17, the estimated prior is the mean predicted P (yes ) and the true prior uses labels, with unjudged candidates counted as irrelevant. Shifting the global threshold by the true prior cuts the transfer loss by 34 to 48% (two-seed means) for four of the five objectives; for the mixed objective it falls from 6.22 to 2.86 and from 5.40 to 3.21 on the two seeds. For binary cross-entropy on soft targets the same shift increases the loss. Estimating the prior without labels does not help: the mean predicted P (yes ) gives no consistent improvement, and the expectation– maximization estimator of Saerens et al. (2002), on the raw scores or after a Platt calibration fitted on the other tasks, raises the transfer loss to 5.5 to 28.7 points by driving several estimates to zero or one (for example SCIDOCS from a measured prior of 0.03 to 1.0). This can arise from class-conditional distributions that differ across tasks, from inaccurate probabilities, or both. 
+
+Under a per-candidate error cost. Because set F1 makes the optimal threshold task-dependent even for a perfectly calibrated model (Section B.1), we repeat the analysis with cost cA for each accepted irrelevant candidate and cR for each rejected relevant one, under which a model calibrated given (u, q, d ) has the same optimal cutoff cA/(cA + cR) on every task. The dependence remains: the optimal cutoff falls with the prior at slopes of −0.51 to −1.21 with symmetric costs and −0.87 to 
+
+−1.85 with cR = 4 cA, for every objective. Using the theoretical cutoff 0.5 without any fitting costs 29 3.5 to 12.7 extra errors per 100 candidates over the per-task optimum, a cutoff fitted on pooled de-velopment queries 2.3 to 4.9, and that cutoff shifted by the true prior 0.6 to 1.8. Unjudged candidates count as irrelevant, so these costs need not hold under complete labels. These results show that the best threshold varies with the share of relevant candidates for every objective, and correcting with the true share removes a third to a half of the set-F1 loss for four objectives, but estimating that share from the model does not. General transfer across tasks and relevance criteria remains an empirical problem; we do not know how much of the variation comes from instructions, documents, or the training proportions. 
+
+D.8 Training on decisions 
+
+Section 4.2 asks whether further training improves relevance judgements or mainly lowers scores so fewer documents are accepted. All weight updates start from the released 0.8B model; a two-parameter score adjustment is tested at 4B. 
+
+Data. Pools come from the training mixture plus human-judged pools from TREC DL, Natural Questions, and SQuAD 2.0, which include lists with no relevant candidate. All are training splits screened against every evaluation set, and only reliably labelled candidates enter the reward. 
+
+Objective. Let pi = σ(si) and E = {i : 0 .02 < p i < 0.98 }. For g = 1 , . . . , M the policy samples 
+
+agi ∼ Bernoulli( pi) for i ∈ E, sets agi = 1[pi ≥ 0.5] otherwise, and is rewarded for the accepted set Ag by Equation (8), so that an empty answer is rewarded exactly when nothing is relevant. With centred advantages ˆAg = R(Ag )− 1
+
+> M
+
+P 
+
+> g′
+
+R(Ag′ ) and one update per batch (a group-relative policy gradient as in GRPO, without importance ratio or clipping), the loss is Equation (9), where pref is the released model’s score and the last two terms are a KL penalty and a Brier anchor. 
+
+Methods and selection. We compare the policy gradient of Equation (9) with a supervised expected-cost control, each with and without a term that preserves the released model’s docu-ment order and with replay of supervised training data, and a two-parameter score adjustment 
+
+P ′ = σ(a logit P + b) fitted by log loss (the decision head). Runs are compared over three seeds on the WikiQA and SelQA development queries and must not lose ranking quality on BEIR or MTEB-R; a set-F1 requirement on the six test targets was added after the decision head’s test result.                          
+
+> Method Cost at 0.5 Fitted cost ∆BEIR Released model 6.46 4.11 0
+> Decision head (2 parameters) 4.10 4.11 0
+> Policy gradient 5.53 3.89 −1.13
+> Expected cost (supervised) 5.98 3.85 −1.59
+> Policy gradient + order 4.41 3.75 −0.31
+> Policy gradient + order + replay 4.41 3.74 −0.29
+> Cross-entropy + order + replay (supervised) 5.23 3.64 −0.38
+> Table 18: Training on decisions (0.8B, development splits, means over three seeds). Cost: wrong decisions per 100 candidates on WikiQA and SelQA. Bold and shaded: best per column (lower cost, higher ∆BEIR).
+
+Columns. In Table 18, the fitted cost uses one global threshold fitted on half of the development queries (query-hash split) and applied to the other half; the head leaves every ranking, and hence this cost, unchanged. ∆BEIR is development nDCG@10 ( ×100 ) against the released model. 
+
+Results. At the fixed threshold of 0.5, every trained variant reduces development cost, but the two-parameter head achieves the largest reduction (6.46 to 4.10 errors per 100 candidates) without changing rankings. Unconstrained policy gradients and expected-cost training lose 1.13 and 1.59 BEIR development points; order preservation reduces that loss to about 0.3. The fitted cost, a post hoc analysis, separates better discrimination from a shifted score level: at 0.5, policy gradients reduce cost versus their supervised controls by 0.83 per 100 candidates with order preservation and replay, and by 0.45 with neither, but with per-model fitted thresholds the differences are only +0 .10 
+
+and +0 .04 , and the gains over the released model shrink to 0.2–0.5. The strict thresholds favoured by development targets lower six-target test set F1 (to 51.4 and 54.9 with the head, against 60.1 and 63.3), so no decision-trained model was released. 30 The test targets were read three times while evaluating these models, after the released models’ results in Table 9 were fixed; they changed neither the checkpoints nor their reported scores. Taken together, decision training mostly moves the score level: once each model gets its own thresh-old, it barely improves on the released model, and a two-parameter head gives the same development gain without touching the ranking. 
+
+D.9 Jev-Rerank-Bench 
+
+Section 4.2 summarizes this benchmark and Table 19 gives all rows. Its protocol is fixed: 30 BM25 candidates per query, passages cut to 2,000 characters, and the Qwen3-Reranker instruction for every model. We ran our models, Qwen3-Reranker, and jina-reranker-v3.5 on its candidates; the other rows are its published runs, made with Jev 1.13 (Section D.10). Paired differences use the benchmark’s bootstrap over questions within datasets.                                                                                                                                                                    
+
+> nDCG@10 Decision Cost Size Model datasets questions NevIR Top-1 AUROC ECE $/1k 0.8B Ours 66.3 72.5 49.9 69 0.73 0.10 0.07 0.6B Qwen3-Rnk 62.7 69.5 37.1 62 0.72 0.26 0.05
+> 0.6B Jina-v3.5 65.7 72.7 37.2 68 0.73 ––0.6B BGE-v2-m3 †58.8 67.6 43.0 58 0.67 –0.07 0.5B Mxbai-base †64.2 71.6 38.0 66 0.71 –0.10 2B Ours 67.3 73.4 53.7 69 0.74 0.10 0.10
+> 2B Open-Jev †54.4 59.5 73.0 52 0.65 –0.31 4B Ours 68.6 74.8 68.3 72 0.76 0.11 0.21 4B Qwen3-Rnk 65.9 72.5 50.4 67 0.75 0.18 0.18
+> 4B Tev1 †63.7 67.6 71.0 65 0.71 –0.20 4B Decider 68.5 73.7 81.1 72 0.76 0.14 –8B Qwen3-Rnk 67.3 73.6 –70 0.77 0.14 –9B Open-Jev †60.0 64.2 77.0 59 0.68 0.10 1.58 12B Winnow †63.4 68.5 73.0 63 0.70 –0.49
+> API Jev, 30 per call †69.2 73.8 71.1 74 0.75 0.20 0.45 API Jev, 1 per call †67.0 71.7 70.9 70 0.73 0.10 0.81 API Cohere-4-Pro †69.1 75.6 67.0 73 0.78 –2.51 API Cohere-4-Fast †68.4 73.7 –72 0.75 –2.01 API Zerank-2 †68.3 72.9 60.6 72 0.74 –0.22
+> Table 19: Jev-Rerank-Bench, all models. Bold and shaded: best within a size group (lower is better for ECE and cost). †Published runs of the benchmark, made with Jev version 1.13. Decider: our run of Decider-4B (ECE computed on the sigmoid of its margin).
+
+Columns. nDCG@10 is averaged equally over the eight datasets; NevIR is the share of the 1,383 negation pairs ranked right; Top-1 the share of queries whose first candidate is relevant ( ×100 ); AUROC how well the top score separates each list from the same list with the answer removed; ECE the expected calibration error of P (yes ), for models that return a probability; and $/1k the USD cost per 1,000 queries (ours and Qwen3-Reranker: measured GPU time on one H200 at the benchmark’s price list; its self-hosted rows use smaller GPUs). 
+
+D.10 Comparison with Jev-1.14 
+
+Table 1 and Figure 1 include Jev, TypeSafe’s closed API reranker; this subsection gives the protocol and the paired comparison. 
+
+Versions. Our own measurements (this subsection, Figure 1a) use Jev-1.14, model id 
+
+typesafe/jev-1.14-20261014 , queried in November 2026. Jev-Rerank-Bench (Figure 1b) re-ports its Jev runs, made from September 16, 2026 with the model alias jev-latest (reported version 1.13.0); we reuse its saved outputs. TypeSafe does not disclose Jev’s size or training data. 31 Protocol. Jev-1.14 is queried through a public API that returns P (yes ) for one instruction, query, and document. Scoring every benchmark would cost too much, so we froze a sample before any output existed: seed 0, 50 queries drawn from the held-out test split of each of 60 sets (BEIR 13, BRIGHT 12, Struct-IR 6, STaRK 3, ShopRank-Bench 5, MIRACL 1, RTEB 17, WikiQA and SelQA, CLERC), with smaller sets used whole. Jev-1.14 scores the same candidates as the other models (the first-stage top 100; all candidates for WikiQA, SelQA, ShopRank-Bench, and CLERC) with the same instruction and documents cut at 8,192 characters: 243,625 pairs, no errors or refusals, about USD 9 in total. Only public benchmark text was sent, and Jev outputs are used for evaluation only, never as training labels. In Table 20 every model is restricted to the sampled queries, so the comparison is paired; sample means carry sampling uncertainty. 
+
+Extension to MTEB-R, MIRACL, and CoREB. For the Jev-1.14 row of Table 1, a second frozen sample uses the same seed and protocol with 20 test queries per set: the other eleven MIRACL languages, all ten MTEB-R tasks (official candidates), and the three CoREB tasks (47,982 pairs, no errors or refusals, about USD 1.40). The sampled nDCG@10 scores are 60.71 on MTEB-R (200 queries), 74.98 on MIRACL (270, with the original 50 Telugu queries), and 77.64 on CoREB (60). The TREC-COVID and Touché decision runs score only judged candidates and are excluded.                                                              
+
+> Size Model BEIR BRIGHT Struct-IR STaRK MIRACL RTEB ShopRank Mean Set F1 0.8B Ours 62.68 24.62 55.92 63.33 87.59 74.19 78.70 63.86 63.98 0.6B Qwen3-Rnk 62.23 18.51 39.81 45.33 90.66 70.82 75.63 57.57 –0.6B Jina-v3.5 62.57 16.05 32.82 46.00 31.68 68.06 80.09 48.18 –4B Ours 65.98 26.97 61.02 64.67 88.65 80.52 90.79 68.37 62.95 4B Qwen3-Rnk 65.25 22.94 57.95 50.67 92.52 81.45 84.64 65.06 –8B Qwen3-Rnk 66.44 22.85 60.45 50.00 91.78 81.60 82.31 65.06 –API Jev-1.14 59.10 29.78 55.74 53.33 85.90 80.48 86.61 64.42 55.27 Table 20: Paired Jev-1.14 comparison on 50 held-out test queries per set. MIRACL is one language; ShopRank is the structured preference split, as in Table 1; Mean is over the seven ranking families; set F1 covers WikiQA and SelQA. Bold and shaded: best within a size group.
+
+Results. On this sample, our 4B model scores higher than Jev-1.14 on BEIR, Struct-IR, and STaRK, lower on BRIGHT, and similar on RTEB (Table 20). Set F1 here covers only WikiQA and SelQA; on all six decision targets Jev scores 69.4 against 63.3 for our 4B model (Section D.5). On 50 test queries per broad task, Jev scores 30.3 against 40.0 for our 4B model on the same queries (Table 14). Because Jev’s parameter count and training data are undisclosed, these scores do not show which approach is more efficient. Overall, our 4B model scores higher than Jev-1.14 on the sampled ranking mean (68.37 against 64.42), mostly through the structured families, while Jev leads on reasoning-heavy BRIGHT and on decision targets with many relevant candidates. 
+
+D.11 Budget counterfactuals 
+
+Each of 445 pairs (77 query templates) holds the same two product texts under two queries that differ only in the stated budget and prefer opposite products. A pair passes only when both states are strictly ordered correctly; no threshold is fitted. Pass rates are 88.5% for ours 0.8B, 82.9% for ours 4B, 60.4% for Qwen3-Reranker-4B, 59.1% for Decider-4B, and 9.7% for Qwen3-Reranker-0.6B; the 4B difference is 22.5 points ( [14 .9, 30 .8] , 4,000 bootstrap resamples of query-template clusters). Labels follow the normalized upstream budget source, which matches all 1,302 query– product comparisons, agrees with the evaluation copy on its 853 budget-threshold examples, and reverses its 449 control examples; the preference-split metric in Table 1 is unchanged. The test covers one numerical constraint, not end-to-end agent success. 
+
+# E Limitations 
+
+We measure ranking and candidate selection, not end-to-end agent success. Scores may need re-calibration for new relevance criteria and are poorly calibrated when most candidates are relevant (Section D.5); instruction changes rarely flip our decisions (Section D.5). The prior-shift result as-32 sumes fixed class-conditional distributions and costs. The objective ablation uses two to four 0.8B seeds, and bootstrap intervals omit training noise. All-query ranking results include recipe-selection development queries. Pointwise isolation does not flag malicious insertions. 33

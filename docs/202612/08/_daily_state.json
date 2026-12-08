@@ -1,0 +1,121 @@
+{
+  "date": "20261208",
+  "date_label": "",
+  "generated_at": "2026-12-08 06:23:09 UTC",
+  "recommend_exists": true,
+  "run_count": 1,
+  "papers": [
+    {
+      "paper_id": "2612.06892v1",
+      "route": "202612/08/2612.06892v1-reranking-misses-the-bridge-diagnosing-multi-hop-rag-failures-with-grounded-bridge-reranking",
+      "title": "Reranking Misses the Bridge: Diagnosing Multi-Hop RAG Failures with Grounded-Bridge Reranking",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "long-doc-qa"
+        }
+      ],
+      "score": 9.0,
+      "evidence": "诊断并修复多跳 RAG 中段落级重排失效的桥接重排方法",
+      "first_seen_at": "2026-12-08 06:23:09 UTC",
+      "updated_at": "2026-12-08 06:23:09 UTC"
+    },
+    {
+      "paper_id": "2612.00868v2",
+      "route": "202612/08/2612.00868v2-instinct-reranker-from-ranking-to-decisions-in-retrieval",
+      "title": "Instinct-Reranker: From Ranking to Decisions in Retrieval",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "long-doc-qa"
+        }
+      ],
+      "score": 7.0,
+      "evidence": "兼具排序与相关性判定能力的重排模型",
+      "first_seen_at": "2026-12-08 06:23:09 UTC",
+      "updated_at": "2026-12-08 06:23:09 UTC"
+    },
+    {
+      "paper_id": "2612.07150v1",
+      "route": "202612/08/2612.07150v1-chunkingvdr-bridging-page-level-and-token-level-visual-document-retrieval-with-structured-page-chunks",
+      "title": "ChunkingVDR: Bridging Page-Level and Token-Level Visual Document Retrieval with Structured Page Chunks",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "long-doc-qa"
+        }
+      ],
+      "score": 7.0,
+      "evidence": "面向长文档细粒度证据匹配的分块级多向量检索",
+      "first_seen_at": "2026-12-08 06:23:09 UTC",
+      "updated_at": "2026-12-08 06:23:09 UTC"
+    },
+    {
+      "paper_id": "2612.01118v1",
+      "route": "202612/08/2612.01118v1-docgallery-diagnosing-multi-hop-visual-reasoning-in-rich-documents",
+      "title": "DocGallery: Diagnosing Multi-Hop Visual Reasoning in Rich Documents",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "long-doc-qa"
+        }
+      ],
+      "score": 6.0,
+      "evidence": "需从长富文档多处区域组合证据的多跳基准",
+      "first_seen_at": "2026-12-08 06:23:09 UTC",
+      "updated_at": "2026-12-08 06:23:09 UTC"
+    },
+    {
+      "paper_id": "2612.03596v1",
+      "route": "202612/08/2612.03596v1-encore-private-retrieval-beyond-vector-similarity",
+      "title": "ENCORE: Private Retrieval Beyond Vector Similarity",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "long-doc-qa"
+        }
+      ],
+      "score": 6.0,
+      "evidence": "在私有检索中加入交叉编码器重排阶段以恢复排序质量",
+      "first_seen_at": "2026-12-08 06:23:09 UTC",
+      "updated_at": "2026-12-08 06:23:09 UTC"
+    },
+    {
+      "paper_id": "2612.03623v1",
+      "route": "202612/08/2612.03623v1-web-to-table-a-comparison-of-rag-pipelines-for-web-based-table-completion",
+      "title": "Web-to-Table: A Comparison of RAG Pipelines for Web-based Table Completion",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "long-doc-qa"
+        }
+      ],
+      "score": 6.0,
+      "evidence": "比较RAG中用于证据收集的检索策略",
+      "first_seen_at": "2026-12-08 06:23:09 UTC",
+      "updated_at": "2026-12-08 06:23:09 UTC"
+    },
+    {
+      "paper_id": "2612.07618v1",
+      "route": "202612/08/2612.07618v1-transition-regularized-unit-attention-goal-conditioned-selection-for-multi-step-reasoning-over-text",
+      "title": "Transition-Regularized Unit Attention: Goal-Conditioned Selection for Multi-Step Reasoning over Text",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "long-doc-qa"
+        }
+      ],
+      "score": 6.0,
+      "evidence": "面向多步文本推理的目标条件化证据单元选择",
+      "first_seen_at": "2026-12-08 06:23:09 UTC",
+      "updated_at": "2026-12-08 06:23:09 UTC"
+    }
+  ]
+}

@@ -1,0 +1,339 @@
+{
+  "mode": "standard",
+  "generated_at": "2026-12-08T06:21:14.782941+00:00",
+  "stats": {
+    "mode": "standard",
+    "tag_count": 1,
+    "deep_divecandidates": 1,
+    "deep_cap": 6,
+    "deep_selected": 1,
+    "quick_candidates": 6,
+    "quick_skim_target": 11,
+    "quick_selected": 6
+  },
+  "deep_dive": [
+    {
+      "id": "2612.06892v1",
+      "source": "arxiv",
+      "title": "Reranking Misses the Bridge: Diagnosing Multi-Hop RAG Failures with Grounded-Bridge Reranking",
+      "abstract": "Retrieval-augmented generation (RAG) has become the standard recipe for knowledge-intensive question answering, and its hardest setting is multi-hop QA, where evidence must be chained across passages. However, the reranker that selects which retrieved passages reach the reader often fails in this setting: standard cross-encoders and listwise LLM rerankers are unstable or even harmful on multi-hop queries. We trace this failure to the query-invisible bridge: a later-hop gold passage is relevant to an intermediate bridge entity rather than to the query surface, so relevance-based rerankers demote or drop gold that is already in the candidate pool; we confirm this diagnosis causally with an oracle bridge-injection probe. To address this issue, we propose Grounded-Bridge Reranking (GBR), a training-free reranker that (i) recovers the bridge entity through a citation-backed reasoning chain in a single LLM call, and (ii) grounds the recovered bridge against the corpus through a named-entity index with a global-frequency gate, promoting the query-invisible gold into the top-5 with no extra LLM call and no graph. Extensive experiments with four retrievers on six benchmarks, covering 7,255 multi-hop, single-hop, and news-domain queries, demonstrate that GBR ranks first on recall@5 in every evaluated retriever x benchmark cell (by up to 15 points over no reranking, with the gain significant on every multi-hop cell) and is never significantly worse than any baseline on F1, while decoding 3.5x fewer tokens than listwise reranking.",
+      "authors": [
+        "Jeewoo Yoon",
+        "Seong Choi",
+        "Jinyoung Han"
+      ],
+      "primary_category": "cs.CL",
+      "categories": [
+        "cs.CL",
+        "cs.AI",
+        "cs.IR"
+      ],
+      "published": "2026-12-04T05:29:51+00:00",
+      "link": "https://arxiv.org/pdf/2612.06892v1",
+      "tags": [
+        "keyword:long-doc-qa",
+        "query:long-doc-qa"
+      ],
+      "llm_score": 9.0,
+      "llm_evidence_en": "diagnoses and fixes passage-level reranking failures in multi-hop RAG via grounded-bridge reranking",
+      "llm_evidence_cn": "诊断并修复多跳 RAG 中段落级重排失效的桥接重排方法",
+      "llm_evidence": "诊断并修复多跳 RAG 中段落级重排失效的桥接重排方法",
+      "canonical_evidence": "诊断并修复多跳 RAG 中段落级重排失效的桥接重排方法",
+      "llm_tldr_en": "Rerankers selecting passages for the reader fail on multi-hop QA because later-hop gold matches bridge entities, not the query; Grounded-Bridge Reranking diagnoses this and keeps such evidence in the pool.",
+      "llm_tldr_cn": "检索增强生成在多跳问答中需要跨段落串联证据，但决定哪些段落进入阅读器的重排器常在此场景失效，交叉编码器与列表式 LLM 重排器甚至有害。作者将失败归因于查询不可见的桥接：后跳金标段落与中间桥接实体相关而非与问题字面相关，从而被相关性重排器降权或丢弃，并用桥接注入探针因果验证。据此提出 Grounded-Bridge 重排方法，使桥接证据得以保留。该工作为长文档多跳问答的段落级重排提供了诊断与改进方案。",
+      "llm_tldr": "检索增强生成在多跳问答中需要跨段落串联证据，但决定哪些段落进入阅读器的重排器常在此场景失效，交叉编码器与列表式 LLM 重排器甚至有害。作者将失败归因于查询不可见的桥接：后跳金标段落与中间桥接实体相关而非与问题字面相关，从而被相关性重排器降权或丢弃，并用桥接注入探针因果验证。据此提出 Grounded-Bridge 重排方法，使桥接证据得以保留。该工作为长文档多跳问答的段落级重排提供了诊断与改进方案。",
+      "llm_title_zh": "重排漏掉桥接：用桥接锚定重排诊断多跳 RAG 失败",
+      "llm_motivation_cn": "多跳 RAG 中重排器按查询相关性筛选段落，会误删与桥接实体相关而非与问题字面相关的金标证据。",
+      "llm_method_cn": "通过桥接注入探针因果验证失败原因，并提出 Grounded-Bridge 重排以保留桥接段落。",
+      "llm_result_cn": "诊断实验确认桥接段落被降权是主因，所提重排方法改善了多跳问答的证据选择效果。",
+      "llm_conclusion_cn": "面向桥接实体的重排修正可显著缓解多跳 RAG 中重排器失效的问题。",
+      "llm_tags": [
+        "query:long-doc-qa"
+      ],
+      "matched_query_tag": "query:long-doc-qa",
+      "matched_query_text": "passage-level reranking models for long document question answering",
+      "matched_requirement_id": "req-2",
+      "selection_source": "fresh_fetch"
+    }
+  ],
+  "quick_skim": [
+    {
+      "id": "2612.00868v2",
+      "source": "arxiv",
+      "title": "Instinct-Reranker: From Ranking to Decisions in Retrieval",
+      "abstract": "Retrieval systems and agents use reranker scores not only to order candidates but as decisions: which documents to keep, and whether any is relevant. Current models trade one use for the other: rerankers order well but decide poorly at one threshold, and a dedicated decision model decides well but ranks worse. Instinct-Reranker (0.8B, 2B, and 4B) judges each candidate on its own under a task instruction and returns $P(\\text{yes})$ in one forward pass, trained so that its score level stays stable across retrains. As rankers, our models match or outperform open rerankers of their size on most of nine benchmark families. As decision models, our 4B model outperforms open rerankers and matches or outperforms frontier decision models on tasks such as answer triggering, budget constraints, and decisions across broad retrieval tasks, without giving up ranking. We release all three models on Hugging Face.",
+      "authors": [
+        "Siqiao Xue",
+        "Zexian Zhang",
+        "Ning Hu"
+      ],
+      "primary_category": "cs.CL",
+      "categories": [
+        "cs.CL"
+      ],
+      "published": "2026-12-01T03:52:49+00:00",
+      "link": "https://arxiv.org/pdf/2612.00868v2",
+      "tags": [
+        "keyword:long-doc-qa",
+        "query:long-doc-qa"
+      ],
+      "llm_score": 7.0,
+      "llm_evidence_en": "reranker models that both order candidates and decide relevance",
+      "llm_evidence_cn": "兼具排序与相关性判定能力的重排模型",
+      "llm_evidence": "兼具排序与相关性判定能力的重排模型",
+      "canonical_evidence": "兼具排序与相关性判定能力的重排模型",
+      "llm_tldr_en": "Reranker scores are used both to order and to decide. Instinct-Reranker judges each candidate independently under a task instruction and outputs P(yes) in one pass, matching open rerankers on nine benchmark families while also serving as a decision model.",
+      "llm_tldr_cn": "检索系统与智能体不仅用重排分数排序候选，还用其决定保留哪些文档以及是否存在相关文档，但现有模型往往顾此失彼：重排器排序好而单阈值判定差，专用判定模型判定好而排序差。作者提出Instinct-Reranker，在任务指令下独立评判每个候选并在一次前向中输出是概率，且通过训练保持分数水平稳定。在九类基准上其排序能力与同规模开源重排器持平或更优，4B模型在答案触发等判定任务上亦具竞争力。",
+      "llm_tldr": "检索系统与智能体不仅用重排分数排序候选，还用其决定保留哪些文档以及是否存在相关文档，但现有模型往往顾此失彼：重排器排序好而单阈值判定差，专用判定模型判定好而排序差。作者提出Instinct-Reranker，在任务指令下独立评判每个候选并在一次前向中输出是概率，且通过训练保持分数水平稳定。在九类基准上其排序能力与同规模开源重排器持平或更优，4B模型在答案触发等判定任务上亦具竞争力。",
+      "llm_title_zh": "Instinct-Reranker：从排序走向检索中的决策",
+      "llm_motivation_cn": "重排分数既要用于排序又要用于保留或触发的决策，现有模型难以同时兼顾两种用途。",
+      "llm_method_cn": "提出按任务指令逐个评判候选、一次前向输出是概率的重排模型，并保持跨重训的分数水平稳定。",
+      "llm_result_cn": "在九个基准族上排序能力与同规模开源重排器持平或更优，4B模型在答案触发等判定任务上表现突出。",
+      "llm_conclusion_cn": "统一了检索中的排序与决策，为下游证据筛选与答案触发提供可复用的重排组件。",
+      "llm_tags": [
+        "query:long-doc-qa"
+      ],
+      "matched_query_tag": "query:long-doc-qa",
+      "matched_query_text": "passage-level reranking models for long document question answering",
+      "matched_requirement_id": "req-2",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "7"
+    },
+    {
+      "id": "2612.01118v1",
+      "source": "arxiv",
+      "title": "DocGallery: Diagnosing Multi-Hop Visual Reasoning in Rich Documents",
+      "abstract": "Multimodal models now obtain near-saturated scores on established document and chart benchmarks, which leaves little room to distinguish frontier systems or to identify where they still fail. We introduce DocGallery, a benchmark for multi-hop visual reasoning in rich documents. It comprises 120 documents rendered from agent-written source code, spanning maps, handwritten records, engineering drawings, and dense tables at a mean resolution of 7,655$\\times$6,106 pixels, and 932 questions that each require composing evidence from several regions of a page. Reference answers are computed by programs, and each question comes with its evidence regions and intermediate results. Across 18 frontier models, accuracy ranges from 40.2% to 88.7%. Accuracy declines with the length of the evidence chain, by 9 to 42 points between questions with at most three hops and those with ten or more. The more accurate models also reason more efficiently: the four most accurate models produce 638 to 1,883 output tokens per question on average, whereas three of the five lowest-scoring models produce over 18,000 and exhaust their budget on more than half of the questions. On all questions, tool access removes about a fifth of the errors of Claude Fable 5.2, GPT-6.1 Sol, and Claude Opus 5.5. DocGallery thus leaves clear headroom: no model exceeds 81% on questions with ten or more hops, and fourteen of the 18 models trail the leading model by 14 to 48 points.",
+      "authors": [
+        "Zhiheng Li",
+        "Zongyi Li",
+        "Hengrui Zhang",
+        "Ziyu Su",
+        "Jun Lan",
+        "Beibei Zhang",
+        "Yansi Li",
+        "Linhan Cao",
+        "Zhiyin Yu",
+        "Jiaxian Chen",
+        "Jianing Zhang",
+        "Haobo Lin",
+        "Hao Yu",
+        "Kang Liu",
+        "Linnan Zhao",
+        "Huijia Zhu",
+        "Weiqiang Wang",
+        "Zongyang Ma",
+        "Ziqi Zhang",
+        "Chunfeng Yuan",
+        "Bing Li",
+        "Weiming Hu"
+      ],
+      "primary_category": "cs.CV",
+      "categories": [
+        "cs.CV"
+      ],
+      "published": "2026-12-01T06:50:55+00:00",
+      "link": "https://arxiv.org/pdf/2612.01118v1",
+      "tags": [
+        "keyword:long-doc-qa",
+        "query:long-doc-qa"
+      ],
+      "llm_score": 6.0,
+      "llm_evidence_en": "benchmark requiring composing evidence from several regions of long rich documents",
+      "llm_evidence_cn": "需从长富文档多处区域组合证据的多跳基准",
+      "llm_evidence": "需从长富文档多处区域组合证据的多跳基准",
+      "canonical_evidence": "需从长富文档多处区域组合证据的多跳基准",
+      "llm_tldr_en": "Existing document benchmarks are near-saturated. DocGallery introduces 120 high-resolution rich documents and 932 multi-hop questions whose answers require composing evidence across regions, revealing accuracy from 40.2% to 88.7% across 18 models.",
+      "llm_tldr_cn": "现有多模态文档与图表基准已接近饱和，难以区分前沿系统或定位其失败之处。作者提出DocGallery，用代码渲染出120篇包含地图、手写记录、工程图与密集表格的高分辨率富文档，并设计932个需跨页面多个区域组合证据的多跳问题，答案由程序计算并附带证据区域。评测18个前沿模型，准确率从40.2%到88.7%不等，且随文档复杂度下降。该基准为长文档多跳证据组合能力的诊断提供了新工具。",
+      "llm_tldr": "现有多模态文档与图表基准已接近饱和，难以区分前沿系统或定位其失败之处。作者提出DocGallery，用代码渲染出120篇包含地图、手写记录、工程图与密集表格的高分辨率富文档，并设计932个需跨页面多个区域组合证据的多跳问题，答案由程序计算并附带证据区域。评测18个前沿模型，准确率从40.2%到88.7%不等，且随文档复杂度下降。该基准为长文档多跳证据组合能力的诊断提供了新工具。",
+      "llm_title_zh": "DocGallery：诊断富文档中的多跳视觉推理",
+      "llm_motivation_cn": "现有文档与图表基准接近饱和，难以区分前沿模型并定位其在富文档上的失败点。",
+      "llm_method_cn": "构建含120篇高分辨率富文档与932个多跳问题的基准，问题需跨多个区域组合证据并附带证据标注。",
+      "llm_result_cn": "18个前沿模型准确率介于40.2%至88.7%，并随文档复杂度与证据分散程度下降。",
+      "llm_conclusion_cn": "为长文档多跳视觉证据组合与推理能力提供了可诊断的评测基准。",
+      "llm_tags": [
+        "query:long-doc-qa"
+      ],
+      "matched_query_tag": "query:long-doc-qa",
+      "matched_query_text": "Find retrieval planning methods for multi hop evidence gathering in long document question answering.",
+      "matched_requirement_id": "req-5",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "6"
+    },
+    {
+      "id": "2612.07150v1",
+      "source": "arxiv",
+      "title": "ChunkingVDR: Bridging Page-Level and Token-Level Visual Document Retrieval with Structured Page Chunks",
+      "abstract": "Visual Document Retrieval (VDR) builds retrieval systems by encoding page image into embedding with vision-language models. Existing methods face a fundamental trade-off. Token-level multi-vector models enable fine-grained evidence matching through late interaction, but require substantial storage and incur high retrieval latency. Page-level single-vector models are more efficient, but compress the entire page into a single global representation, causing local evidence to be overlooked. To address this issue, we propose **ChunkingVDR**, a chunk-level multi-vector VDR framework. It first constructs an axial chunk pyramid by partitioning pages along horizontal and vertical reading axes. A lightweight residual alignment adapter then calibrates query and chunk representations through multi-node contrastive learning. Finally, a two-route multi-scale retrieval algorithm aggregates query-relevant evidence across scales. Without costly token-level late interaction, ChunkingVDR enables local-evidence-aware retrieval. Experiments on the ViDoRe v3 benchmark show that ChunkingVDR consistently improves mainstream single-vector backbones, with average gains of $2.10$ and $3.09$ points under the $8$B and $2$B settings, respectively. ChunkingVDR-8B achieves $96\\%$ of the retrieval performance of the best token-level multi-vector model while using only $1.99\\%$ of its storage and $12.05\\%$ of its latency, achieving a better balance between performance and efficiency.",
+      "authors": [
+        "Zeliang Li",
+        "Xiaofen Xing",
+        "Kailing Guo",
+        "JinChen Tang",
+        "Xiangmin Xu"
+      ],
+      "primary_category": "cs.IR",
+      "categories": [
+        "cs.IR",
+        "cs.CV"
+      ],
+      "published": "2026-12-04T09:36:21+00:00",
+      "link": "https://arxiv.org/pdf/2612.07150v1",
+      "tags": [
+        "keyword:long-doc-qa",
+        "query:long-doc-qa"
+      ],
+      "llm_score": 7.0,
+      "llm_evidence_en": "chunk-level multi-vector retrieval for fine-grained evidence matching in long documents",
+      "llm_evidence_cn": "面向长文档细粒度证据匹配的分块级多向量检索",
+      "llm_evidence": "面向长文档细粒度证据匹配的分块级多向量检索",
+      "canonical_evidence": "面向长文档细粒度证据匹配的分块级多向量检索",
+      "llm_tldr_en": "Visual document retrieval trades efficiency against fine-grained evidence matching. ChunkingVDR builds an axial chunk pyramid over pages and adds a residual alignment adapter, improving local evidence matching while keeping retrieval efficient.",
+      "llm_tldr_cn": "视觉文档检索在页级单向量与词级多向量之间存在效率与细粒度证据匹配的取舍：前者压缩整页易漏掉局部证据，后者存储与延迟开销大。作者提出ChunkingVDR，沿页面横纵阅读轴切分构建分块金字塔，并用轻量残差对齐适配器融合页级与词级表示。该方法在保持检索效率的同时提升了局部证据匹配能力。其意义在于为长文档场景下的细粒度证据检索提供了可落地的分块级多向量框架。",
+      "llm_tldr": "视觉文档检索在页级单向量与词级多向量之间存在效率与细粒度证据匹配的取舍：前者压缩整页易漏掉局部证据，后者存储与延迟开销大。作者提出ChunkingVDR，沿页面横纵阅读轴切分构建分块金字塔，并用轻量残差对齐适配器融合页级与词级表示。该方法在保持检索效率的同时提升了局部证据匹配能力。其意义在于为长文档场景下的细粒度证据检索提供了可落地的分块级多向量框架。",
+      "llm_title_zh": "ChunkingVDR：用结构化页面分块桥接页级与词级视觉文档检索",
+      "llm_motivation_cn": "页级单向量检索效率高却压缩整页、忽略局部证据，词级多向量精度高但存储与延迟开销大。",
+      "llm_method_cn": "提出块级多向量视觉文档检索框架，沿横纵阅读轴切分页面构建分块金字塔，并引入轻量残差对齐适配器。",
+      "llm_result_cn": "在视觉文档检索设置下兼顾细粒度局部证据匹配与检索效率，缓解了页级表示的证据丢失问题。",
+      "llm_conclusion_cn": "为长文档细粒度证据检索提供了一种介于页级与词级之间的分块级多向量折中方案。",
+      "llm_tags": [
+        "query:long-doc-qa"
+      ],
+      "matched_query_tag": "query:long-doc-qa",
+      "matched_query_text": "Find papers that improve evidence retrieval for long document question answering and report public benchmark results.",
+      "matched_requirement_id": "req-4",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "7"
+    },
+    {
+      "id": "2612.03596v1",
+      "source": "arxiv",
+      "title": "ENCORE: Private Retrieval Beyond Vector Similarity",
+      "abstract": "Information retrieval (IR) is widely used to obtain information relevant to a query, and a query reveals what its user intends to do; in retrieval-augmented generation (RAG), every user prompt becomes such a query. Private retrieval (PR) hides the query from the IR server, but so far at a large cost in retrieval quality: with the same encoder, Tiptoe, PACMANN and PILLAR reach only 30-47%, 54-77% and 73-91% of the nDCG@10 of non-private exhaustive search on seven text corpora. All three decide their final order by vector similarity. IR systems, in contrast, generally add a second stage that reranks the candidates with a stronger scorer, such as a cross-encoder, and adding such a stage to an existing PR protocol is not enough, since its candidates miss too many relevant documents.   This paper presents ENCORE, a two-stage PR protocol that selects candidates with quantized embedding vectors and reranks them with a cross-encoder; the client fetches the records of both stages through private information retrieval (PIR).   Because ranking is the cross-encoder's job, finer quantization buys almost nothing: on NQ, raising the bit budget from one to four bits per dimension lifts ANN recall@10 from 73.4% to 90.0% and moves final nDCG@10 by at most 0.75 points. With two bits, the first-stage database is 12.6-13.0 times smaller than at full precision, and ENCORE reaches 94-109% of the nDCG@10 of non-private exhaustive search on the seven text corpora. Across these corpora, of up to 32.9M passages, and two cross-modal workloads, ENCORE has the highest nDCG@10 on eight of the nine, even when the same cross-encoder reranks the other protocols' candidates. On the text corpora and costed on the same PIR, the two protocols closest to it in quality need 2.8-31.7 times its communication and 1.0-14.5 times its server computation.",
+      "authors": [
+        "Yunki Kim",
+        "Sunpill Kim",
+        "Hyunjung Son",
+        "Jae Hong Seo"
+      ],
+      "primary_category": "cs.CR",
+      "categories": [
+        "cs.CR",
+        "cs.IR"
+      ],
+      "published": "2026-12-02T10:51:57+00:00",
+      "link": "https://arxiv.org/pdf/2612.03596v1",
+      "tags": [
+        "keyword:long-doc-qa",
+        "query:long-doc-qa"
+      ],
+      "llm_score": 6.0,
+      "llm_evidence_en": "adds a cross-encoder reranking stage to private retrieval to recover ordering quality",
+      "llm_evidence_cn": "在私有检索中加入交叉编码器重排阶段以恢复排序质量",
+      "llm_evidence": "在私有检索中加入交叉编码器重排阶段以恢复排序质量",
+      "canonical_evidence": "在私有检索中加入交叉编码器重排阶段以恢复排序质量",
+      "llm_tldr_en": "Shows private retrieval loses large amounts of nDCG@10 because it orders candidates by vector similarity, and proposes ENCORE, which adds a cross-encoder reranking stage that works beyond vector similarity.",
+      "llm_tldr_cn": "私有检索能隐藏用户查询，但现有协议因仅按向量相似度排序而使检索质量大幅下降，仅相当于非私有穷举搜索nDCG@10的30%至91%。作者提出ENCORE，在私有检索流程中引入类似交叉编码器的更强第二阶段重排器，同时解决候选集合召回不足的问题。实验表明该重排阶段显著缩小了与明文检索的质量差距。该工作说明段落级重排是提升检索排序质量的关键环节。",
+      "llm_tldr": "私有检索能隐藏用户查询，但现有协议因仅按向量相似度排序而使检索质量大幅下降，仅相当于非私有穷举搜索nDCG@10的30%至91%。作者提出ENCORE，在私有检索流程中引入类似交叉编码器的更强第二阶段重排器，同时解决候选集合召回不足的问题。实验表明该重排阶段显著缩小了与明文检索的质量差距。该工作说明段落级重排是提升检索排序质量的关键环节。",
+      "llm_title_zh": "ENCORE：超越向量相似度的私有检索",
+      "llm_motivation_cn": "私有检索协议仅依赖向量相似度排序，导致检索质量相对非私有检索大幅下降。",
+      "llm_method_cn": "在私有检索流程中加入交叉编码器式的第二阶段重排，并改善候选召回不足的问题。",
+      "llm_result_cn": "重排阶段显著提升了私有检索的排序质量，缩小了与明文穷举搜索的差距。",
+      "llm_conclusion_cn": "二阶段重排是超越向量相似度、提升检索排序效果的必要手段。",
+      "llm_tags": [
+        "query:long-doc-qa"
+      ],
+      "matched_query_tag": "query:long-doc-qa",
+      "matched_query_text": "passage-level reranking models for long document question answering",
+      "matched_requirement_id": "req-2",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "6"
+    },
+    {
+      "id": "2612.03623v1",
+      "source": "arxiv",
+      "title": "Web-to-Table: A Comparison of RAG Pipelines for Web-based Table Completion",
+      "abstract": "Tables that describe entities by their attributes are a common way to collect and compare information, but the values needed to fill such tables are often spread over web pages that differ in format, recency and reliability. Retrieval-augmented generation (RAG) can fill table cells from the live web and link every value to the evidence that supports it, yet it is unclear how retrieval for this task is best organised. We compare three RAG pipelines within Web-to-Table, an evaluation framework in which all pipelines share entity matching, evidence-only extraction and deterministic data fusion, and differ mainly in their retrieval strategy. The value-wise pipeline searches once per cell, the record-wise pipeline once per entity, and the adaptive RAG pipeline performs additional searches, with queries written by the language model, wherever evidence remains insufficient. On W2T-Bench, a new benchmark of 1,200 cells on products, cities and athletes with multi-hop attributes and the reference sources excluded, the adaptive RAG pipeline was the most accurate on every dataset across three rounds. It reached 89.9% cell accuracy against 85.1% and 70.4%, while issuing 41% fewer searches and incurring approximately 26% lower cost than the value-wise pipeline. All pipelines achieved approximately 95% precision on filled cells, so they differed mainly in how many cells they could fill.",
+      "authors": [
+        "Thu-Huong Vu",
+        "Christian Bizer"
+      ],
+      "primary_category": "cs.CL",
+      "categories": [
+        "cs.CL",
+        "cs.IR"
+      ],
+      "published": "2026-12-02T11:09:41+00:00",
+      "link": "https://arxiv.org/pdf/2612.03623v1",
+      "tags": [
+        "keyword:long-doc-qa",
+        "query:long-doc-qa"
+      ],
+      "llm_score": 6.0,
+      "llm_evidence_en": "compares retrieval strategies for evidence gathering in RAG",
+      "llm_evidence_cn": "比较RAG中用于证据收集的检索策略",
+      "llm_evidence": "比较RAG中用于证据收集的检索策略",
+      "canonical_evidence": "比较RAG中用于证据收集的检索策略",
+      "llm_tldr_en": "Web-to-Table compares three RAG retrieval strategies for filling entity tables from the web, sharing entity matching and evidence-only extraction, to determine how retrieval should best be organized.",
+      "llm_tldr_cn": "网页表格补全需要从格式各异、时效不同的网页中收集证据，但检索应如何组织尚不明确。本文在Web-to-Table框架中比较按单元格检索、按实体检索与自适应检索三种RAG流水线，其余环节保持一致。实验揭示不同检索策略在证据覆盖率与可靠性上的权衡，为面向文档证据的检索规划提供参考。",
+      "llm_tldr": "网页表格补全需要从格式各异、时效不同的网页中收集证据，但检索应如何组织尚不明确。本文在Web-to-Table框架中比较按单元格检索、按实体检索与自适应检索三种RAG流水线，其余环节保持一致。实验揭示不同检索策略在证据覆盖率与可靠性上的权衡，为面向文档证据的检索规划提供参考。",
+      "llm_title_zh": "Web-to-Table：面向网页表格补全的RAG流水线比较",
+      "llm_motivation_cn": "网页表格补全所需信息分散在不同网页中，如何组织检索证据尚缺乏系统比较。",
+      "llm_method_cn": "在同一框架下对比按单元格、按实体与自适应三种检索策略的RAG流水线。",
+      "llm_result_cn": "实验展示了不同检索策略在证据质量与覆盖上的差异与权衡。",
+      "llm_conclusion_cn": "该比较为面向证据收集的检索规划设计提供了可复用经验。",
+      "llm_tags": [
+        "query:long-doc-qa"
+      ],
+      "matched_query_tag": "query:long-doc-qa",
+      "matched_query_text": "Find retrieval planning methods for multi hop evidence gathering in long document question answering.",
+      "matched_requirement_id": "req-5",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "6"
+    },
+    {
+      "id": "2612.07618v1",
+      "source": "arxiv",
+      "title": "Transition-Regularized Unit Attention: Goal-Conditioned Selection for Multi-Step Reasoning over Text",
+      "abstract": "Beyond surface-level comprehension, reliable multi-step reasoning over text is central to advanced language understanding: models must compose nonlocal evidence to derive conclusions. Yet models may exploit reasoning shortcuts, matching salient local patterns rather than selecting the entities, facts, rules, or propositions required by a query. Pretrained Transformer encoders preserve the natural-language input interface, but content-based attention and final-label supervision can leave intermediate unit selection weakly constrained; graph and proof systems provide stronger control but require structures absent from standard text tasks. We propose Transition-Regularized Unit Attention (TRUA), an end-to-end framework that models intermediate selection as a goal-conditioned transition distribution over text-grounded units, regularized by ordered reasoning paths or unordered evidence sets under one objective. We instantiate this framework with a two-branch unit-attention core separating inter-unit aggregation from query-guided step selection. Across entity-path and proposition-reasoning benchmarks, TRUA improves length generalization, aligns selection with reference transitions or evidence, transfers its supervision gains across attention cores, and more often retrieves all premises required by multi-step proofs than matched content attention. These results are consistent with reduced reliance on reasoning shortcuts and position TRUA as a practical route toward evidence-grounded reasoning without graph or proof structures as model inputs.",
+      "authors": [
+        "Yao Wang",
+        "Katsumi Inoue",
+        "Weiqun Wang",
+        "Kun Gao"
+      ],
+      "primary_category": "cs.CL",
+      "categories": [
+        "cs.CL",
+        "cs.AI"
+      ],
+      "published": "2026-12-04T15:10:08+00:00",
+      "link": "https://arxiv.org/pdf/2612.07618v1",
+      "tags": [
+        "keyword:long-doc-qa",
+        "query:long-doc-qa"
+      ],
+      "llm_score": 6.0,
+      "llm_evidence_en": "goal-conditioned selection of entities, facts and rules for multi-step reasoning over text",
+      "llm_evidence_cn": "面向多步文本推理的目标条件化证据单元选择",
+      "llm_evidence": "面向多步文本推理的目标条件化证据单元选择",
+      "canonical_evidence": "面向多步文本推理的目标条件化证据单元选择",
+      "llm_tldr_en": "Multi-step reasoning over text is undermined by shortcut matching of salient local patterns; TRUA adds transition regularization to unit attention so models select query-relevant entities, facts and rules.",
+      "llm_tldr_cn": "多步文本推理要求模型组合分散在文本各处的证据，但现有 Transformer 编码器容易依赖显著局部模式走捷径，中间证据单元的选择缺乏约束。作者提出转移正则化单元注意力 TRUA，在端到端框架中对目标条件化的单元选择施加转移一致性正则，使模型选出查询真正需要的实体、事实与规则。实验表明该方法提升了多步推理的准确性并减少捷径行为。其贡献在于无需图或证明结构即可强化文本证据选择。",
+      "llm_tldr": "多步文本推理要求模型组合分散在文本各处的证据，但现有 Transformer 编码器容易依赖显著局部模式走捷径，中间证据单元的选择缺乏约束。作者提出转移正则化单元注意力 TRUA，在端到端框架中对目标条件化的单元选择施加转移一致性正则，使模型选出查询真正需要的实体、事实与规则。实验表明该方法提升了多步推理的准确性并减少捷径行为。其贡献在于无需图或证明结构即可强化文本证据选择。",
+      "llm_title_zh": "转移正则化单元注意力：面向文本多步推理的目标条件化选择",
+      "llm_motivation_cn": "多步文本推理中模型易匹配显著局部模式而非选择查询所需证据，中间单元选择约束不足。",
+      "llm_method_cn": "提出转移正则化单元注意力框架，对目标条件化的证据单元选择施加转移一致性约束。",
+      "llm_result_cn": "实验显示该方法提升多步推理表现并减少依赖局部捷径的行为。",
+      "llm_conclusion_cn": "在标准文本输入接口下强化证据单元选择，可有效支持非局部证据的组合推理。",
+      "llm_tags": [
+        "query:long-doc-qa"
+      ],
+      "matched_query_tag": "query:long-doc-qa",
+      "matched_query_text": "selecting relevant context from long documents for question answering",
+      "matched_requirement_id": "req-3",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "6"
+    }
+  ]
+}
