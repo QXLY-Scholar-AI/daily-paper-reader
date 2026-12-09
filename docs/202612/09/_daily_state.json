@@ -1,0 +1,121 @@
+{
+  "date": "20261209",
+  "date_label": "",
+  "generated_at": "2026-12-09 04:22:21 UTC",
+  "recommend_exists": true,
+  "run_count": 1,
+  "papers": [
+    {
+      "paper_id": "2612.09315v1",
+      "route": "202612/09/2612.09315v1-a-traceable-clause-level-retrieval-and-evidence-based-question-answering-system-for-tunnel-specifications",
+      "title": "A Traceable Clause-Level Retrieval and Evidence-Based Question Answering System for Tunnel Specifications",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "long-doc-qa"
+        }
+      ],
+      "score": 8.0,
+      "evidence": "两阶段候选检索加结构感知的条款级重排以定位证据",
+      "first_seen_at": "2026-12-09 04:22:21 UTC",
+      "updated_at": "2026-12-09 04:22:21 UTC"
+    },
+    {
+      "paper_id": "2612.09357v1",
+      "route": "202612/09/2612.09357v1-learning-multi-turn-search-with-sibling-action-values-in-partial-trees",
+      "title": "Learning Multi-Turn Search with Sibling Action Values in Partial Trees",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "long-doc-qa"
+        }
+      ],
+      "score": 8.0,
+      "evidence": "训练多轮搜索智能体规划下一步检索并决定何时基于检索证据作答",
+      "first_seen_at": "2026-12-09 04:22:21 UTC",
+      "updated_at": "2026-12-09 04:22:21 UTC"
+    },
+    {
+      "paper_id": "2612.09880v1",
+      "route": "202612/09/2612.09880v1-when-evidence-metrics-disagree-controlled-evaluation-of-budgeted-multi-hop-question-answering",
+      "title": "When Evidence Metrics Disagree? Controlled Evaluation of Budgeted Multi-Hop Question Answering",
+      "section": "deep",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "long-doc-qa"
+        }
+      ],
+      "score": 8.0,
+      "evidence": "对预算受限多跳问答的证据分配与段落级支撑进行受控评测",
+      "first_seen_at": "2026-12-09 04:22:21 UTC",
+      "updated_at": "2026-12-09 04:22:21 UTC"
+    },
+    {
+      "paper_id": "2612.09200v1",
+      "route": "202612/09/2612.09200v1-marginal-utility-gating-context-engineering-by-answer-movement-not-intrinsic-relevance",
+      "title": "Marginal-Utility Gating: Context Engineering by Answer-Movement, Not Intrinsic Relevance",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "long-doc-qa"
+        }
+      ],
+      "score": 7.0,
+      "evidence": "对检索段落是否纳入问答上下文进行门控筛选",
+      "first_seen_at": "2026-12-09 04:22:21 UTC",
+      "updated_at": "2026-12-09 04:22:21 UTC"
+    },
+    {
+      "paper_id": "2612.09466v1",
+      "route": "202612/09/2612.09466v1-wikisetrisk-bounded-graph-conditioned-evidence-set-retrieval-for-llm-compiled-wikis",
+      "title": "WikiSetRisk: Bounded Graph-Conditioned Evidence-Set Retrieval for LLM-Compiled Wikis",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "long-doc-qa"
+        }
+      ],
+      "score": 7.0,
+      "evidence": "在阅读预算下为多跳检索选择联合证据集，并有选择地触发图感知检索",
+      "first_seen_at": "2026-12-09 04:22:21 UTC",
+      "updated_at": "2026-12-09 04:22:21 UTC"
+    },
+    {
+      "paper_id": "2612.06169v1",
+      "route": "202612/09/2612.06169v1-fastlvu-fast-long-video-understanding-via-parametric-memory-retrieval",
+      "title": "FastLVU: Fast Long-Video Understanding via Parametric Memory Retrieval",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "long-doc-qa"
+        }
+      ],
+      "score": 6.0,
+      "evidence": "借助参数化记忆按问题似然对长上下文片段排序",
+      "first_seen_at": "2026-12-09 04:22:21 UTC",
+      "updated_at": "2026-12-09 04:22:21 UTC"
+    },
+    {
+      "paper_id": "2612.09862v1",
+      "route": "202612/09/2612.09862v1-chase-conformal-heuristic-search-for-multi-hop-evidence-retrieval-on-knowledge-graphs",
+      "title": "CHASE: Conformal Heuristic Search for Multi-hop Evidence Retrieval on Knowledge Graphs",
+      "section": "quick",
+      "tags": [
+        {
+          "kind": "query",
+          "label": "long-doc-qa"
+        }
+      ],
+      "score": 6.0,
+      "evidence": "带校准搜索规划的有界跳多跳证据检索",
+      "first_seen_at": "2026-12-09 04:22:21 UTC",
+      "updated_at": "2026-12-09 04:22:21 UTC"
+    }
+  ]
+}

@@ -1,0 +1,583 @@
+Title: When Evidence Metrics Disagree? Controlled Evaluation of Budgeted Multi-Hop Question Answering
+
+URL Source: https://arxiv.org/pdf/2612.09880v1
+
+Published Time: Tue, 08 Dec 2026 04:06:23 GMT
+
+Number of Pages: 20
+
+Markdown Content:
+# When Evidence Metrics Disagree? Controlled Evaluation of Budgeted Multi-Hop Question Answering 
+
+Cheng Shen 1, †, Tianyi Zhou 2, †, Aniri 3, Jinhe Bi 3, Peng Li 1,* , Zijun Jia 4,*  
+
+> 1
+
+National University of Defense Technology  
+
+> 2
+
+City University of Hong Kong  
+
+> 3
+
+LMU Munich 4 Beihang University 
+
+Abstract 
+
+A multi-hop question answering system can re-trieve the right article yet omit the passage that supports the answer. Under a tight evidence budget, therefore, an article hit alone tells us little about what the reader actually saw or how it responded. To address this gap, we introduce the Controlled Evidence Allocation Evaluation Protocol (CEAP), which binds annotations to source occurrences, checks the token count of the complete evidence shown to the reader, and measures how answers change when one stage of the pipeline is varied. For systems that propose several contexts, CEAP further com-putes the expected best answer score over a shared anchor and alternatives matched in num-ber and length. We demonstrate CEAP through controlled comparisons on three benchmarks. On HotpotQA, for example, changing the def-inition of a match shifted measured coverage even when predictions were held fixed. On the MultiHop-RAG news release, sparse window selection within shared articles gained 2.52 F1 points over dense selection at a 192-token cap, but restricting both rankers to equal-length can-didate windows on the same questions reduced that gap by 2.90 points, leaving its direction unresolved. Finally, on MuSiQue, matching candidate counts and lengths largely removed the best-case advantage of an expanded pro-posal family. Together, these results show that CEAP makes each conclusion traceable to the evidence, the input change, and the alternatives that support it. 
+
+1 Introduction 
+
+Answering a multi-hop question can require facts from several sources (Yang et al., 2018; Trivedi et al., 2022; Tang and Yang, 2024). A retrieval-augmented system first finds relevant material and then allocates the reader’s input budget among pas-sages (Lewis et al., 2020; Karpukhin et al., 2020). Under a hard cap, choosing one passage can dis-place another, and the order in which they appear can affect the answer (Liu et al., 2024). A relevant article in the retrieval results is only the first link between a question and an answer. Consider a question about the designer of a bridge in Lina’s birthplace, as illustrated in Fig-ure 1. Both articles can be retrieved even if the selectable passages omit the designer’s name. If the full fact does appear inside a longer passage, one evaluator might count the occurrence while an-other requires an exact sentence match. The reader might even answer correctly with either input. Each observation calls for a different follow-up: inspect the available passages, specify the matching rule, or change the input and measure the response. Pipeline benchmarks, evidence-access studies, claim-support measures, and document-utility scores each illuminate part of this chain (Rau et al., 2024; Krishna et al., 2025; Xia, 2026; Ru et al., 2024; Salemi and Zamani, 2024). Comparing com-plete contexts under a common budget poses a joint question. When evidence coverage and answer quality disagree, how can an evaluator tell whether the difference arises from what counts as evidence, which inputs changed, or which alternatives a sys-tem was allowed to offer? The Controlled Evidence Allocation Evalua-tion Protocol (CEAP) links each annotated occur-rence to its source and checks the exact token count after the evidence is rendered. It records what the evaluator varies, seals the inputs and predictions, and joins the references offline. In Figure 1a, for example, the designer’s name is missing before al-location. The next experiment would change prepa-ration. The separate allocation example in panel (b) assumes that the relevant units are available. These records also allow us to ask two questions about system selection. First, would a policy se-lected by a coverage measure also produce the best observed answers on the same questions? Second, if one family of policies offers more distinct con-texts, how much of its best-case advantage survives 1arXiv:2612.09880v1 [cs.CL] 6 Dec 2026 (a) Trace source evidence (b) Compare budgeted inputs (c) Match candidate contexts 
+
+> Illustrative question · fictional excerpts
+
+Who designed the bridge in Lina’s birthplace? 
+
+Lina Orr Bridge                  
+
+> Lina was born in Orr. It spans the river.
+> Designed by R. Lane.
+> Evidence stage Birthplace Designer
+> Retrieved windows Orr R. Lane Selectable units Orr No witness Only “It spans the river.” survives from the bridge article.
+> HotpotQA · one verified question
+> Bind each slot to its source ID and character offsets.
+> Evidence stage Annotated slot IDs
+> Resolved slots 0123
+> Exact corpus match 13
+> Selectable slots 3
+> Only slot 3 enters the paired comparison in (b).
+> HotpotQA · paired allocation
+> Hold the question, BM25 pool, scores and reader fixed.
+
+Static 
+
+> Seed two distinct titles. Use relevance and title links. Fill by descending relevance.
+
+SC-d 
+
+> Seed a witness–target pair. Fall back to Static if the link is absent or the seed is too long.
+> Serialize the complete evidence string
+> Titles, numbering, copied spans and separators
+
+|TR(σ( X))| ≤ B = 384 Recheck appends and reorders.                  
+
+> 1 QA call / arm Seal outputs Join references
+> Offline comparison on the same question
+> Observed quantity Static SC-d
+> Evidence tokens 382 378
+> Available slots retained 0 / 1 1 / 1
+> All annotated slots covered 0 / 4 1 / 4
+> Answer F1 / EM 1.00 / 1.00 1.00 / 1.00
+> Slot 3 is recovered. Both answers earn full credit.
+> Illustrative candidate families
+> Alternative lengths in native evidence tokens
+> Family A Anchor 100
+> Family B Anchor 100 80
+
+Draw two contexts per family      
+
+> Shared anchor + one uniformly drawn alternative
+> Count only A · 100 B · 100 or 80
+> Count + length A · 100 B · 100
+> MuSiQue · best-case gain over the anchor
+> Expanded − binary family · F1 points
+> 250 questions · Qwen2.5-7B · 192-token cap
+> All candidates
+
++8.87  
+
+> Count only
+
+−2.03  
+
+> Count + length
+
+−0.04    
+
+> −2 048
+> Paired 95% CI for count + length [−0.91, +0.74]
+
+223/250 questions forced the same alternative. Figure 1: An illustrative question and two hypothetical comparisons. (a) Circles track birthplace and squares track designer. Preparation loses the designer witness. (b) A separate allocation comparison holds the pool, scorer, reader, and cap fixed. (c) The hypothetical trace and answer rankings disagree. Here the dark square denotes the shared anchor context. Both families can be compared at matched counts and lengths. 
+
+a fair comparison? To address these questions, CEAP keeps a reference context available to both families and matches the number and native token lengths of their alternative contexts. In deployment, however, a policy must still choose among these contexts without access to answer scores. Our experiments on HotpotQA, MuSiQue, and MultiHop-RAG follow these distinctions. Chang-ing the match rule moved a coverage comparison with predictions fixed. Within shared news articles, the difference between two window policies de-pended on which windows were eligible and which reader saw them. In a screened HotpotQA choice test, the trace-informed and title-recall rules chose the same system. In recorded proposal families, ex-act length matching often left only one admissible alternative beyond the shared reference context. Our contributions are summarized as follows: • Comparable evidence measurements. We introduce a source-bound record and an exact serialization check that enable evaluators to distinguish a change in measured coverage from a change in the passages available to the reader. • Interpretable behavioral comparisons. We design paired interventions to locate input dif-ferences and measure the reader’s response, and we introduce a proxy–utility audit that tests the system choice implied by an evidence measure on the same declared menu. • Fair finite opportunity comparisons. We develop shared-anchor references matched in candidate count and length that quantify how much headroom remains when families offer comparable alternatives, separately from the utility and cost of choosing one. 
+
+2 Related Work 
+
+Retrieval and evidence allocation. Multi-step re-trieval seeks complementary sources, and maximal marginal relevance (MMR) and SetR select sets of passages (Trivedi et al., 2023; Zhao et al., 2021; Carbonell and Goldstein, 1998; Lee et al., 2025). PAGE-RAG promotes evidence using query-local provenance, while SEAL replaces passages at a fixed count (Deng et al., 2026; Lahmy and Yoze-vitch, 2025). CARROT and context compressors change the input under their own cost or length con-straints (Wang et al., 2026b; Xu et al., 2024; Yoon et al., 2024). Input length and distractors can affect answers even when the underlying task is held fixed (Levy et al., 2024; Cuconasu et al., 2024). We adapt MMR and the extractive RECOMP scorer to the same selectable spans, renderer, and budget. Their scores characterize these shared-interface adapta-tions. 
+
+Evaluation, usage, and attribution. BERGEN standardizes pipeline evaluation. FRAMES and ONCU compare evidence-access conditions, while eRAG scores the downstream utility of individ-ual documents (Rau et al., 2024; Krishna et al., 2025; Xia, 2026; Salemi and Zamani, 2024). 2RAGChecker, ALCE, and AIS examine support or attribution for answer claims (Ru et al., 2024; Gao et al., 2023; Rashkin et al., 2023). Evidence-aware retrieval scores can also affect which system is selected, with downstream gains that depend on the generator and prompt (Ghosh et al., 2026). Fi-nally, ProvenAI uses response changes after source removal to assess attribution (Faizan and Alharthi, 2026). For budgeted allocation, CEAP adds three controls beyond these evaluations: it carries the same source-bound identities through the pipeline, pairs whole serialized contexts under an interven-tion, and matches the number and lengths of evalu-ated alternatives. Appendix D compares the result-ing evaluation contracts. 
+
+3 Controlled Evidence Allocation Evaluation 
+
+3.1 Inputs and intervention contracts 
+
+For question q and arm a, retrieval returns an or-dered list of parents or windows Cqa from a ver-sioned corpus. Preparation maps it to selectable copied units Vqa with source identifiers and offsets. The allocator emits an ordered sequence Xqa . With serializer σ, reader R, and its native tokenizer TR,a valid allocation satisfies 
+
+|TR(σ(Xqa )) | ≤ B. (1) Tokenize the complete evidence string, including source titles, numbering, and separators. Tokeniza-tion of concatenated text need not equal the sum of the lengths of its parts. Check the wrapped prompt and generation capacity separately. The evaluator declares which interface varies and which ones remain fixed (Table 1). A win-dow comparison can keep the ordered articles and vary their spans. An allocation comparison can keep the prepared pool and vary which units are shown. A reader comparison can hold exact evi-dence bytes fixed and apply each reader’s native wrapper. Matching the cap across readers can in-stead yield different text. We verify offsets, seri-alization, and complete predictions before joining answer keys and trace references. Privileged ac-cess conditions declare any annotations used to construct inputs (Appendix A). 
+
+3.2 Source-bound structural measurement 
+
+An annotation slot is one item of evidence named by the benchmark. We bind it to an occurrence in a particular source version. A witness is a span         
+
+> Interface varied Shared across arms Retrieved sources Corpus, preparation and allocation rules, scorer, reader Window within source Ordered article IDs, declared window menu Preparation Retrieved source text and scoring rule Allocation Eligible units, scores, reader, feasible cap Reader Identical evidence bytes, checked un-der each native tokenizer
+> Table 1: Core comparisons at a fixed evidence cap. Paired arms share questions. Downstream rules are held fixed where compatible. Reader wrappers and diag-nostic access conditions declare their own input limits.
+
+or source unit that satisfies the declared match. A matching relation r defines what qualifies as a witness in the target corpus, such as complete-unit equality, literal containment within one copied span, or verified whole-parent identity. Whole-parent identity measures parent reach. Full-unit equality depends on the unit definition. A title alone cannot identify which passage or revision contains an annotated fact. Let Gq be the resolved slots and Krq those com-patible with the corpus. The sets T rqa , P rqa , and Srqa 
+
+contain slots with witnesses in retrieved text, se-lectable units, and selected evidence, respectively. When units map to retrieved text, selected units map to eligible units, and the mappings preserve witnesses under r,
+
+Srqa ⊆ P rqa ⊆ T rqa ⊆ Krq ⊆ Gq. (2) For example, a fact wholly contained in an eligi-ble copied unit also occurs in its source window under compatible normalization. Equality to the unit and equality to the entire window are different tests. We check inclusion only for compatible stage relations, and omit a retrieval level when it has no valid interpretation for the given inputs. Repeated witnesses count once per slot. For any one of these sets, coverage divides its size by |Gq| on questions with resolved slots. A question-macro mean weights such questions equally. A slot-micro mean pools their numera-tors and denominators. If |Gq| > 0 and the pool has no eligible units, prepared and selected cover-age are zero. We omit questions without resolved slots from these coverage means and record the reason. When P rqa is nonempty, selected coverage factors into prepared availability and conditional re-tention: |Srqa |/|Gq| = ( |P rqa |/|Gq|)( |Srqa |/|P rqa |).3Against reference arm 0, report both recovered slots 
+
+Srqa \ Srq0 and displaced slots Srq0 \ Srqa .In one HotpotQA case, two of four resolved slots match the corpus and one reaches an eligible unit. Static omits that slot at 382 tokens, and source-backed completion restores it at 378. Both answers receive full credit (Appendix A.2). The trace certi-fies reach under r. Establishing semantic support requires a separate relation, and the observed an-swers show the response to the actual inputs. 
+
+3.3 Paired answers and proxy choices 
+
+For answer utility Uq(a), compare Uq(a) − Uq(0) 
+
+over the intended paired question set, including valid null cases and empty outputs. Distinguish changes in evidence bytes, trace, answer text, and score. A proxy Mq(a) may have a different eligible frame from answer scores. Report both denomina-tors, and repeat the ordering on their intersection when the difference matters. Opposite nonzero signs of the paired mean dif-ferences indicate a point-order disagreement. For a proxy-selected arm aM in menu D on a common answer frame Q, let ¯UQ(a) be mean answer utility over Q. The observed utility gap is 
+
+max 
+
+> a∈D
+
+¯UQ(a) − ¯UQ(aM ). (3) For a proxy tie, report the range of gaps over its maximizing arms. The gap measures the observed decision on this menu. Assess direction and un-certainty with paired question intervals and appli-cable source sensitivities, and keep retrospective audits separate from predeclared choice tests (Ap-pendix B.2). 
+
+3.4 Finite opportunity under matched references 
+
+A finite family Aq contains evaluated contexts for one question under the same reader, prompt, de-coding, and scoring contract. Deduplicate exact evidence bytes and require equal lengths and scores for duplicates. The anchor is one reference con-text available to every family. Include it exactly once and denote its answer utility by u0. Head-room measures the best observed gain over using the anchor alone. Its raw value is Oq − u0 for 
+
+Oq = max a∈A q Uq(a). For a realized policy a in that family it equals realized gain Uq(a) − u0 plus regret Oq − Uq(a).The count-matched oracle (CMO) draws k − 1
+
+nonanchor contexts uniformly without replacement, where k includes the anchor and cannot exceed the smallest family for that question. For sorted nonanchor utilities u1 ≤ · · · ≤ um and 1 < k ≤
+
+m + 1 , its expected maximum is 
+
+E[Ok] = 
+
+> m
+
+X
+
+> j=k−1
+
+ j−1
+
+> k−2
+
+  mk−1
+
+ max( u0, u j ). (4) A draw with largest index j chooses its other in-dices from the first j − 1. At k = 1 the maximum is u0. The uniform draw gives each distinct alter-native the same chance of inclusion, independently of its score. This adapts the subset logic of pass@ k
+
+to an obligatory anchor and graded utility (Chen et al., 2021). The count-and-length-matched oracle (CLMO) also matches the length composition. Use a positive integer width w to group nonanchor contexts of na-tive evidence length ℓ into bins b = ⌊ℓ/w ⌋. Width 
+
+w = 1 matches exact lengths. For family f with 
+
+mf,b alternatives in bin b, draw rb = min f mf,b 
+
+independently across bins and uniformly without replacement within each bin. If cf,b (t) options have utility at most t, the maximum has cumulative distribution 
+
+Ff (t) = 1[t ≥ u0] Y
+
+> b
+
+ cf,b (t)
+
+> rb
+
+ mf,b 
+
+> rb
+
+ . (5) The maximum is at most the threshold only if ev-ery draw and the anchor are at most that threshold. Zero quotas contribute one. The finite survival sum yields the expectation (Appendix A.3). If matching lengths leaves only k′ = 1 + P 
+
+> b
+
+rb contexts, com-pare with count-only matching at k′ as well. For example, suppose both families offer the anchor and a 100-token alternative. One also offers an 80-token alternative. At k = 2 , count matching can draw either alternative from the larger family. Exact length matching forces both families to draw the 100-token one. These score-independent draws compare observed opportunity. They leave con-struction cost and the utility of an actual selection to separate measurements. 
+
+3.5 Compatible allocation policies 
+
+Static seeds a feasible distinct-title pair by rel-evance and a literal title-link bonus, then fills by relevance. Source-Backed Evidence Comple-tion (SBEC) reconstructs the seed from directed witness–target pairs in the same pool and falls back to Static if links are absent or the seed does not fit. 4251 334 415 135                   
+
+> −1024
+> (a) Corpus match · 1,135 annotated slots
+> Eligible exact 22.11% Substring only 29.43% Title only 36.56% Title unmatched 11.89%
+> By question · exact 21.35% · containment 51.31%
+> (b) Prepared match · BGE minus BM25 (pp)
+> BM25 BGE
+> Exact 15.30% 15.29%
+> Containment 34.49% 36.50%
+> (c) Adjacent pairs · fi xed BM25 parents
+> Containment 34.49% →35.90%
+> Recovered · scorer time 17/21 slots · 2.07×
+> Static ΔF1 −0.16 [ −2.38, 2.02]
+
+Figure 2: Three HotpotQA comparisons with distinct de-nominators and controls. (a) Corpus matches for 1,135 slots; exact means equality to a whole unit. (b) BGE mi-nus BM25 question-macro prepared coverage over 472 questions under two literal relations. Absolute percent-ages read from BM25 to BGE. (c) Adjacent sentence-pair preparation on fixed BM25 parents, measured under a common containment rule. Intervals resample paired questions. 
+
+Its Static-style display variant SC-d also checks the resulting order with the complete serializer. We use these policies as controlled probes alongside task-specific MMR and matched-span RECOMP adaptations. Appendix A.5 gives the fixed selection and feasibility rules. 
+
+4 Experiments 
+
+4.1 Setup 
+
+We measure annotated sentences on HotpotQA, ver-ified source paragraphs on MuSiQue, and source-bound facts on MultiHop-RAG. HotpotQA sup-plies 472 previously observed training-derived questions and two official development samples: 545 questions without a detected match to earlier project rosters and 991 previously rostered cases. MuSiQue supplies 1,200 development questions. MultiHop-RAG comprises all 2,556 news ques-tions, including 301 nulls; its 6,084 aligned fact slots belong to the 2,255 answerable questions. We report question-macro trace, normalized token F1, and exact match (EM). The primary evidence caps are 384 native tokens on HotpotQA and MuSiQue and 192 on news. Appendix B identifies the readers and pools for each comparison. We compute differences within questions before averaging. On a complete release the difference is a finite mean; a paired question-bootstrap inter-val describes how it varies under resampling those 0 4 8 12 16 Article recall Window facts Prepared facts Selected facts         
+
+> pp
+> 01234F1 EM
+> points
+> Structural trace ·2,255 answerables Answer utility ·2,556 questions
+
+Figure 3: Natural sparse minus dense retrieval on MultiHop-RAG. Coverage differences (percentage points) use 2,255 answerable questions; F1 and EM differences use all 2,556. The open marker denotes arti-cle recall; whiskers are paired 95% question intervals. 
+
+questions. To assess dependence, we connect ques-tions sharing a candidate source from either arm. In the shared-article news comparison the largest component contains 2,548 of 2,556 questions, and the MuSiQue source graph has one component. These designs support within-frame comparisons. Appendix B.2 reports sensitivity to source depen-dence and multiple comparisons. 
+
+4.2 RQ1: When are evidence measurements comparable? 
+
+Changing what counts as a match moved a cov-erage comparison without changing a single pre-diction. Under whole-unit equality, dense BGE and sparse BM25 each reached 182 annotated slots on HotpotQA; their question-macro difference was 
+
+−0.01 percentage points. When a selectable pas-sage could contain the annotated sentence, BGE led by 2.01 [0 .12 , 3.89] points. The number of ques-tions with no witness in either pool fell from 295 to 154. Both measurements use the same pools, text, and predictions (Figure 2b). How much of this difference could better prepa-ration recover? Across the DPR corpus, 251 of 1,135 slots matched a whole unit and another 334 appeared inside a same-title passage. Yet only 234 of those substring-only slots were present in the retrieved BM25 parents, and 213 already had a se-lectable witness. We held those parents and the containment rule fixed and admitted adjacent sen-tence pairs. This recovered 17 of the remaining 21 slots, raised prepared coverage from 34.49% to 35.90%, and roughly doubled scorer time. Static F1 changed by −0.16 [ −2.38 , 2.02] . The corpus-wide 5−2 0 2 4 6                                        
+
+> Sparse −dense F1 (points)
+> Window contract Reader Cap Pairs Gap [95% interval]
+> Full window menu 7B 192 2,556 +2.52 [+1.08, +3.98] Equal-length menu 7B 192 2,556 −0.38 [−1.41, +0.67] Matched fi nal input 7B 192 1,603 +1.55 [−0.16, +3.27] Matched fi nal input 7B 384 1,540 +2.49 [+0.67, +4.29] Matched fi nal input 7B 768 1,487 +2.07 [+0.42, +3.75] Matched fi nal input 32B 192 1,603 +3.39 [+1.54, +5.25]
+> Filled: principal cap and reader Open: secondary contrasts
+
+Figure 4: Window choice under three input contracts on MultiHop-RAG. Each point is the direct sparse-minus-dense F1 gap, with a paired 95% question interval. All rows fix the ordered shared articles before window selection. Filled marks identify the principal conditions. The final-input rows match native length and distinct article count; their eligible pairs vary by cap. The 32B row changes reader on the same 1,603 pairs. On the same 2,556 questions, restricting the full menu changed the 7B gap by −2.90 [ −4.70 , −1.14] F1. Almost all questions share a source component. 
+
+gap between definitions therefore overstated the op-portunity available at this interface (Appendix C.1). 
+
+4.3 RQ2: What can controlled comparisons diagnose? 
+
+Nearly equal article recall concealed a much larger difference inside the retrieved articles. On the full news release, BM25 exceeded BGE by 0.54 per-centage points in article recall and 13.80 in window-level fact coverage (Figure 3). Of the latter gap, 12.71 points came from fact slots whose article both retrievers found. The sparse-only and dense-only article contributions partly offset one another. The shared-article difference suggested a specific intervention: change which window represents a shared article and measure the resulting answers. We fixed the ordered intersection of the two top-20 article lists. From the full window inventory, BM25 and BGE each selected one window per shared article. Both arms used the same prepa-ration, scorer, Static allocator, and Qwen2.5-7B reader. Eight questions with empty intersections remained in the comparison. At 192 tokens, sparse window selection gained 2.52 [1 .08 , 3.98] F1 over dense selection (Figure 4). The common cap still allowed a mean absolute difference of 9.70 tokens in the actual inputs. Restricting the candidate windows changed that result. For each shared article we admitted win-dows of one common native token length. Of 25,072 question–article occurrences, 21,087 still offered at least two distinct windows. The rankers produced different packed evidence on 1,490 of 2,556 questions, down from 2,248 with the full menu. Sparse selection still reached more anno-tated facts, by 0.91 percentage points on the 2,255 answerable questions. On all 2,556 questions, its F1 gap was −0.38 [ −1.41 , 0.67] . Relative to the full menu, the sparse advantage fell by 2.90 F1 points on the same questions (Figure 4). Both arms lost F1 under the restriction (Table 5). The restric-tion changes which passages are available and still permits different packed lengths. Matching final length and article count poses a different question. Before generation we con-structed feasible copied prefixes, allowing the last unit to be clipped. On the 1,603 eligible pairs at 192 tokens the sparse–dense difference was +1 .55 [−0.16 , 3.27] F1. The original full-menu gap on these same pairs was +2 .45 F1, giving a paired change of −0.90 [ −2.18 , 0.37] . Although the dis-tinct article counts agreed, the selected article iden-tities differed on 622 pairs. Thus the full-menu ad-vantage depends on the input contract. Neither ac-tive comparison identifies a causal effect of length alone. Wider caps and the already-equal-length descriptive subgroups have different membership (Appendix C.2). Did the diagnosis improve system choice? A rule informed by prepared containment and a simpler title-recall rule both chose reciprocal rank fusion (RRF) on the training-derived HotpotQA frame. Prior F1 chose BGE. On the 545 screened devel-opment questions, RRF exceeded BGE by 1.13 [−1.22 , 3.45] F1, meeting the prespecified one-point magnitude condition but missing its positive lower bound. On this menu the trace and title rules therefore attained identical utility. Their common choice had an unresolved advantage over the choice by prior F1. 6−2 0 5 10 7B 32B 32B − 7B           
+
+> −20510 −20510
+> (a) Natural retrieval
+> 1,024 questions
+> (b) Full window menu
+> 1,024 questions
+> (c) Matched fi nal input
+> 1,603 questions
+> Sparse −dense F1 (points). Diamonds show the paired change in gap across readers.
+
+Figure 5: Reader-specific F1 gaps and their paired differences at 192 tokens on MultiHop-RAG. Within each policy, the two readers receive the same evidence bytes. Sparse and dense arms can present different text. The natural-retrieval and full-menu comparisons use 1,024 questions; final length and article-count matching uses a separate 1,603-pair frame. Whiskers are paired 95% intervals within the indicated frame. The paired reader analysis and the primary 7B analysis resample separately, so their single-reader interval endpoints can differ slightly. 
+
+The retrospective audit puts such choices in per-spective. Among 120 same-pool allocation com-parisons, proxy and F1 point orders agreed in 71, disagreed in 39, and tied on at least one measure in ten. Among the 39 disagreements, the median F1 shortfall of choosing by the proxy was 0.96 points; 19 shortfalls reached one point. Only two passed the nominal joint direction screen; none survived normalized-title grouping or the simultaneous sen-sitivity. These comparisons reuse arms and ques-tions (Appendix C.2). Their frequency describes these recorded comparisons. Source-general mis-ranking risk remains unknown. 
+
+4.4 RQ3: How does the reader respond to controlled evidence? 
+
+Identical evidence across readers need not produce identical responses to changing that evidence. On a 1,024-question subset of the news release, the two Qwen2.5 readers saw the same respective full-menu contexts, with coincident native evidence and prompt lengths. At 192 tokens, sparse mi-nus dense window selection gained 3.32 F1 with 7B and 6.64 with 32B. Their paired difference in gaps was +3 .32 [0 .39 , 6.32] (Figure 5). The sep-arate final-length-and-count comparison on 1,603 eligible pairs also fixed each arm’s evidence across readers. Its interaction was +1 .84 [ −0.32 , 4.03] .Of the two shared-article window designs, only the full-menu comparison resolved a reader interaction. The designs differ in both passages and eligible questions. A reader’s access to text further qualifies these results. On the full 1,024-question frame, giving 32B all ranked BM25 windows instead of capped evidence gained 9.67 [7 .08 , 12 .35] F1, with median evidence length rising from 184 to 5,064.5 tokens. Privileged annotated spans fit the 192-token cap for 681 of 901 answerable questions; their gain is defined on those same 681 cases (Figure 9). On MuSiQue, Qwen3.5 and Phi saw identical bytes with their own wrappers. In ten cases with recov-ered parent evidence and no displacement, four scores improved with Qwen3.5 and none with Phi. The average interaction remained unresolved (Ap-pendix C.3). A trace establishes access under its de-clared relation. The answer measures the reader’s response to the complete input. 
+
+4.5 RQ4: How should finite opportunity be compared? 
+
+A list of policies can substantially overstate the number of different contexts offered to a reader. After byte-level deduplication, 4,095 of 8,988 question–panel records shared only the anchor across the two families; the remaining 4,893 sup-ported a common count of two, including the an-chor. None supported three. On anchor-only rows the matched gap is exactly zero. Where both fami-lies support two, each receives one draw in addition to the anchor. An extra low-utility proposal can then reduce expected headroom by lowering the chance of drawing a better one, even though every original context remains available. Consider the supplied-source MuSiQue panel in Figure 6. The smaller family offered a MiniLM-MMR anchor and a matched-span RECOMP al-ternative. The larger family added general and witness-guided language-model proposals. Best-case headroom rose from 17.02 to 25.89 F1 points when every proposal was available. For the ex-panded family the expected headroom was 15.00 with counts matched and 16.99 with exact na-tive lengths matched as well. The last compari-71 2 3 4        
+
+> Requested contexts k (anchor included)
+> 010 20 30
+> Headroom (F1 points)
+> Binary Expanded
+> n=250 n=197
+> −50510
+> Expanded −binary (F1 points)
+> Raw Count Count + length
+> +8.87
+> −2.03
+> −0.04
+> (a) Requested count and common support (b) Paired headroom di ff erence
+> Dashed: e ff ective k = 2 ·Open: expanded only
+
+Figure 6: Best observed F1 gain over a shared anchor on 250 supplied-source MuSiQue questions (Qwen2.5-7B, 192 tokens). Solid curves compare common support through two contexts. On the dashed curves the horizontal axis is the requested count, capped at two for every question in this panel; open markers beyond two concern the expanded family alone. Exact length matching forces the same alternative on 223 of 250 questions. Intervals resample questions after computing finite expectations. 
+
+son gave an expanded-minus-binary gap of −0.04 [−0.91 , 0.74] . The interval describes paired ques-tions. Variation across uniform draws at fixed ques-tions is a separate quantity. All 17 expanded families contained the corre-sponding binary family and had higher raw head-room. At common counts, ten point gaps were pos-itive and seven negative; none of the seven passed the joint direction screen. Matching exact lengths preserved the common counts here, but changed nine signs or ties, leaving six positive, eight nega-tive, and three tied gaps (Figure 10, Appendix C.4). Why do exact-length gaps often approach zero? Of the 4,893 rows that supported a count of two, matching length forced both families to draw the same nonanchor context in 4,276. Only 617 offered another context of the same length. Within those 617 rows, the two families differed in expected best F1 on 87. A small matched gap can reflect a lack of distinct eligible alternatives as well as similar answer scores. Taken together, the four comparisons give an evaluator a sequence of decisions: specify what counts as reaching a source, test the input change suggested by that measurement, check how a partic-ular reader responds, and identify the alternatives against which its observed utility is judged. 
+
+5 Conclusion 
+
+A disagreement between evidence coverage and an-swer quality becomes informative once the evalua-tor can identify what each measure compared. On HotpotQA, changing the matching relation moved measured coverage with the same predictions. On MultiHop-RAG, locating the largest coverage dif-ference inside shared articles led to a window in-tervention whose answer effect depended on the candidate menu. Across finite context families, much of a raw best-case advantage disappeared at matched counts and lengths. Often that match left both families with the very same alternative. CEAP translates these distinctions into a report-ing practice. Bind each annotation to a source occurrence, record the complete budgeted input on both sides of an intervention, and report the real-ized answer alongside what was attainable from a declared finite reference. The executable valida-tor and checklist, as presented in Appendix B.3, let another evaluator reconstruct the comparison, including which questions, contexts, and costs it covers. 
+
+Limitations 
+
+Structural reach can miss paraphrases and unanno-tated support. The semantic evaluator failed inde-pendent validation and supplied no semantic labels. Copied spans support our declared relations; ab-stractive or token-deleting policies need separately validated traces. An answer difference identifies a response to the specified input change. It leaves the necessity or sufficiency of an individual fact open. Behavioral results cover three benchmarks and the tested readers, budgets, and source graphs. Con-centrated components limit between-source infer-ence. Historical exposure is partly documented, and model pretraining membership is unknown. Screening 22 target, reserve, and historical frames under the predefined access, provenance, and scor-ing requirements yielded no qualifying large-scale independent-source behavioral validation. Exter-8nal structural checks provide a different kind of evidence. Creator and alias equivalence for the historical 2Wiki mirror remains unresolved. The screened choice test leaves the benefit of trace beyond title recall unresolved. The finite ref-erences cover the evaluated alternatives and their actual common support. Uniform subset draws define an evaluation reference. A deployed selec-tor must choose without observing answer utility and incur its own construction costs; equal native lengths do not equalize those costs. 
+
+Ethical Considerations 
+
+The companion code includes the executable pro-tocol, synthetic examples, and tests. Access to benchmark text, model weights, and protected out-puts depends on the respective asset terms. No new human judgments were collected. Exposure boundaries are described in Appendix B.2. The authors are responsible for verifying scientific and licensing claims before dissemination. 
+
+References 
+
+Abhinav Arun, Reetu Raj Harsh, Bhaskarjit Sarmah, and Stefano Pasquali. 2026. FinMultiHopQA: A KG-grounded multi-hop financial QA benchmark for evidence-driven reasoning. ArXiv:2510.02906v2. Debopriyo Banerjee, Owais Aijaz, Ahmer Tabassum, Zhuohan Xie, Preslav Nakov, and Veselin Stoyanov. 2026. The bottleneck is retrieval, not reading: Di-agnosing evidence-based generation with RAG for long context question answering. In Findings of the Association for Computational Linguistics: EMNLP 2026 , pages 47578–47613. Beijing Academy of Artificial Intelligence. 2023. BGE-Reranker-Large model card. Pinned checkpoint bytes; upstream revision unverified; accessed Novem-ber 2026. Jaime Carbonell and Jade Goldstein. 1998. The use of MMR, diversity-based reranking for reordering doc-uments and producing summaries. In Proceedings of the 21st Annual International ACM SIGIR Confer-ence on Research and Development in Information Retrieval , pages 335–336. Mark Chen, Jerry Tworek, Heewoo Jun, Qiming Yuan, et al. 2021. Evaluating large language models trained on code. arXiv preprint arXiv:2107.03374 .Florin Cuconasu, Giovanni Trappolini, Federico Sicil-iano, Simone Filice, Cesare Campagnano, Yoelle Maarek, Nicola Tonellotto, and Fabrizio Silvestri. 2024. The power of noise: Redefining retrieval for RAG systems. In Proceedings of the 47th Interna-tional ACM SIGIR Conference on Research and De-velopment in Information Retrieval , pages 719–729. Haokun Deng, Xunkai Li, Hongchao Qin, and Rong-Hua Li. 2026. PAGE-RAG: Provenance-aware graph evidence promotion for fixed-budget multi-hop retrieval-augmented generation. arXiv preprint arXiv:2608.29753 .Shahul Es, Jithin James, Luis Espinosa-Anke, and Steven Schockaert. 2024. RAGAs: Automated evalu-ation of retrieval augmented generation. In Proceed-ings of the 18th Conference of the European Chap-ter of the Association for Computational Linguistics: System Demonstrations .Mohammad Faizan and Dalal Alharthi. 2026. ProvenAI: Provenance-native traces of evidence in generated answers. arXiv preprint arXiv:2606.26449 .Tianyu Gao, Howard Yen, Jiatong Yu, and Danqi Chen. 2023. Enabling large language models to generate text with citations. In Proceedings of the 2023 Con-ference on Empirical Methods in Natural Language Processing , pages 6465–6488. Utshab Kumar Ghosh, Debayan Mukhopadhyay, and Shubham Chatterjee. 2026. Assessing the down-stream utility of evidence-aware retrieval in RAG. ArXiv:2608.26379v1. Ryo Kamoi, Tanya Goyal, Juan Diego Rodriguez, and Greg Durrett. 2023. WiCE: Real-world entailment for claims in wikipedia. In Proceedings of the 2023 Conference on Empirical Methods in Natural Lan-guage Processing , pages 7561–7583. Vladimir Karpukhin, Barlas Oguz, Sewon Min, Patrick Lewis, Ledell Wu, Sergey Edunov, Danqi Chen, and Wen-tau Yih. 2020. Dense passage retrieval for open-domain question answering. In Proceedings of the 2020 Conference on Empirical Methods in Natural Language Processing (EMNLP) , pages 6769–6781. Satyapriya Krishna, Kalpesh Krishna, Anhad Mo-hananey, Steven Schwarcz, Adam Stambler, Shyam Upadhyay, and Manaal Faruqui. 2025. Fact, fetch, and reason: A unified evaluation of retrieval-augmented generation. In Proceedings of the 2025 Conference of the Nations of the Americas Chap-ter of the Association for Computational Linguistics: Human Language Technologies (Volume 1: Long Pa-pers) , pages 4745–4759. Moshe Lahmy and Roi Yozevitch. 2025. Replace, don’t expand: Mitigating context dilution in multi-hop RAG via fixed-budget evidence assembly. ArXiv:2512.10787. Dahyun Lee, Yongrae Jo, Haeju Park, and Moontae Lee. 2025. Shifting from ranking to set selection for retrieval augmented generation. In Proceedings of the 63rd Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers) ,pages 17606–17619, Vienna, Austria. Association for Computational Linguistics. Mosh Levy, Alon Jacoby, and Yoav Goldberg. 2024. Same task, more tokens: the impact of input length on 
+
+9the reasoning performance of large language models. In Proceedings of the 62nd Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers) .Patrick Lewis, Ethan Perez, Aleksandra Piktus, Fabio Petroni, Vladimir Karpukhin, Naman Goyal, Hein-rich Küttler, Mike Lewis, Wen-tau Yih, Tim Rock-täschel, Sebastian Riedel, and Douwe Kiela. 2020. Retrieval-augmented generation for knowledge-intensive NLP tasks. In Advances in Neural Infor-mation Processing Systems , volume 33, pages 9459– 9474. Nelson F. Liu, Kevin Lin, John Hewitt, Ashwin Paran-jape, Michele Bevilacqua, Fabio Petroni, and Percy Liang. 2024. Lost in the middle: How language mod-els use long contexts. Transactions of the Association for Computational Linguistics , 12:157–173. Sasan Mansouri, Daniel Saad, Mark Wahrenburg, Manu Weissel, and Fabian Woebbeking. 2026. FinRank: An evidence-grounded benchmark for financial ques-tion answering and retrieval over SEC filings. arXiv preprint arXiv:2608.07400. Microsoft. 2024. Phi-3.5-mini-instruct model card. Qwen Team. 2024. Qwen2.5-7B-Instruct model card. Qwen Team. 2026. Qwen3.5-4B model card. Pinned checkpoint bytes and revision in the reproducibility manifest; accessed November 2026. Hannah Rashkin, Vitaly Nikolaev, Matthew Lamm, Lora Aroyo, Michael Collins, Dipanjan Das, Slav Petrov, Gaurav Singh Tomar, Iulia Turc, and David Reitter. 2023. Measuring attribution in natural lan-guage generation models. Computational Linguistics ,49(4):777–840. David Rau, Hervé Déjean, Nadezhda Chirkova, Thibault Formal, Shuai Wang, Stéphane Clinchant, and Vas-silina Nikoulina. 2024. BERGEN: A benchmarking library for retrieval-augmented generation. In Find-ings of the Association for Computational Linguistics: EMNLP 2024 , pages 7640–7663. Dongyu Ru, Lin Qiu, Xiangkun Hu, Tianhang Zhang, Peng Shi, Shuaichen Chang, Jiayang Cheng, Cunxi-ang Wang, Shichao Sun, Huanyu Li, Zizhao Zhang, Binjie Wang, Jiarong Jiang, Tong He, Zhiguo Wang, Pengfei Liu, Yue Zhang, and Zheng Zhang. 2024. RAGChecker: A fine-grained framework for diagnos-ing retrieval-augmented generation. In Advances in Neural Information Processing Systems , volume 37. Jon Saad-Falcon, Omar Khattab, Christopher Potts, and Matei Zaharia. 2024. ARES: An automated evalua-tion framework for retrieval-augmented generation systems. In Proceedings of the 2024 Conference of the North American Chapter of the Association for Computational Linguistics: Human Language Tech-nologies (Volume 1: Long Papers) , pages 338–354. Alireza Salemi and Hamed Zamani. 2024. Evaluating retrieval quality in retrieval-augmented generation. In Proceedings of the 47th International ACM SI-GIR Conference on Research and Development in Information Retrieval , pages 2395–2400. Yixuan Tang and Yi Yang. 2024. MultiHop-RAG: Benchmarking retrieval-augmented generation for multi-hop queries. In Proceedings of the First Con-ference on Language Modeling .Harsh Trivedi, Niranjan Balasubramanian, Tushar Khot, and Ashish Sabharwal. 2022. MuSiQue: Multi-hop questions via single-hop question composition. 
+
+Transactions of the Association for Computational Linguistics , 10:539–554. Harsh Trivedi, Niranjan Balasubramanian, Tushar Khot, and Ashish Sabharwal. 2023. Interleaving retrieval with chain-of-thought reasoning for knowledge-intensive multi-step questions. In Proceedings of the 61st Annual Meeting of the Association for Compu-tational Linguistics (Volume 1: Long Papers) , pages 10014–10037. Yiqi Wang, Jinqian Ju, Jiaqi Zhang, Zequn Sun, Yiqun Duan, Mingkai Zheng, and Taotao Cai. 2026a. When does execution provenance help agent memory re-trieval? ArXiv:2609.25913v4. Ziting Wang, Haitao Yuan, Wei Dong, Gao Cong, and Feifei Li. 2026b. CARROT: A learned cost-constrained retrieval optimization system for RAG. 
+
+arXiv preprint arXiv:2411.00744, version 2 .Haizhou Xia. 2026. Diagnosing evidence utilization in long-context and retrieval-augmented language models under matched evidence conditions. arXiv preprint arXiv:2606.06758 .Fangyuan Xu, Weijia Shi, and Eunsol Choi. 2024. Re-comp: Improving retrieval-augmented lms with con-text compression and selective augmentation. In In-ternational Conference on Learning Representations .Zhilin Yang, Peng Qi, Saizheng Zhang, Yoshua Bengio, William Cohen, Ruslan Salakhutdinov, and Christo-pher D. Manning. 2018. HotpotQA: A dataset for diverse, explainable multi-hop question answering. In Proceedings of the 2018 Conference on Empiri-cal Methods in Natural Language Processing , pages 2369–2380, Brussels, Belgium. Association for Com-putational Linguistics. Chanwoong Yoon, Taewhoo Lee, Hyeon Hwang, Min-byul Jeong, and Jaewoo Kang. 2024. CompAct: Compressing retrieved documents actively for ques-tion answering. In Proceedings of the 2024 Confer-ence on Empirical Methods in Natural Language Pro-cessing , pages 21424–21439. Association for Com-putational Linguistics. Chen Zhao, Chenyan Xiong, Jordan Boyd-Graber, and Hal Daumé III. 2021. Multi-step reasoning over un-structured text with beam dense retrieval. In Pro-ceedings of the 2021 Conference of the North Amer-ican Chapter of the Association for Computational 
+
+10 Linguistics: Human Language Technologies , pages 4635–4641. Association for Computational Linguis-tics. 
+
+A Protocol and Formal Details 
+
+A.1 Ledger and provenance checks 
+
+Declare the question frame, source version, ordered parents, preparation, scoring, reader, tokenizer, and evidence cap before generation. Each unit carries its parent identity and verified character slice. Each prediction record carries the ordered allocation, di-gest and native length of the complete serializa-tion, parse state, fallback, and costs. The validator checks expected question–arm keys, offset bounds, copied text, and budget. Validate byte identity be-fore applying different reader wrappers when the reader is the factor of interest. Records from inde-pendently implemented allocators can use the same schema. After all expected predictions are sealed, join answers and trace references. Access to any source annotations used to construct privileged inputs is declared separately. Bind each resolved slot to compatible witnesses under the declared relation. Repeated text at a different source does not sat-isfy identity binding. Reordering copied units can change token count, and normalization across con-catenation can change trace. Check the actual ren-dered text and stage maps instead of assuming inclusion from normalized strings. Preserve the distinction between unresolved annotations, valid empty evidence, null questions, and missing or capped outputs. The reader cache reuses an execu-tion only for the same question, rendered evidence, and model contract. Keep every logical comparison and charge physical executions once. The independent structural check covers cut, overlapping, repeated, and deduplicated units, Uni-code and punctuation boundaries, and title aliases. It reconstructs 37,760 retrieved parents, 215,146 prepared units, and 3,776 Static and SC-d contexts in the HotpotQA trace comparison. The 1,400 syn-thetic inclusion checks exercise the two declared literal relations. These checks concern offset and witness fidelity. 
+
+A.2 Provenance trace example 
+
+For one anonymized HotpotQA record on the orig-inal BM25 pool, the official annotation slots are 
+
+Gq = {0, 1, 2, 3}. With a fixed relation and pool, suppress their indices. The common exact rule gives Kq = {1, 3} and Pq = {3}. The selected traces are Sq0 = ∅ for Static and Sqa = {3} for SC-d. The serialized evidence lengths are 382 and 378 native tokens, respectively, at the 384-token cap. Both systems attain full answer F1 and EM. The measured omission under Static is one quarter of all resolved slots, and SC-d recovers that slot. The scores are compatible with several ways to an-swer correctly, so the trace alone does not establish which the reader used. This numeric example is from the verified original source ledger; no bench-mark text or answer is reproduced. 
+
+A.3 Anchored finite expectations 
+
+The anchor is present in every subset. For count matching at k > 1, a maximum selected index 
+
+j fixes the other k − 2 indices to a subset of the first j − 1, giving Equation 4. Tied utilities are allowed because distinct contexts remain distinct even with equal scores. The anchor-only case re-turns its observed value. For a common-support curve at a specified k, average over the questions for which each family can draw k − 1 alternatives. The all-question capped curve uses the smaller of the requested count and the per-question common feasible count. For length matching, bin b covers [bw, (b + 1) w)
+
+native evidence tokens. Every selected alternative has utility at most t precisely when all its bin sub-sets use qualifying members and the anchor quali-fies, yielding Equation 5. By convention  nr
+
+ = 0 
+
+when 0 ≤ n < r , and  00
+
+ = 1 . Take v1 = u0
+
+and let v2 < · · · < v L be the distinct attainable maxima above it. The survival sum is 
+
+E[O] = v1 +
+
+> L
+
+X
+
+> i=2
+
+(vi − vi−1)[1 − F (vi−1)] . (6) The ratio calculation is exact before final conver-sion to floats. With exact lengths, the matched mul-tisets of lengths coincide. Coarse bins can retain length differences. A reduction to k′ = 1 + P 
+
+> b
+
+rb
+
+permits separating the count constraint from the additional length constraint by comparing at that same count. Appendix C.4 reports archive support and separates subset-draw variation from uncer-tainty over questions. 
+
+A.4 Constructing the controlled window inputs 
+
+For the full menu, intersect the two natural top-20 article sets, retain their canonical order, and choose one window per article under each scorer. 11 Prepare the chosen windows and run the common allocator separately. Eight intersections are empty and remain in answer scoring. The equal-length menu uses the same articles and window inventory. Within each article, collapse equal serialized single-ton windows by bytes and retain the native length with the most distinct windows, breaking ties in favor of the larger length. BM25 and BGE choose from that common menu. Rank-score ties resolve to the earliest canonical window. The unrestricted top-20 replay checks window identity before apply-ing the restriction. Final-input matching operates on the contexts originally selected by each arm. Preserve unit or-der and try deleting up to three terminal units. For each candidate terminal unit, consider its intact span and the last 96 nonfinal word-end offsets that keep at least four words. Re-render each variant. Require a positive native length within both the cap and the original length, and at least 75% of the original rendered length. Group variants by native length and count of distinct selected articles, keeping the longest unit prefix then the latest per-missible endpoint within each group. Choose the largest length shared by both arms, breaking ties by larger common article count. Eligibility is de-termined before generating any new answers. The rule can select different article identities, and in-troduces no filler. A clipped unit carries its own digest and source offsets. A preserved containment witness can survive clipping, whereas equality to the original full unit can fail. Appendix C.2 gives the effects on each support. 
+
+A.5 Source-backed allocation probe 
+
+Let zs and zc denote population-standardized original-question relevance scores with stabiliza-tion floors 10 −6 and 10 −8, respectively. Static searches ordered pairs (i, j ) whose first index is in the original top 12, with different canonical titles and feasible serialization. Its objective is 
+
+zs 
+
+> i
+
++ zs 
+
+> j
+
++ 0 .4Lij , where Lij fires on a whole-phrase literal title link in either direction. It selects the largest pair tuple on a score tie and then greedily fills the rest by relevance, with original index ties. If no seed pair fits, fill starts from an empty context. Let A contain the distinct parents in the first two Static units, preserving their order. For seed parent 
+
+p, the completion pair set is 
+
+Ep = {(w, v ) : p(w) = p, p (v) /∈ A, L c 
+
+> wv
+
+= 1 }.
+
+Here the witness text contains a normalized, 
+
+Algorithm 1. Source-backed completion Input original pool Vq, scores, serializer, tokenizer, cap, display variant 1 X0 ← Static( Vq), X ← X0, active ←
+
+false. 2 Read ordered unique parents of the first two units of X0.3 Build a separate proposed seed from the best directed pair of each linked parent or its best unit otherwise. Deduplicate the seed. 4 If any edge exists and the complete seed fits, start X empty and set active ← true. 5 In the active branch, try seed units in order with a full serialization check on each append. 6 In the active branch, try all still unselected units from the original pool in relevance order. 7 When active, attempt global relevance order if feasible. 8 For SC-d, apply the feasible Static-style reorder, including after source fallback. 9 Check exact provenance and cap. Emit X
+
+for one reader answer. qualifier-stripped target title alias of sufficient length as a whole phrase. An active edge maxi-mizes zc(w) + zc(v) on Ep, with preference for lower original indices on ties. An unlinked seed contributes its best unit. Across the seed parents, the units are joined in that order and duplicate units are removed stably. Completion checks the highest-scoring proposed seed. It does not search lower-scoring alternatives following a failed seed. The global completion variant keeps the static order on fallback. SC-d uses the same selected set and applies the restricted Static order afterward, even on source fallback. Each sorting attempt may be rejected when exact tokenization exceeds the cap. Its eligible initial units remain the original full-pool top 12 intersected with selected units. Any seed unit skipped during insertion can be consid-ered again in the full-pool fill. The zero-bonus control removes the initial Static link bonus and holds other steps constant. The historical forced global display on fallback is a distinct control. 
+
+Feasibility. Each accepted unit comes from a checked parent span. The empty sequence is feasi-ble as an initial active state. A feasible fallback is the static result constructed by the same exact ap-12 pend rule. For any feasible intermediate sequence, either an append or a permutation passes the com-plete serialization cap, or its rejected trial leaves the feasible state unchanged. Induction establishes fea-sibility and provenance for the final output. Neither addition of individual token lengths nor monotonic tokenization across concatenations is assumed. The argument guarantees the serialized cap and source copying, not target retention, entailment or answer quality. 
+
+B Experimental Settings and Inference 
+
+B.1 Corpora and reader inputs 
+
+HotpotQA uses the 21,015,324-passage DPR Wikipedia snapshot. Sparse and MiniLM dense search share immutable parent IDs. The BGE-base-en-v1.5 conditions rank the same corpus. They embed title and passage at 256 native tokens, nor-malize the 768-dimensional vectors in FP32, and store them in FP16. Search uses exact FP32 inner products with TF32 disabled and ties broken by passage ID. RRF uses constant 60 and the top 20 from each source ranking. Supplied passages are a separate evidence-access condition. Exact-unit and single-span containment use the same resolved annotation slots and canonical title map. MuSiQue uses 101,962 distinct paragraph records from official training and development pools, including the development distractors. Re-trieval reads only questions and corpus content. The 1,200 questions include 554 two-hop, 421 three-hop, and 225 four-hop cases. The trace binds exact canonical title and whole-parent text identity. A unit may therefore record parent reach without containing the reasoning sentence. MultiHop-RAG matches the authors’ published bytes. Sparse, fusion, and BGE-base search return one window for each of up to 20 distinct articles. A trace slot requires the bound article identity and a fact wholly contained in an individual retrieved window or selectable unit. All 6,084 released an-swerable fact instances align. Null cases contribute to answer scoring, not fact-trace denominators. The author-style token-overlap metric is retained sepa-rately from normalized EM and F1. Reader runs use native templates, BF16 weights and greedy decoding with a 48-token output cap (Qwen Team, 2026, 2024; Microsoft, 2024). The relevant matched-score policies use BGE-large in FP32 (Beijing Academy of Artificial Intelligence, 2023). Current MMR combines that relevance model with lexical cosine redundancy; historical MMR uses a MiniLM adaptation. The released extractive RECOMP checkpoint scores the shared spans via its encoder and masked mean dot product, then uses the CEAP serializer and reader. Exact checkpoint supervision overlap is unknown. These results measure the adapted policies and supplied inputs in Table 2, not the published systems with their native pipelines. 
+
+B.2 Exposure and uncertainty 
+
+The HotpotQA development file has 7,405 offi-cial candidates. We included all 545 with no de-tected roster match after linking known question IDs, normalized text, and near-duplicates under a fixed threshold. We separately hash-selected 991 of the 6,860 previously rostered cases. The bytes were acquired earlier and the training-derived frame had been observed. MuSiQue excludes known earlier questions and outcomes, but the author files were materialized earlier. The news release and its histor-ical outcomes were known before the active length controls. The absence of a detected roster match does not determine reader pretraining membership. The active policies fixed their comparison before their own predictions were joined to references. A paired question-weighted mean is calculated from unrounded differences. Conditional per-centile intervals resample the corresponding ques-tion pairs. For retrieval and title-bridge sensitivity, one exponential multiplier weights all questions within a source component and the result divides by the sum of question weights. For the historical decision audit, the resampling unit in the source sensitivity is the entire component, with a question-weighted target. The components link questions sharing any candidate from the compared arms. Ti-tle and exact-parent edges define different graphs. A single component yields no between-component interval, and high concentration limits extrapola-tion even when the component count exceeds one. Joint directional screens resample each paired proxy and utility difference together. Comparisons can reuse both questions and arms. The conser-vative simultaneous sensitivity bounds 386 means from 193 pairs using fixed component weights and a bounded-difference concentration inequality with a union bound. It assumes independent compo-nent averages for a source-based reading. The four dense/fusion allocation and interaction contrasts form a separate family with 98.75% marginal inter-vals. Cost reports distinguish building and search-13 Dataset Question frame Sources and policies Reader and evidence cap HotpotQA 472 training-derived DPR Wikipedia or official supplied passages. Natural pools and the fixed-parent preparation comparison share the applicable scorer. Qwen3.5-4B, 384 HotpotQA 545 screened dev, 991 previously rostered dev BM25, BGE-base and RRF over DPR at depth 20. Static and SC-d in each pool, MMR and matched-span RECOMP in fusion. Qwen3.5-4B, 384 MuSiQue 1,200 development BM25 and fusion over official paragraphs. Identical hybrid evidence bytes for the two readers. Qwen3.5-4B and Phi-3.5-mini, joint cap 384 MultiHop-RAG 2,556 released questions 609 news articles and 7,642 windows. Natural, full-menu, and length-controlled pairs use Static. Qwen2.5-7B, 192/384/768; 32B at 192 Historical finite families 750 questions across 10 earlier panels Official supplied or corpus-retrieved HotpotQA and MuSiQue inputs. Additional finite families use the 384-token settings above. Qwen3.5, Qwen2.5 and Phi-3.5 within panel, 192 
+
+Table 2: Behavioral comparisons and native serialized evidence caps. MuSiQue’s paired reader evaluation admits text only if both tokenizers fit. Prompt and output capacity are checked independently. The 32B news results cover an earlier 1,024-question sample and a separate 1,603-pair matched set.                                                                         
+
+> Frame Source grouping nGroups Largest Share (%) IC Overlap Disjoint HotpotQA all evaluated Normalized title 1536 428 995 64.78 2.38 614 349 HotpotQA screened Normalized title 545 296 161 29.54 11.11 228 125 HotpotQA prior roster Normalized title 991 398 467 47.12 4.48 386 224 HotpotQA all evaluated Exact parent 1536 665 624 40.62 6.02 452 640 HotpotQA screened Exact parent 545 359 95 17.43 29.96 173 217 HotpotQA prior roster Exact parent 991 550 290 29.26 11.47 279 423 Shared-article news Canonical article 2556 92548 99.69 1.01 ——Shared-article news Exact window 2556 11 2546 99.61 1.01 ——
+
+Table 3: Joint candidate-source graphs for the evaluated HotpotQA development roster and the previously observed MultiHop-RAG news release. Six HotpotQA rows group the BM25, dense and RRF candidate union; the news rows group the union of paired window arms. IC is the inverse concentration of component sizes. For HotpotQA, overlap counts questions with a known direct source match. Disjoint counts questions in components certified disjoint from both checked prior banks. The other questions meet neither definition. 
+
+ing an index, scoring, packing, prompt and output lengths, and physical reader calls. Repeated logical arms can share identical executions. The repro-ducibility records give hardware and measurement boundaries. 
+
+B.3 Reporting checklist 
+
+A reproducible comparison records: 1. Versioned corpus, source identity, matching relation, annotation denominator, and nesting checks under compatible witnesses. 2. Exact rendered digest and native evidence length, cap, recovery, and displacement. 3. Intended and eligible question sets, paired scores, ties, null outcomes, empty or capped outputs, and unresolved references. 4. Separate counts for changes in bytes, traces, normalized answers, and scores, with the changed interface declared. 5. Shared anchor, distinct counts, common sup-port, length strata, observed and matched headroom, realized gain, and regret. 6. Estimand, source components and concentra-tion, interval scope, and multiplicity. 7. Separate component costs, logical arms, phys-ical calls, and asset or hardware prerequisites. The accompanying specification defines the vali-dated record format. The synthetic example does not require benchmark text or weights. Re-running model outputs requires independently provisioned original sources, tokenizers, wrappers, and check-points. 14 Measure Original With pairs Candidate units 54,928 99,929 Pool containment (%) 34.49 35.90 Static retained (%) 30.34 31.61 SC-d retained (%) 31.20 32.17 Static F1 53.51 53.34 SC-d F1 53.56 53.43 Static EM (%) 46.82 46.82 Scorer work (s) 252.59 522.26 Static pack median (ms) 117 231   
+
+> Table 4: Fixed-parent preparation intervention, n= 472 .The same containment rule applies to both preparations. Scorer seconds sum time in the relevance scorer over the frame. Mean differences in the text use unrounded scores.
+
+C Additional Results 
+
+C.1 Measurement and preparation 
+
+In the HotpotQA corpus scan, 251 of 1,135 slots have complete-unit matches. Another 334 have same-title passage containment, 415 have a match-ing normalized title but no literal passage match, and 135 have no normalized title match. Across questions, exact and exact-or-contained coverage is 21.35% and 51.31%; the slot-micro rates are 22.11% and 51.54%. At fixed predictions, switch-ing to containment reduces the number of questions with no trace in either BM25 or BGE from 295 to 154. This relation change can move a metric with-out changing a single input. The scan cannot infer why title-only annotations lack a literal witness. For the preparation intervention the 472 ques-tions keep the same BM25 top-20 parents and orig-inal units, with adjacent sentence spans of at most 480 characters added after deduplication. The 90-unit parent limit and 10,000-unit pool limit remain in place. Reject a variant that evicts an original unit. Both preparations use the same BGE-large scorer and capped reader contract. Of the 21 mea-sured opportunities, 17 become selectable in 16 questions. Static retains ten of these newly eligi-ble instances, and SC-d retains thirteen. Candidate count increases by 81.9%, and the F1 interval spans beneficial and adverse effects (Table 4). Literal matching is not calibrated as semantic support. The attempted semantic validator had 77.5% premise-order agreement and only 16 of 358 WiCE pairs fit without truncation (Kamoi et al., 2023). It did not pass the independent gate and con-tributed no semantic labels to the behavioral anal-yses. Repeated text is also insufficient for source identity. In FinRank, identical text in 37 negative slots matches positives from different known filing families only (Mansouri et al., 2026). This struc-tural check compares filing metadata rather than exact accession identity or reader behavior. 
+
+C.2 Window choice, allocation, and system decisions 
+
+The natural BM25 and BGE news pools differ by −13 .87 points in prepared trace and −1.87 [−3.44 , −0.29] in F1 for BGE. Fusion increases article recall by 1.85 points and decreases pre-pared trace by 2.61 points, with unresolved answer utility. The shared-article experiment targets the window gap without changing article reach (Ap-pendix A.4). In its original 192-token compari-son, 2,248 evidence strings and 629 normalized answers change. F1 increases on 216 questions, decreases on 151, and ties on 2,189. The answer-able contrast is +2 .94 F1 and the null contrast is 
+
+−0.66 [ −2.99 , 1.66] . These estimates retain the outcomes of questions with no shared articles. The candidate-union graph has nine article components, with 2,548 questions in the largest; exact windows give 11 components, with 2,546 in the largest. Figure 7 distinguishes the full frame from the realized equal-length groups in Table 5 at each cap. At 192, signed mean input length differs by 0.53 tokens. Sparse and dense contexts carry 0.338 and 0.222 bound fact slots per 100 native evidence tokens on answerable questions. Under the equal-length window menu, final lengths dif-fer by 6.09 tokens on average in absolute paired difference. Sparse exceeds dense in selected trace by 0.91 [0 .54 , 1.29] percentage points on the 2,255 answerable questions. Its post-lock change in F1 gaps relative to the original full menu, on the same 2,556 questions, is −2.90 [ −4.70 , −1.14] . Holding ranker fixed, at least one of the two packed inputs changed between the full and restricted menus on 2,541 questions. This across-menu count has a dif-ferent comparator from the between-ranker byte differences in Section 4.3. Final-input matching retains 715 pairs common to all caps. Each cap’s eligible source graph has one component. At 192, 622 of the 1,603 matched pairs have different selected article identities even though their distinct counts agree. On 1,443 el-igible answerable questions, sparse minus dense selected trace is +5 .31 percentage points. On all 1,603 eligible pairs the original policy gives a gap of +2 .45 F1, and the change in the gap is −0.90 
+
+15 Design Reader Cap Pairs Sparse F1 / EM Dense F1 / EM F1 gap [95% CI] EM gap [95% CI] 
+
+Full window inventory 
+
+Full menu 7B 192 2,556 38.59 / 38.46 36.08 / 35.92 +2 .52 [1.08, 3.98] +2 .54 [1.10, 3.99] Full menu 7B 384 2,556 41.42 / 41.31 39.89 / 39.79 +1 .53 [0.03, 3.02] +1 .53 [0.04, 3.01] Full menu 7B 768 2,556 41.34 / 41.31 39.16 / 39.08 +2 .18 [0.85, 3.51] +2 .23 [0.90, 3.56] 
+
+Descriptive subset of the full inventory 
+
+Already equal length 7B 192 408 42.32 / 42.16 40.11 / 39.95 +2 .21 [0.25, 4.17] +2 .21 [0.25, 4.17] Already equal length 7B 384 290 43.10 / 43.10 44.14 / 44.14 −1.03 [-3.79, 1.72] −1.03 [-3.79, 1.72] Already equal length 7B 768 191 42.41 / 42.41 42.41 / 42.41 0.00 [-3.66, 3.66] 0.00 [-3.66, 3.66] 
+
+Active restriction of candidate windows 
+
+Equal-length menu 7B 192 2,556 32.59 / 32.51 32.97 / 32.90 −0.38 [-1.41, 0.67] −0.39 [-1.41, 0.67] 
+
+Active matching before generation 
+
+Final length and count 7B 192 1,603 37.29 / 37.12 35.75 / 35.68 +1 .55 [-0.16, 3.27] +1 .43 [-0.25, 3.18] Final length and count 7B 384 1,540 42.77 / 42.73 40.28 / 40.19 +2 .49 [0.67, 4.29] +2 .53 [0.71, 4.35] Final length and count 7B 768 1,487 42.43 / 42.43 40.37 / 40.28 +2 .07 [0.42, 3.75] +2 .15 [0.54, 3.83] Final length and count 32B 192 1,603 48.31 / 47.91 44.93 / 44.54 +3 .39 [1.54, 5.25] +3 .37 [1.50, 5.24] 
+
+Table 5: Absolute answers and paired sparse-minus-dense gaps in the shared-article news comparisons. Equal realized length is a descriptive subgroup. The equal-length menu and final-input matching are separate active interventions. The matched 7B comparison at 192 is primary for that design. Wider caps and 32B are secondary. Intervals resample questions within each row’s support. −4 −2 0 2 4                    
+
+> Sparse −dense F1 (points)
+> 192 ·2,556 384 ·2,556 768 ·2,556
+> −4−2024
+> Sparse −dense F1 (points)
+> 192 ·408 384 ·290 768 ·191
+> (a) Full shared-article frame
+> All 2,556 queries at each cap
+> Cap · n
+> (b) Equal realized length after packing
+> Each cap has its own subset
+> Cap · n
+
+Figure 7: Budget sensitivity of the full-menu window comparison. Each full-frame contrast includes all 2,556 news questions. Naturally equal final lengths define a different descriptive subset at each cap; only 101 questions belong to all three. Each interval resamples its own question pairs. 
+
+[−2.18 , 0.37] . This post-lock comparison is con-ditional on eligibility. The candidate-menu and packed-input rules, scorer limits, and clipping pol-icy appear in Appendix A.4. A separate full-menu comparison using the adapted MMR policy has the same point direction as Static (Carbonell and Goldstein, 1998); this concerns the tested policy interface. The screened HotpotQA choice compares three retrieval arms that use the same depth, BGE-large scorer, Static, reader, and 384-token cap. From the prior training-derived results, choose the high-est prepared containment within one F1 point of the leader. Advance only if the chosen system gains at least one F1 point and has a positive lower paired-question bound on the screened frame. Ti-tle recall and trace select RRF; prior F1 selects BGE. The independent-question planning calcula-tion uses the paired standard deviation of 27.95 F1 points. An effect of about 3.35 points gives 80% power for the positive lower-bound condition. This retrospective precision calculation leaves the deci-sion criteria untouched. On the separate 991 previ-ously rostered questions RRF exceeds BGE by 2.51 [0 .65 , 4.36] F1. Table 6 reports the choice and the screened scores. A different locked primary con-trast, BGE minus BM25, is +0 .14 [ −3.17 , 3.45] on the screened frame. For this separate BGE–BM25 contrast, exact-parent and title-group sensitivity intervals also span zero. The full decision audit contains 21 natural, 35 supplied-versus-retrieved, 120 fixed-pool alloca-tion, and 17 finite-family contrasts. Of the allocator contrasts, 71 agree in point order, 39 disagree, and ten have a tied direction. Among the 39, the mean observed utility gap is 2.12 F1 points, the median 0.96, the 90th percentile 5.92, and the maximum 9.84 (Figure 8). Two pass the nominal joint direc-16 0 20 40 60 80         
+
+> Recorded comparisons
+> Agreement Disagreement Tie
+> 71 39 10
+> 0246810
+> Absolute F1 di ff erence (points)
+> 010 20 30 39
+> Cumulative count
+> 1 F1
+> Median 0.96
+> (a) Paired orderings (b) Disagreements by utility gap
+> All 120 fi xed-pool allocation comparisons 39 point disagreements, sorted by observed F1 gap
+
+Figure 8: Observed F1 shortfall when the evidence proxy and answer F1 rank the two allocators in opposite order, for 39 of 120 same-pool comparisons. The reference is the better observed arm in each paired comparison. Shared arms and questions make these roster summaries dependent. 0 20 40 60       
+
+> Answer score (points)
+> Annotation spans All BM25 windows Budgeted BM25 Empty
+> F1 EM
+> 0510 15
+> F1 di ff erence (points)
+> (a) Access conditions (b) Paired F1 versus budgeted BM25
+> 1,024 questions Median tokens
+> 0184 5,064.5 135
+> All BM25 windows
+> 1,024 full-frame queries
+> Annotation spans
+> 681 cap-fi t answerables
+
+Figure 9: Evidence access for Qwen2.5-32B on MultiHop-RAG. Absolute F1, EM, and median evidence lengths refer to all 1,024 questions, including 123 nulls. The separate length-fit contrast uses only 681 of the 901 answerable questions and compares both policies on those cases. Annotation access is privileged; only the budgeted BM25 row enforces the ordinary 192-token cap. 
+
+Static pool BM25 BGE RRF Prior title recall 63.45 65.89 70.02 Prior prepared trace 34.49 36.50 38.97 Prior answer F1 53.51 57.29 56.95 Screened answer F1 47.30 47.44 48.56 Screened answer EM 35.96 36.70 37.06 
+
+Table 6: Fixed choices at 384 tokens. The prior frame has 472 training-derived questions. The 545 screened development questions exclude detected prior roster matches. Prepared trace uses literal containment. F1 directly selects BGE; title recall and the CEAP rule select RRF on the prior frame. 
+
+tion screen, one under exact-parent grouping, and none under normalized-title grouping or the simul-taneous sensitivity. These counts describe related recorded comparisons. Supplied inputs win both observed measures in all 35 contrasts. In the sparse and hybrid news pools, SC-d changes one context in each pool and no answer scores. In the separate four-contrast dense/fusion family, all Bonferroni-screened intervals include zero. These limited con-trasts constrain interpretation of the adapted alloca-tor, rather than establishing equivalence. 
+
+C.3 Reader response at fixed evidence and changed access 
+
+The two reader contrasts in Section 4.4 use dif-ferent questions and input contracts. The 1,024-question news reader sample includes 901 answer-able questions and 123 nulls. It evaluates a natural BM25/BGE pair and a separate shared-article win-dow pair, verifying corresponding bytes, evidence length and prompt length before generation. At the 192-token cap, natural BM25 F1 is 38.80 with 7B and 52.44 with 32B. BGE F1 is 36.52 and 45.10. The paired difference in BGE-minus-BM25 gaps is −5.06 [ −8.20 , −1.89] . The later matched-final-input comparison uses 1,603 pairs and a different policy contract. It preserves exact respective in-put bytes and leaves the cross-reader interaction interval spanning zero. The full-window reference includes the complete 17 Expanded − binary F1 headroom Common k = 2                                                                                                                                                             
+
+> Pool / reader Raw Count Exact Width
+> 8
+> Width
+> 16
+> Width
+> 32 Share of questions
+> HotpotQA ·384 tokens
+> BM25 Qwen3.5 +6.22 +0.21 −0.14 −0.14 +0.11 +0.11 29.2%
+> Supplied Qwen3.5 +3.58 −0.11 +0.00 +0.00 −0.04 −0.04 8.3%
+> Dense Qwen3.5 +5.35 +0.55 +0.08 +0.18 +0.23 +0.23 33.7%
+> Hybrid Qwen3.5 +5.95 +0.41 +0.00 +0.09 +0.21 +0.21 30.1%
+> MuSiQue ·384 tokens
+> BM25 Qwen3.5 +7.33 +0.38 +0.02 +0.07 +0.07 +0.31 23.8%
+> Hybrid Qwen3.5 +6.71 +0.03 +0.00 +0.11 +0.06 +0.10 26.3%
+> Hybrid Phi-3.5 +6.54 +0.36 +0.06 +0.07 +0.32 +0.33 26.3%
+> HotpotQA ·192 tokens
+> Provided Qwen3.5 +8.22 +0.37 +0.61 +0.93 +0.54 +0.45 99.8%
+> Provided Qwen2.5 +8.59 −0.15 +0.30 −0.52 −0.43 −0.55 99.8%
+> Retrieved Qwen3.5 +5.35 +0.43 −0.10 +0.18 +0.58 +0.58 100.0%
+> Retrieved Qwen2.5 +4.97 +0.72 −0.10 +0.35 +0.49 +0.49 100.0%
+> MuSiQue ·192 tokens
+> Provided Qwen3.5 +9.75 −1.03 +0.01 −1.35 −0.67 −0.68 100.0%
+> Provided Qwen2.5 +8.87 −2.03 −0.04 −1.12 −1.41 −1.41 100.0%
+> Provided Phi-3.5 +10.19 +0.39 −0.28 +0.13 +0.62 +1.01 99.6%
+> Retrieved Qwen3.5 +2.74 −1.00 −0.06 −0.44 −0.79 −0.79 100.0%
+> Retrieved Qwen2.5 +1.88 −0.96 −0.03 −0.11 −0.38 −0.38 100.0%
+> Retrieved Phi-3.5 +2.51 −1.43 −0.20 −0.88 −1.20 −1.13 100.0%
+> Signed F1 points [−11, −3) [−3, −0.5) [−0.5, +0.5) [+0.5, +3) [+3, +11]
+
+Figure 10: Expanded minus binary F1 headroom for every evaluated family pair. Columns compare the raw maximum, equal count, equal count and exact native length, and three coarser bin widths in tokens. Signed labels give the point differences. All six columns share ordered neutral bands with boundaries at −3, −0.5, +0 .5 and +3 
+
+F1 points. The central band groups small differences. Bars give the fraction of questions supporting a common count of two, including the anchor. The remaining questions support the anchor alone. Table 7 gives absolute headroom and paired-question intervals. 
+
+ranked BM25 windows and checks the wrapped prompt plus 48 output tokens against the common 32,768-token limit. The annotation-only reference serializes sorted exact source spans with null ques-tions receiving empty evidence. It uses the anno-tations after the natural bank closes and joins an-swer strings only after its own predictions. It omits 220 answerable questions from the length-fit com-parison because their complete spans exceed 192. The unchanged, variable-length reference includes those questions. Figure 9 displays the absolute F1 and EM on all 1,024 questions together with the actual median evidence lengths. Across the same 681 length-fit answerable questions, the priv-ileged spans improve over budgeted BM25 by 9.86 [6 .00 , 13 .63] F1. The all-window gain on the full frame is 9.67 [7 .08 , 12 .35] . Empty-evidence EM is 95.12 on null cases and 7.77 on answerable cases; the result characterizes the prompt condition and does not isolate parametric knowledge. In MuSiQue, the two hybrid readers agree on rendered bytes but Phi’s native lengths are greater for 14,399 of 14,400 checked contexts, with 1,827 Phi-only exact cap hits. This is a shared-text com-parison with distinct native wrappers. Across ac-tual Qwen3.5 Static inputs, moving from BM25 to fusion improves F1 by +2 .84 [1 .28 , 4.37] and raises measured parent availability from 51.98% to 57.07%. Recovery and displacement aggregate over known sources and the graph has one com-ponent. Within fusion, SC-d recovers ten and dis-places 24 parent instances. The recorded answer changes and sparse activation leave open whether a particular parent explains a score change. The HotpotQA empty-context prompt is shared, so subtracting it from both arms cancels in their dif-ference. A fixed unit permutation changes the con-text order without changing retained source units. Its change in the BGE–BM25 gap is unresolved. The released RECOMP extractor varies in direc-18 Evidence pool Reader n n1 n2 Binary Expanded headroom Exact-length contrast Headroom Raw Count Exact ∆ 95% query interval                                                                                                                                                                                            
+
+> HotpotQA, cap 384
+> BM25 Qwen3.5 472 334 138 0.82 7.03 1.03 0.68 -0.14 [−0.42 ,+0 .00]
+> Supplied Qwen3.5 472 433 39 0.64 4.22 0.53 0.64 +0.00 [+0 .00 ,+0 .00]
+> Dense Qwen3.5 472 313 159 0.51 5.86 1.06 0.59 +0.08 [+0 .00 ,+0 .23]
+> Hybrid Qwen3.5 472 330 142 0.42 6.38 0.83 0.42 +0.00 [+0 .00 ,+0 .00]
+> MuSiQue, cap 384
+> BM25 Qwen3.5 1200 914 286 0.67 8.00 1.05 0.68 +0.02 [+0 .00 ,+0 .05]
+> Hybrid Qwen3.5 1200 884 316 1.02 7.73 1.05 1.02 +0.00 [+0 .00 ,+0 .00]
+> Hybrid Phi-3.5 1200 884 316 0.50 7.04 0.86 0.56 +0.06 [−0.01 ,+0 .17]
+> HotpotQA, cap 192
+> Provided Qwen3.5 500 1499 15.90 24.13 16.28 16.51 +0.61 [+0 .11 ,+1 .19]
+> Provided Qwen2.5 500 1499 19.17 27.76 19.02 19.47 +0.30 [−0.25 ,+0 .86]
+> Retrieved Qwen3.5 500 0500 10.81 16.16 11.24 10.72 -0.10 [−0.49 ,+0 .26]
+> Retrieved Qwen2.5 500 0500 10.00 14.96 10.72 9.89 -0.10 [−0.52 ,+0 .28]
+> MuSiQue, cap 192
+> Provided Qwen3.5 250 0250 18.01 27.76 16.97 18.02 +0.01 [−0.85 ,+0 .95]
+> Provided Qwen2.5 250 0250 17.02 25.89 15.00 16.99 -0.04 [−0.91 ,+0 .74]
+> Provided Phi-3.5 250 1249 13.57 23.76 13.95 13.29 -0.28 [−0.88 ,+0 .18]
+> Retrieved Qwen3.5 250 0250 6.05 8.79 5.04 5.99 -0.06 [−0.64 ,+0 .43]
+> Retrieved Qwen2.5 250 0250 5.45 7.33 4.49 5.42 -0.03 [−0.12 ,+0 .02]
+> Retrieved Phi-3.5 250 0250 5.48 7.99 4.05 5.28 -0.20 [−0.66 ,+0 .07]
+
+Table 7: Count and native-length matching across all archived nested pairs. All headrooms are in F1 points; nk
+
+counts cases with common count k at their maximum common support. n1 counts anchor-only cases. No archive pair supports common k ≥ 3. Headroom is measured against the same anchor. ∆ is exact-length expanded minus binary headroom. Intervals resample paired questions in each archived frame. Figure 10 shows the differences for all six reference designs. 
+
+tion with the matched packing interface: on the screened hybrid HotpotQA slice it trails Static by 6.54 F1, whereas the historical supplied MuSiQue panels favor its adaptation over MiniLM-MMR. Those comparisons use different pools and caps. Archived parent-removal, matched-addition feasi-bility, and learned-selection checks further qualify the scope of the tested inputs. 
+
+C.4 Finite candidate families 
+
+Figure 10 gives the signed differences across ref-erence designs; Table 7 gives the absolute values, common counts, and exact-length intervals for the same 17 panel comparisons. The ten 192-token panels use the Figure 6 family definitions. At 384 tokens, the binary family uses Static as the anchor and SC-d as its alternative. The expanded fam-ily adds MMR and matched-span RECOMP, plus the zero-link-bonus control for HotpotQA. The archive contains 8,988 question–panel rows and independent enumeration agrees with 88,032 count and 143,808 length-design expectations. The exact multiset checks give zero native length difference. Coarse widths of 8, 16, and 32 can retain maximum paired gaps of 7, 15, and 28 tokens, respectively. Counts and lengths of unevaluated alternatives are outside this reference. On the screened HotpotQA RRF inputs, for example, expanded headroom falls from 7.88 points raw to 1.45 at equal counts and 1.06 at equal counts and length, versus 1.15 for binary. Exact matching can preserve a count while elim-inating choice among distinct texts. For supplied MuSiQue with Qwen2.5, 223 of the 250 rows force the expanded family to draw the binary alterna-tive. Among the remaining 27, only five differ in expected best F1. Across the 17 panels, 530 of the 617 rows with another admissible text give the same best F1 after including the anchor, leaving 87 nonzero paired differences. These counts refer to records within panels and may reuse questions. On the supplied MuSiQue panel the central inter-val over count-matched draws is [−4.47 , 0.46] F1 for expanded minus binary, holding questions fixed. Figure 6 instead resamples questions after taking the expected maximum for each. Both designs leave proposal cost to a separate measurement. 19 D Related Evaluation Designs 
+
+Table 8 describes what the inspected papers report. BERGEN standardizes pipeline factors (Rau et al., 2024). FRAMES varies evidence access (Krishna et al., 2025); ONCU uses access references to nor-malize utilization (Xia, 2026). eRAG measures downstream relevance for individual documents (Salemi and Zamani, 2024). Evidence-aware re-trieval metrics can also change ranking and system choice with variable benefits across generators and evaluation settings (Ghosh et al., 2026). The com-parison unit matters here. A document can receive high individual utility yet displace a complemen-tary passage when the two compete for a common budget. CEAP evaluates the complete packed con-text and uses the same source-bound slots to inspect what that choice retained and displaced.                                                             
+
+> Design Bind Cap Pair Gap kℓ
+> BERGEN D—R—— — FRAMES D—R—— — ONCU D—RD— — eRAG D—DD— — ProvenAI D—R—— — RAGChecker D——D— — ALCE and AIS D———— — ARES and RAGAs D——D— — Agent memory DDR—— — FinMultiHopQA D—R—— — CEAP RRRRRR
+> Table 8: Evaluation contracts in the cited studies. Columns denote cross-stage slot binding, a native ren-dered cap, a paired input or reader intervention, a proxy-choice utility gap, and shared-anchor matching by dis-tinct count ( k) and native length ( ℓ). R denotes a re-ported contract, D a related construct at a different unit or with a different estimand, and a dash an unspecified contract.
+
+Support and source use. The evaluation target shifts from the input to the answer when an eval-uator tests whether a source supports a generated claim. ALCE, AIS, RAGChecker, RAGAs, and ARES score aspects of support, relevance, or at-tribution (Gao et al., 2023; Rashkin et al., 2023; Ru et al., 2024; Es et al., 2024; Saad-Falcon et al., 2024). ProvenAI tests response sensitivity to docu-ment removal (Faizan and Alharthi, 2026). Answer-linked citations in MultiHop-RAG reformulations give another view of chunking (Banerjee et al., 2026). Source-bound reach records a verified in-put witness, with the answer response measured separately. 
+
+Evidence-producing systems. SEAL, PAGE-RAG, and CARROT vary evidence presentation under their own passage, graph, and cost con-tracts. Budgeted agent memory retrieval uses source-aligned units in execution histories (Wang et al., 2026a), and FinMultiHopQA controls evi-dence presentations of financial facts (Arun et al., 2026). CEAP uses native serialization checks and comparable observed proposal families for com-plete QA contexts. An abstractive representation can use the same behavioral and cost comparisons, while its structural trace requires a compatible matching relation. 20

@@ -1,0 +1,697 @@
+Title: Marginal-Utility Gating: Context Engineering by Answer-Movement, Not Intrinsic Relevance
+
+URL Source: https://arxiv.org/pdf/2612.09200v1
+
+Published Time: Tue, 08 Dec 2026 02:56:27 GMT
+
+Number of Pages: 17
+
+Markdown Content:
+# Marginal-Utility Gating: Context Engineering by Answer-Movement, Not Intrinsic Relevance 
+
+Prashanth Kumar Murali 
+
+Independent Researcher 
+
+prasmurali@microsoft.com 
+
+Abstract 
+
+Retrieval-augmented generation helps large lan-guage models (LLMs) on some questions and 
+
+hurts them on others, and it is rarely clear in ad-vance which. We propose deciding whether to admit a passage by its marginal utility : whether it moves the answer (influence) and whether the moved answer should be trusted (reliabil-ity). We call this Marginal-Utility Gating (MUG) and test it on two opposite medical QA benchmarks: MedQA, where retrieval does not help a strong model, and PubMedQA, where gold context adds 17 –21 points. Gates based on the model’s verbalized confidence or self-consistency fall short of the best fixed policy on at least one benchmark. Admitting context only when it changes the answer, then filter-ing it and re-answering, is equivalent to the best fixed policy on both (within ±0.05 ), while keeping 1.5–8.4% of the final-answer context for a Claude-family answerer (total input still rises 1.36 –1.48 × with gpt-4o-mini , Sec. 5.8). Influence is cheap to measure, but whether it helps depends on the evidence. When we vary the poison rate ρ within one dataset, the corre-lation between movement and benefit falls and crosses zero at ρ⋆ ≈ 0.49 , also under length-matched distractors. None of the tested esti-mators based on the model’s own signals, in-cluding supervised ones, reliably recovers this sign, so reliability estimation for adversarial evidence remains open. Code and per-question logs: https://github.com/PKM100/mug .
+
+1 Introduction 
+
+Retrieval-augmented generation (RAG) (Lewis et al., 2020) treats context construction as a rel-evance problem: retrieve the passages most similar to the query, concatenate them, and answer. But query relevance does not tell us whether a passage will improve this model’s current answer, which depends on what the model already knows. A top-ically perfect passage can be useless (the model knew the answer) or harmful (a plausible distractor pulls a correct parametric answer toward a wrong one). Two medical QA benchmarks show the prob-lem. On MedQA (Jin et al., 2021) (USMLE-style multiple choice), a strong model answers ≈ 96% 
+
+correctly closed-book (a smaller model ≈ 74% ), and retrieved passages leave the strong model flat and lower the smaller one. On PubMedQA (Jin et al., 2019) (yes/no/maybe over abstracts), the same models score ≈ 57 –66% closed-book but 
+
+≈ 78 –85% with the gold abstract. We call MedQA 
+
+context-adverse and PubMedQA evidence-hungry .The analyses in Secs. 5.4–5.5 use the smaller model, which still has headroom on MedQA. Al-ways retrieving is wrong on one benchmark and never retrieving is wrong on the other, so we ask whether a single adaptive policy can do well on both without knowing which one it is on. MUG scores a passage by its effect on the answer 
+
+instead of by relevance or confidence. The sim-plest version answers closed-book, answers again with the candidate context, and only if the answer 
+
+changed filters the context and answers again on what is kept. Triggered by this one-bit test, the policy is equivalent to the best fixed policy on both benchmarks (within ±0.05 ). A continuous ver-sion, the shift in the answer distribution, shows that movement predicts how much context matters but not whether it helps. On PubMedQA, movement mostly means improvement. On MedQA, it can mean a distractor turned a correct answer into a wrong one. We therefore treat usefulness as in-fluence (does evidence move the answer?) times 
+
+reliability (should the moved answer be trusted?), and most of the paper is about how hard the second factor is to estimate. 
+
+Contributions. 
+
+1. Marginal utility as the admission criterion. 
+
+Gates built on verbalized confidence or self-consistency fall short of the best fixed policy 1arXiv:2612.09200v1 [cs.CL] 5 Dec 2026 on at least one benchmark. 2. An answer-flip gate (flip-triggered filtered re-answering) that is equivalent to the best fixed policy on both benchmarks under a ±0.05 
+
+TOST margin, using 1.5–8.4% of naive re-trieval’s final-answer context (Claude-family) and 2–2.6 LLM calls per question. A lesion study shows the flip trigger matters on Pub-MedQA (a matched random trigger loses 14 
+
+points, p≈10 −7) and the evaluator filter matters on MedQA. 3. Movement and the sign of the effect. Logit-shift movement correlates +0 .52 with context’s effect on correctness on PubMedQA and −0.20 
+
+on MedQA (pooled n=300 ). 4. A reliability probe. An entailment-based groundedness check is significant on Pub-MedQA ( p< 10 −3, n=246 ) but uninformative on MedQA ( r=−0.04 , p=0 .60 ), so it does not separate helpful from harmful movement where distractors dominate. 
+
+2 Related Work 
+
+Adaptive and self-reflective retrieval. Self-RAG (Asai et al., 2024) trains reflection tokens to decide whether to retrieve and to critique pas-sage relevance/support. CRAG (Yan et al., 2024) adds a retrieval evaluator with corrective actions, FLARE (Jiang et al., 2023b) retrieves when next-token confidence drops, and SKR (Wang et al., 2023b) gates on whether the model judges that it already “knows” the answer. Self-RAG and CRAG assess evidence, but their critics score the relevance or support of a passage or generator confidence .We score the counterfactual movement of the an-swer that a passage induces. Adaptive-RAG (Jeong et al., 2024) routes questions via a learned question-complexity classifier, and Mallen et al. (2023) show retrieval helps mainly on long-tail facts and can hurt on popular ones, a population-level precur-sor of our per-question regime-dependence. MUG instead estimates separately whether a passage changes the answer and whether that change can be trusted. 
+
+Counterfactual use of context. Context-Aware Decoding (CAD) (Shi et al., 2024) contrasts p(y |
+
+q, c ) and p(y | q), the same quantity our logit-shift gate measures. CAD uses the contrast to amplify 
+
+context in decoding and never decides whether to 
+
+admit or trust it, so it breaks in the context-adverse regime (§5.6). ContextCite (Cohen-Wang et al., 2024) attributes answers to context spans by abla-tion, a related counterfactual idea used for attribu-tion. 
+
+Uncertainty and self-evaluation. LLM uncer-tainty has been estimated via verbalized confi-dence (Lin et al., 2022), self-consistency (Wang et al., 2023a), semantic entropy (Kuhn et al., 2023), and P (True ) self-evaluation (Kadavath et al., 2022). The last is the canonical precedent for our self-entailment reliability probe and its fail-ure mode. Self-consistency shows confident-wrong 
+
+saturation (the model agrees with itself 5/5 times on wrong answers), so a consistency gate rarely opens. 
+
+Compression and knowledge conflict. LLMLin-gua (Jiang et al., 2023a) and “lost-in-the-middle” studies (Liu et al., 2024) prune or reorder con-text given its use. They do not ask whether it should override the parametric answer, and com-pressors can operate downstream of MUG. Work on parametric/contextual conflict (Xie et al., 2024; Longpre et al., 2021), distraction by irrelevant con-text (Shi et al., 2023), and Chain-of-Note (Yu et al., 2023) motivates our sign-of-movement analysis. On MedQA, most of the answer movement comes from distractors overturning correct answers. 
+
+3 Method: Marginal-Utility Gating 
+
+Setup. A question q has answer options and gold label y⋆, and M is the LLM. A closed-book an-swer is acb = M (q) and a context-augmented an-swer is actx = M (q, C ) for admitted context C
+
+drawn from a candidate pool P. Naive retrieval uses C = P and closed-book uses C = ∅. We report accuracy and, as a cost proxy, the final-answer retained-context length (tokens of C ac-tually sent to produce the returned answer). This is a context-window footprint . It does not measure end-to-end compute, because the gates issue extra probe/evaluator calls, which we report separately as calls/question (§5.8). 
+
+The marginal-utility principle. The utility of admitting C is the change it induces in the deci-sion. We define influence as m(q, C ) = d p(a |
+
+q), p (a | q, C ) and admit C only when m ≥ τm.When the model is at its ceiling, m ≈ 0 and we keep the cheap closed-book answer. When C bears on q, m is large and we pay for context. 2Answer-flip gate (discrete influence). The one-bit estimator sets m = ⊮[acb ̸ = afull ] with 
+
+afull = M (q, P). Without a flip, we return the closed-book answer. On a flip, a marginal-utility 
+
+evaluator (one JSON-returning LLM call, App. C) filters the pool to the passages responsible and the model re-answers on the filtered context. We call this two-part pipeline flip-triggered filtered re-answering . The flip is the trigger, and the filter is what rescues the adverse regime (§5.3). It costs 
+
+2–2.6 calls/question and spends final-answer con-text only where context provably matters. Because the full-pool probe runs on every question, it does not reduce total input tokens below naive retrieval (§5.8). 
+
+Logit-shift gate (continuous influence). When the answerer exposes token log-probabilities, we form option-letter distributions pcb , p ctx and set 
+
+m = TV( pcb , p ctx ) = 12
+
+P
+
+> o
+
+|pcb (o) − pctx (o)|,used both as a gate and as a probe of how much 
+
+context moves the answer. (Claude via the Copilot API returns no log-probabilities, so logit-shift and grounded gates use gpt-4o-mini .) 
+
+Grounded gate (influence × reliability). Be-cause influence carries no sign (§5.4), we add a 
+
+reliability term g(q, C ), the probability that the admitted context entails the moved answer, from the answer-token log-probability of an entailment probe (“Does the following evidence support an-swer a? yes/no”). We admit C iff m ≥ τm ∧g ≥ τg
+
+and otherwise keep the parametric answer. The hy-pothesis is that a distractor yields high influence but low groundedness. We use τm=0 .15 , τg=0 .5,set by inspection on a handful of pilot questions. They were not tuned on the evaluation sets, and we did not hold out a formal development split. 
+
+4 Experimental Setup 
+
+Data and regimes. MedQA (Jin et al., 2021) (USMLE 4-option MCQ) is the context-adverse 
+
+regime and PubMedQA (Jin et al., 2019) (yes/no/maybe) is the evidence-hungry regime. 
+
+The two pools are constructed differently, and this asymmetry is part of the phenomenon. 
+
+MedQA lacks gold evidence, so its pool is top-k
+
+retrieved textbook snippets (MedRAG Textbooks, all potential distractors). PubMedQA’s pool is the 
+
+gold abstract plus k retrieved textbook distractors (partly oracle evidence). The protocol is there-fore not matched, so a matched-pool control (§5.4) swaps the gold abstract between regimes and shows that, within a fixed dataset, evidence quality sets the sign. 
+
+Models. Tables 1 (top) and 2 use a strong Claude-family chat model (via a Copilot-hosted OpenAI-compatible API, MedQA closed-book ≈ 96% ). Because it lacks token log-probabilities, all log-probability gates and mechanistic analyses use 
+
+gpt-4o-mini (MedQA closed-book ≈ 74% ). Cap-tions name the answerer. Temperature is 0 for answering (“subsamples” vary the question set and not model stochasticity) and 0.7 for self-consistency ( N =5 ). 
+
+Protocol and statistics. Unless noted, n=100 
+
+questions per dataset per subsample, three ran-dom seeds. Seeds draw largely-disjoint question sets ( 269 –282 distinct questions over three subsam-ples, 557 –609 of 800 over eight), so we do not claim seed-level replication. Significance uses a two-sided exact paired McNemar test on questions answered under both conditions, with discordant counts (b, c ) and bootstrap 95% CIs. Equivalence claims use TOST against a prespecified margin. We do not correct for multiple comparisons, so secondary p-values are descriptive, and “not sig-nificantly different” alone does not demonstrate equivalence. Overlap, dropout, and None-rate han-dling are detailed in App. A. 
+
+5 Results 
+
+Intrinsic-signal gates fail the two-regime test and a counterfactual gate passes it (§5.1–5.3). The sign of movement depends on the regime (§5.4), and successive reliability estimators fail to transfer or sit below an oracle ceiling (§5.5–5.7). 
+
+5.1 Intrinsic-signal gates fail the two-regime test 
+
+Table 1 (top; Claude-family, one n=100 subsam-ple, so indicative) places the intrinsic gates beside the counterfactual gate. Verbalized confidence is cheapest ( ≈ 1–2 calls/question) but miscalibrated: it trails best-fixed on both regimes (MedQA 0.936 
+
+vs. 0.955 , PubMedQA 0.740 vs. 0.840 ). Self-consistency is the most expensive ( 5 calls/question) and saturates . Because the model agrees with it-self even when wrong, the gate almost never opens (1/100 PubMedQA questions, and on a separate 
+
+n=50 diagnostic 17 /50 confidently-wrong ques-tions went undetected). It collapses to closed-book 3Answerer Gate (signal) MedQA PubMedQA Calls/q vs. best (McNemar) Claude-family Verbalized (intrinsic conf.) 0.947/0.955/ 0.936 0.650/0.840/ 0.740 1.1–2.0 —(n=100 ) Self-consistency (intrinsic) 0.947/0.955/ 0.947 0.660/0.850/ 0.660 5.00 —                    
+
+> Answer-flip (counterfactual) 0.947/0.966/ 0.958 0.650/0.850/ 0.850 2.0–2.6 —
+> gpt-4o-mini Verbalized 0.743/0.707/ 0.750 0.567/0.777/ 0.570 1.00 PubMedQA worse p< 10 −3
+> Self-consistency 0.710/0.670/ 0.710 0.570/0.780/ 0.590 5.00 PubMedQA worse p=0 .001
+> Answer-flip 0.743/0.710/ 0.730 0.570/0.780/ 0.793 2.0–2.6 n.s. ( 0.503 ,0.344 )
+
+Table 1: Gate ablation across both regimes. Cells are closed-book / naive / adaptive accuracy. Top: Claude-family answerer, one n=100 subsample. Denominators vary slightly by gate due to per-condition API failures, so treat closed/naive columns as indicative. Bottom: within-model replication, all on gpt-4o-mini (removing the cross-answerer confound). Verbalized/flip pool three subsamples ( n=300 ), self-consistency one ( n=100 ). vs. best is the exact paired McNemar test against the stronger fixed baseline. Only the counterfactual (flip) gate reaches the best fixed policy on both regimes for both answerers. 
+
+and trails on PubMedQA by 19 points ( 0.660 vs. 
+
+0.850 ). The extra calls do not improve accuracy, and the counterfactual flip gate is the one gate at best-fixed on both regimes (Fig. 2, App. D). The pattern replicates entirely within 
+
+gpt-4o-mini (Table 1, bottom). Verbalized confidence and self-consistency collapse to closed-book on PubMedQA and lose ∼ 20 points to naive retrieval (verbalized 0.570 vs. 0.777 ,
+
+b=13 , c =75 , p< 10 −3, and self-consistency 0.590 
+
+vs. 0.780 , b=5 , c =24 , p=0 .001 ). The flip gate is not significantly different from best-fixed on either regime (MedQA 0.730 vs. closed-book 
+
+0.743 , p=0 .503 , and PubMedQA 0.793 vs. naive 
+
+0.780 , p=0 .344 ). Since the same failure appears with both answerers, we attribute it to the signals themselves. 
+
+5.2 The answer-flip gate matches best-fixed on both regimes 
+
+Scaling the flip gate to three subsamples (Table 2, Claude-family) confirms the pattern. On MedQA ,adaptive is formally equivalent to closed-book: Mc-Nemar p=1 .0, d=+0 .000 , and TOST against a 
+
+prespecified ±0.05 margin rejects non-equivalence at p< 10 −3 (also at strict ±0.03 , p< 10 −3, with 
+
+90% CI [−0.012 , +0 .012] , n=285 ), with 16 re-tained context tokens/question ( 1.5% of naive’s). On PubMedQA , it beats closed-book by +0 .170 
+
+(CI [+0 .123 , +0 .217] , b=57 , c =6 , p< 10 −4) and is equivalent to naive ( d=+0 .007 , TOST ±0.05 
+
+p< 10 −3, 90% CI [−0.011 , +0 .024] ) at 93 to-kens/question ( 8.4% of naive’s). The mode mix explains why: few MedQA answers flip, so the gate mostly returns the closed-book answer, while 
+
+≈ 28% of PubMedQA answers flip and the gate admits context. At ±0.05 , all four flip adaptive-vs-best-fixed comparisons (Claude and gpt-4o-mini ,                      
+
+> MedQA (adv.) PubMedQA (hungry) closed-book 0.961 0.653 naive 0.967 0.821
+> adaptive 0.962 0.823
+> vs. closed +0 .000 ,p=1 .0+0 .170 ,p< 10 −4
+> discordant b/c —57 /6
+> vs. naive, TOST .05 +0 .000 ,p< 10 −3+0 .007 ,p< 10 −3
+> ctx/q (% naive) 16 (1.5%) 93 (8.4%) calls/q 2.0–2.6 2.0–2.6
+
+Table 2: Answer-flip gate, three n=100 subsamples (Claude-family ). Adaptive is formally equivalent to best-fixed on MedQA and beats closed-book on Pub-MedQA while retaining a fraction of the final-answer context. “ctx/q” counts only retained context. McNe-mar is two-sided exact on the common-answered set. Accuracies are near-identical ( ∆≤0.006 ) on the strict all-conditions intersection ( n=270 /296 ). 
+
+both regimes) are formally equivalent. At the stricter ±0.03 margin the two gpt-4o-mini ones are inconclusive (App. E). 
+
+How much is there to win? We report a per-question admit/withhold skyline oracle : correct iff either admitting the full pool or withholding it would be correct ( gpt-4o-mini , seed-keyed). It reaches 0.773 on MedQA and 0.823 on Pub-MedQA, leaving best-fixed headroom of 3.0 and 
+
+4.3 points. The flip gate, without knowing the regime , recovers 30 .8% of PubMedQA headroom (adaptive 0.793 vs. best-fixed 0.780 , oracle 0.823 )and is within MedQA noise (residual regret 0.043 ). The always-on filter recovers 53 .8% of PubMedQA headroom. Remaining points need actions beyond 
+
+admit-or-withhold. A single throttled gpt-4o probe suggests adverse-regime parity does not transfer to every answerer (0.820 vs. closed-book 0.910 ,
+
+p=0 .004 ). We treat it as a caution (App. F). 4Variant MedQA PubMedQA ctx/q                       
+
+> flip (full) 0.730 0.793 49, 117
+> trigger-only (no filter) 0.707 0.777 149, 352 filter-only (always) 0.717 0.800 334, 362 random trigger (matched) 0.757 0.653 69, 117
+> Table 3: Flip-gate isolation ( gpt-4o-mini , three pooled
+> n=100 subsamples). Best-fixed: closed-book on MedQA ( 0.743 ), naive on PubMedQA ( 0.780 ). The
+> trigger is decisive on the hungry regime (random trig-ger loses 14 points, p≈10 −7), the filter on the adverse regime (removing it is worst). “ctx/q”: retained tokens (MedQA, PubMedQA).
+
+5.3 Isolating the movement trigger from the evaluator filter 
+
+The flip gate couples a binary movement trig-ger with a downstream evaluator filter . On 
+
+gpt-4o-mini (Table 3) we compare trigger-only 
+
+(on a flip, admit the full unfiltered pool), filter-only (always filter, ignoring the trigger), and an 
+
+exposure-matched random trigger (fire the fil-ter on random questions at the observed flip rate, 
+
+0.13 on MedQA and 0.32 on PubMedQA). In the evidence-hungry regime, replacing the flip trigger with the random trigger lowers accuracy from 0.793 to 0.653 (−0.14 vs. flip, b=53 , c =11 ,
+
+p≈10 −7, and −0.127 below best-fixed, p< 10 −5). Context counts are identical, so the loss comes from which questions receive context. In the context-adverse regime the filter matters most. Trigger-only is worst ( 0.707 , −0.037 below best-fixed, 
+
+p=0 .099 , and trending below flip, b=10 , c =3 ,
+
+p=0 .092 ) because flips feed the raw distractor-laden pool to the answer window. The random trig-ger is harmless there ( 0.757 ), since MedQA’s low flip rate admits little and the filter cleans it. Always-on filtering nearly matches flip ( 0.717 /0.800 ) but pays filter-plus-context cost on every question (334 /362 vs. 49 /117 tokens). Dropping either com-ponent costs accuracy or context on at least one regime. 
+
+5.4 Movement predicts context’s magnitude, not its sign 
+
+Pooling three subsamples ( n=300 , gpt-4o-mini ), logit-shift movement strongly predicts benefit on PubMedQA : Pearson r(m, ∆correct )=+0 .515 
+
+(p< 10 −20 , ∆correct ∈ {− 1, 0, +1 }). Low-movement questions ( m < 0.05 ) gain little (+0 .02 ), while high-movement ones ( m > 0.50 )rise from 0.191 to 0.777 (a +0 .585 swing). On 
+
+MedQA the correlation reverses : r=−0.201 
+
+(p< 10 −3), and high-movement questions get worse 
+
+by 0.190 . Here movement often means a distractor moved a correct answer. (Pearson r is on the signed 
+
+correctness change. Single-seed values are similar but larger, r=+0 .566 / −0.316 on seed 1.) 
+
+Matched-pool control: the sign tracks evidence quality. We swap pool composition while hold-ing the dataset fixed ( gpt-4o-mini , three sub-samples). Removing PubMedQA’s gold abstract changes the correlation from +0 .515 to −0.338 
+
+and turns the regime adverse (naive − closed-book: 
+
++0 .210 → − 0.110 ). Injecting a single synthe-sized correct-option support passage into MedQA changes it from −0.201 to +0 .817 and turns it evidence-hungry ( −0.030 → +0 .150 ). We use these runs for the sign flip and regime change ,since MedQA +gold is an oracle-strong synthetic upper bound (the passage names no option letter and does not quote the option). Of the two, only PubMedQA −gold is fully naturalistic. 
+
+A controlled regularity: the poison-rate sweep. Next we make the sign continuous with 
+
+real evidence throughout. Within PubMedQA, fix K=4 and sweep the poison rate ρ ∈{0, 0.25 , 0.5, 0.75 , 1}: ⌊ρK ⌋ slots hold topically-retrieved textbook distractors and the rest hold real 
+
+support (the gold abstract chunked into K contigu-ous sentence groups). Gold chunks and distractors are fixed per question across ρ, so raising ρ only 
+
+replaces support ( n=300 per rate, gpt-4o-mini ). As ρ rises, r(m, ∆correct ) falls monotonically from +0 .58 through ≈ 0 near ρ=0 .5 to −0.29 ,with endpoints bootstrap-CI-separated from zero ([+0 .42 , +0 .72] , [−0.46 , −0.13] , App. L). Net benefit tracks it ( +0 .21 → − 0.09 , Fig. 1). Inter-polating between rates puts the zero crossing at 
+
+ρ⋆ ≈ 0.49 , which we call the answerer’s distractor tolerance . Movement predicts benefit below this rate and harm above it, while m has the same mag-nitude on either side, so no monotone function of movement can tell the two sides apart. The estimate covers one dataset, one answerer, and K=4 .
+
+Length control. Retrieved distractors exceed gold chunks (median 129 vs. 44 words), so pool length covaries with ρ (Pearson +0 .83 ). A length-matched sweep truncating every distractor to its pool’s median gold-chunk length ( 1,500 fresh calls, distractor median 38 vs. gold 44 ) eliminates this covariance (now −0.23 ), yet the trend is nearly un-changed. r(m, ∆) falls monotonically from +0 .58 
+
+5Figure 1: Poison-rate sweep (PubMedQA, 
+
+gpt-4o-mini , K=4 , n=300 /rate). The signed correlation between answer-movement and context’s effect on correctness decreases monotonically with the distractor fraction ρ, crossing zero at ρ⋆ ≈ 0.49 .Support passages are real gold-abstract chunks (no synthesis), so this is the fully naturalistic, continuous form of the matched-pool double dissociation.             
+
+> Gate MedQA PubMedQA ctx/q logit-shift 0.740/0.710/ 0.693 0.567/0.777/ 0.780 232, 394 grounded 0.749/0.729/ 0.730 0.549/0.766/ 0.757 104, 366
+> flip 0.743/0.710/ 0.730 0.570/0.780/ 0.793 49, 117
+
+Table 4: Gate comparison on gpt-4o-mini 
+
+(closed/naive/ adaptive ). Exact paired McNemar vs. the stronger fixed baseline: logit-shift worse on MedQA ( p=0 .020 ), grounded n.s. ( p=0 .105 , 0.371 ), flip n.s. ( p=0 .503 , 0.344 ). Grounded pooled over eight 
+
+subsamples ( n=800 ), others over three ( n=300 ). 
+
+to −0.42 (endpoints CI-separated), net benefit goes from +0 .21 to −0.10 , and ρ⋆ ≈ 0.51 vs. 0.49 .Since the residual length– ρ correlation is slightly negative, pure length dilution would predict the opposite trend, so the gross length disparity does not explain the reversal. Truncation may reduce distractor potency , and it does not match full length distributions (App. M). 
+
+5.5 Grounding helps when evidence-hungry and is uninformative when adverse 
+
+With gpt-4o-mini (grounded gate over eight sub-samples , n=800 pooled, 557 –609 distinct ques-tions, and logit-shift and flip over three, n=300 ,Table 4), grounded is not significantly different from best-fixed in either regime (MedQA 0.730 
+
+vs. 0.749 , p=0 .105 , PubMedQA 0.757 vs. 0.766 ,
+
+p=0 .371 ). Raw logit-shift is worse on MedQA (0.693 , p=0 .020 ), although the paired MedQA grounded-vs.-logit-shift test is non-significant, and flip remains the most accurate and cheapest gate. 
+
+Reliability audit. Among moved questions, does groundedness g identify trustworthy move-                                  
+
+> Regime gbin nkeep / trust benefit MedQA [0 ,0.5) 118 0.466 / 0.415 −0.051
+> (adverse) [0 .5,0.9) 11 0.545 / 0.545 +0 .000 [0 .9,1] 64 0.594 / 0.484 −0.109 (n.s.) PubMedQA [0 ,0.5) 34 0.353 / 0.500 +0 .147
+> (hungry) [0 .5,0.9) 15 0.267 / 0.600 +0 .333 [0 .9,1] 246 0.171 / 0.772 +0.602
+
+Table 5: Reliability audit among moved questions (m ≥ τm): benefit of trusting context (with-context minus keep-parametric accuracy) by groundedness g
+
+(gpt-4o-mini , eight subsamples). Strong when hun-gry (high-g p< 10 −3) and uninformative when adverse (r=−0.04 , p=0 .60 , high-g McNemar p=0 .30 , n=64 ). 
+
+ment (Table 5)? When evidence-hungry, yes: 
+
+r(g, benefit )=+0 .23 (p< 10 −3, n=295 ), and the 
+
+246 questions with g ≥ 0.9 (175 distinct qids) gain 
+
++0 .602 (0.772 vs. 0.171 , b=165 , c =17 , p< 10 −3), which survives collapsing to unique qids. When adverse, g is uninformative : over n=193 moved questions r=−0.04 (p=0 .60 ), and the g ≥ 0.9 bin is not significant ( −0.109 , b=13 , c =20 , p=0 .30 ,
+
+n=64 ). An earlier small sample ( n=67 ) had sug-gested a strong MedQA inversion (r=−0.19 , high-
+
+g bin −0.30 ), which the larger sample does not support. An exact-probe recomputation removing call-to-call nondeterminism agrees (PubMedQA high-g +0 .565 , p≈5 × 10 −10 , MedQA r=−0.05 ,n.s.). An independent leave-one-out (LOO) stabil-ity estimator correlates better with benefit but still does not solve MedQA (App. G). 
+
+5.6 Comparison to practical adaptive baselines 
+
+On the same logprob answerer ( gpt-4o-mini ,
+
+n=300 /regime, native pools, Table 6), CAD (Shi et al., 2024) applies our influence contrast un-conditionally , pcad (y) ∝ p(y | q, c )1+ α/p (y |
+
+q)α. When evidence-hungry this costs lit-tle ( −0.017 /−0.023 at α=0 .5/1.0, p=0 .23 /0.12 ). When adverse the harm is monotone in amplifica-tion and significant (−0.050 , p=0 .028 and −0.080 ,
+
+p=0 .0018 ), because CAD assumes reliability is one. A retrieval-score threshold (admit iff top cosine ≥ τ ) ties best-fixed at a test-optimistic, degenerate τ , but with held-out tuning (nested GroupKFold(5) by qid) it loses on MedQA ( 0.707 ,
+
+−0.016 ) and recovers 0.773 on PubMedQA (ro-bust τ =0 .40 ). Neither a relevance score nor move-ment magnitude indicates whether context will help or hurt. The influence-only movement gate ties best-fixed when context helps ( +0 .000 , b=c=0 )6Method MedQA ∆ PubMedQA ∆                             
+
+> best-fixed 0.723 —0.773 —CAD ( α=0 .5)0.673 −0.050 0.757 −0.017
+> CAD ( α=1 .0)0.643 −0.080 0.750 −0.023
+> thresh. (test-opt.) 0.723 +0 .000 0.773 +0 .000
+> thresh. (held-out) 0.707 −0.016 0.773 +0 .000
+> movement (MUG) 0.690 −0.033 0.773 +0 .000
+> flip (x-ref) 0.730 —0.793 —
+
+Table 6: Practical adaptive baselines ( gpt-4o-mini ,
+
+n=300 /regime, native pools). ∆: accuracy mi-nus best-fixed (MedQA closed-book 0.723 , Pub-MedQA naive 0.773 ). CAD hurts most when adverse (p=0 .028 /0.0018 ). The retrieval threshold is shown at its test-optimal τ (upper bound) and a held-out τ . Flip is cross-referenced from Table 4 (different, evaluator-filtered answerer, see Table 9). 
+
+but trails it when context hurts ( −0.033 , p=0 .099 ). The margin for MUG is also small (flip gains at most +0 .017 over naive), but the standard adaptive baselines we tested do worse, and CAD fails in the adverse regime as its unit-reliability assumption predicts. 
+
+5.7 Reliability estimation is the bottleneck Learned signed-utility gate. We then fit agradient-boosted predictor of signed ∆correct, trained on both pooled regimes and scored under GroupKFold(5) by qid ( n=600 ), admitting iff pre-dicted utility is positive (App. H). Reliability fea-tures improve the two-regime min-∆ (the smaller per-regime gain over best-fixed) from −0.057 (in-fluence only) to −0.023 , and the parameter-free 
+
+factored form ˆu = m(2 r − 1) with r = LOO sta-bility ties best-fixed on PubMedQA ( 0.773 ) and matches the learned model on MedQA ( 0.693 ). But 
+
+no learned gate reaches min-∆ ≥ 0: every variant is about two points below best-fixed when adverse (0.703 vs. 0.723 ), the five-fold spread is entirely negative (best −0.049 ±0.046 ), and the filtered flip gate still beats them. 
+
+Form vs. estimation. Is the form m(2 r − 1) in-adequate, or is r unestimable? Setting an ora-cle r⋆=1 exactly when admitting does not hurt makes the gate identical by construction to the admit/withhold oracle: it recovers 100% of head-room on both regimes (MedQA 0.723 → 0.757 ,PubMedQA 0.773 → 0.813 , Table 7). Since r⋆
+
+is defined from the outcome, this bound holds by definition and shows that the form itself can ex-press the routing ceiling. By comparison, the self-dual estimators, which are computed by the same                                  
+
+> Reliability rMedQA PubMedQA acc % rec. acc % rec. best-fixed →oracle 0.723 →0.757 0.773 →0.813
+> oracle r⋆(by constr.) 0.757 100% 0.813 100%
+> groundedness g0.693 −90% 0.757 −42%
+> LOO stability 0.693 −90% 0.773 0%
+> magnitude-only (opt. τ)0.720 −10% 0.773 0%
+
+Table 7: Oracle-reliability bound for ˆu=m(2 r−1) 
+
+(gpt-4o-mini , n=300 /regime). The r⋆ row is defined from the outcome and reproduces the admit/withhold oracle by construction . It is not comparable row-for-row with the decision-time estimators below. “% rec.”: frac-tion of oracle headroom recovered. 
+
+model the context is meant to protect, recover 0% 
+
+or negative fractions in the adverse regime ( g and LOO both −90% ), and LOO recovers 0% when hungry. A noise-tolerance analysis (App. I) de-grades the oracle to measure difficulty. Under i.i.d. label noise, breaking even requires sign accuracy 
+
+≈ 67% /≈ 86% on MedQA/PubMedQA (their head-room is tiny) but ≈ 55% on the pooled poison mixture ( 10 .2-point headroom). Adversarial noise raises these to ≈ 0.94 /0.94 /0.86 .
+
+Supervision and a non-oracle ˆρ. Supervised estimators of r⋆ over all inference-time fea-tures (grouped, out-of-fold, 20 repeated splits, App. J) still fail on the natural regimes (−16% to −20% of headroom, gradient-boost 
+
+−15 .8% on PubMedQA). A pivotal-question breakdown shows why: every self-dual estima-tor scores hurt-accuracy 0.00 , so no context-hurts question is caught. On the poison mixture, gradient boosting clears best-fixed (+16 .2% , band [+10 .1, +21 .9] ), but only through a movement ×regime interaction with the ground-truth rate n_distract =4 ρ (the rate alone gives 
+
+0% , and within fixed ρ the result is −17% to 
+
+−53% ). Replacing that oracle with inference-time retrieval geometry (pool coherence and query alignment, App. K) tracks the rate (Spear-man +0 .73 ), and geometry +movement recovers 
+
++14 .2% [+7 .8, +19 .3] . Under a length-matched control it still recovers +13 .0% [+5 .1, +20 .8] but sits strictly below the oracle-provenance ceiling (paired gap −12 .9% [ −22 .6, −5.1] ). Trained on the mixture, it does not route the natural regimes (admit-rate 0.99 /1.00 for GBM, 0.01 /0.05 for lo-gistic). 7Regime Cond. calls/q e2e input retained MedQA closed-book 1.00 259 0naive 1.00 1339 1061 flip 2.24 1825 ( 1.36 ×) 50 grounded 2.20 1848 ( 1.38 ×) 72 PubMedQA closed-book 1.00 81 0naive 1.00 1173 1074 flip 2.64 1732 ( 1.48 ×) 126 grounded 2.44 1741 ( 1.48 ×) 388   
+
+> Table 8: Measured end-to-end input cost ( gpt-4o-mini ,
+> n=50 ). “e2e input” sums input tokens over all probe and answer calls, and “retained” is context reaching the final answer. Gates shrink final-answer context while total input rises.
+
+5.8 Cost accounting 
+
+The headline efficiency numbers count only re-tained final-answer context . An end-to-end input-token accumulator over all probe and answer calls (Table 8, gpt-4o-mini , n=50 ) shows the gates 
+
+increase total input to 1.36 –1.48 × naive’s. Flip re-tains 5–12% of naive’s context in the final answer window (grounded retains 7% and 36% ), so flip’s final context shrinks 8–20 × while aggregate input grows by roughly half. These gpt-4o-mini per-centages are a different answerer from the Claude-family 1.5–8.4% in Table 2. This helps when final context is scarce or expensive (e.g., a costly final model behind a cheap gate) and is a net loss when every token read costs the same. Token counts use a len /4 proxy that overcounts real BPE tokens by 
+
+∼ 10% , and the retained-context percentages are invariant to this correction (App. N). 
+
+6 Discussion 
+
+Flip-triggered filtered re-answering is equivalent to the best fixed policy under the prespecified ±0.05 
+
+TOST margin on two opposite regimes, without being told the regime and while retaining a small fraction of the final-answer context. Best-fixed is itself within 3.0/4.3 points of the admit/withhold oracle, and we expect the two-regime test to be useful for evaluating other gates. Self-consistency was both the most expensive gate and the least accurate, because repeated samples add little in-formation when the model agrees with itself even when wrong. The oracle analysis shows that the factored form could reach the admit/withhold ceiling given a good estimate of r. We did not find one. Every self-dual estimator misses all of the context-hurts piv-otal questions, and the geometry estimator does not transfer, so a non-oracle, non-self-dual estimator of r is still needed. Companion work studies serv-ing MUG as a deployed system (Murali, 2027b) and argues that answer movement measures evi-dence influence , which is a separate property from evidence support (Murali, 2027a). 
+
+7 Conclusion 
+
+Context engineering should be governed by 
+
+marginal utility , not query relevance or uncertainty alone. Flip-triggered filtered re-answering is equiv-alent to the best fixed policy (within ±0.05 ) on two opposite regimes at once while retaining a small fraction of the final-answer context. Our results are consistent with splitting context value into influence, which is cheap to measure, and re-liability, which no estimator we tested recovered in a way that transfers. The self-dual estimators, where the model being protected also produced the estimate, miss the context-hurts questions on the natural regimes, and retrieval geometry helps only inside the poison construction. The next step is to test signals from outside that model: external or cross-model verifiers, provenance-aware reliability, and cross-model leave-one-out stability, evaluated against the noise-tolerance target we give here. 
+
+Limitations 
+
+Statistical: the adverse-regime reliability audit is a null result ( n=193 , r=−0.04 , p=0 .60 ). Ground-edness carries no usable signal there, which is dif-ferent from saying it hurts. An earlier n=67 sample suggested an inversion that regressed to null, and we pool near-disjoint subsamples instead of run-ning true replications. We back the flip equivalence with prespecified TOST and an intersection-only recomputation (Table 2) but do not correct for mul-tiple comparisons, so secondary p-values are de-scriptive. We assume, without establishing it, that failed API calls are missing at random. Thresh-olds τm, τ g were set on pilot questions without a formal development split. Design: the regimes use different pools (PubMedQA has an oracle gold ab-stract and MedQA has none), so “evidence-hungry” partly measures the value of oracle evidence. The matched-pool control flips the sign in both direc-tions, but synthesized MedQA gold is oracle-strong. In the poison sweep, distractors are longer than gold chunks (length– ρ Pearson +0 .83 ). The length-matched sweep ( 1,500 fresh calls) removes this 8covariance (to −0.23 ) and leaves the trend nearly unchanged ( ρ⋆ ≈ 0.51 vs. 0.49 ), though trunca-tion equalizes word count without matching the full length distribution and may reduce distractor potency. ρ⋆ is measured for one dataset, one an-swerer, and one pool size. The geometry estimator 
+
+ˆρ is a construction-specific proxy that does not transfer. Model scope: the flip/cost headline (Ta-ble 2) uses a Claude-family model while mechanis-tic results use gpt-4o-mini (log-prob gates need token log-probs, which Claude does not expose). We replicate the ablation within gpt-4o-mini (Ta-ble 1), and a rate-limited gpt-4o probe shows the flip gate’s adverse-regime parity can erode, so con-clusions should be carried across model families with care. All answerers are proprietary API mod-els whose versions may change. Metric: tokens are a len /4 proxy (overcounting BPE by ∼ 10% ). The cost advantage applies to retained context only. End-to-end input is 1.36 –1.48 × naive (Table 8), so “cheaper” holds only for a cheap-gate/expensive-final cascade. Generality: both benchmarks are medical, English, and (near-)multiple-choice, mak-ing influence cheap to measure as total variation over a few answer letters. Extending movement to free-form generation is open. Toward a signed gate: because g ∈ [0 , 1] , the multiplicative u=m·g
+
+can attenuate influence but cannot invert it, which the adverse regime would require. The signed 
+
+ˆu=m(2 r−1) is competitive with an unrestricted learned model, but n≈600 does not clear the ad-verse regime. Future work should scale the logs to n≈2–5k and use signals not produced by the model under attack (external/cross-model verifiers, retrieval provenance, LOO stability). 
+
+Ethical Considerations 
+
+This work studies medical question answering as a testbed for context admission. None of the systems evaluated is intended or validated for clinical use: even the best gate answers a substantial fraction of questions incorrectly, and retrieval-induced er-rors (a distractor overriding a correct answer) are the failure mode we document. Outputs must not inform diagnosis or treatment. We use only pub-lic benchmarks with no patient-identifiable data: MedQA (Jin et al., 2021) and PubMedQA (Jin et al., 2019) (both released under the MIT license) and the MedRAG Textbooks retrieval corpus (de-rived from the MedQA textbook collection and distributed for research use). Our use is consis-tent with their research intent. All answerers (a Claude-family model, gpt-4o-mini , gpt-4o) were accessed through commercial LLM APIs under their terms of service. No human subjects or anno-tators were involved. Released logs contain only benchmark questions and model outputs. AI assis-tants were used for coding, running experiments, and drafting and editing text. The author reviewed all content and takes full responsibility for it. 
+
+References                    
+
+> A. Asai, Z. Wu, Y. Wang, A. Sil, and H. Hajishirzi. 2024. Self-RAG: Learning to retrieve, gener-ate, and critique through self-reflection. In ICLR .ArXiv:2310.11511. B. Cohen-Wang, H. Shah, K. Georgiev, and A. M ˛ adry. 2024. ContextCite: Attributing model generation to context. In NeurIPS . ArXiv:2409.00729. S. Jeong, J. Baek, S. Cho, S. J. Hwang, and J. C. Park. 2024. Adaptive-RAG: Learning to adapt retrieval-augmented LLMs through question complexity. In
+> NAACL . ArXiv:2403.14403. H. Jiang, Q. Wu, C.-Y. Lin, Y. Yang, and L. Qiu. 2023a. LLMLingua: Compressing prompts for accelerated inference of large language models. In EMNLP .ArXiv:2310.05736. Z. Jiang, F. F. Xu, L. Gao, Z. Sun, Q. Liu, J. Dwivedi-Yu, Y. Yang, J. Callan, and G. Neubig. 2023b. Ac-tive retrieval augmented generation. In EMNLP .ArXiv:2305.06983. D. Jin, E. Pan, N. Oufattole, W.-H. Weng, H. Fang, and P. Szolovits. 2021. What disease does this patient have? a large-scale open domain question answer-ing dataset from medical exams. Applied Sciences ,11(14):6421. ArXiv:2009.13081. Q. Jin, B. Dhingra, Z. Liu, W. W. Cohen, and X. Lu. 2019. PubMedQA: A dataset for biomedical research question answering. In EMNLP . ArXiv:1909.06146. S. Kadavath, T. Conerly, A. Askell, et al. 2022. Language models (mostly) know what they know.
+> arXiv:2207.05221 .L. Kuhn, Y. Gal, and S. Farquhar. 2023. Semantic uncertainty: Linguistic invariances for uncertainty estimation in natural language generation. In ICLR .ArXiv:2302.09664. P. Lewis, E. Perez, A. Piktus, F. Petroni, V. Karpukhin, N. Goyal, H. Küttler, M. Lewis, W. Yih, T. Rock-täschel, S. Riedel, and D. Kiela. 2020. Retrieval-augmented generation for knowledge-intensive NLP tasks. In NeurIPS . ArXiv:2005.11401. S. Lin, J. Hilton, and O. Evans. 2022. Teaching mod-els to express their uncertainty in words. TMLR .ArXiv:2205.14334.
+
+9N. F. Liu, K. Lin, J. Hewitt, A. Paranjape, M. Bevilac-qua, F. Petroni, and P. Liang. 2024. Lost in the mid-dle: How language models use long contexts. TACL .ArXiv:2307.03172. S. Longpre, K. Perisetla, A. Chen, N. Ramesh, C. DuBois, and S. Singh. 2021. Entity-based knowl-edge conflicts in question answering. In EMNLP .ArXiv:2109.05052. A. Mallen, A. Asai, V. Zhong, R. Das, D. Khashabi, and H. Hajishirzi. 2023. When not to trust lan-guage models: Investigating the effectiveness of parametric and non-parametric memories. In ACL .ArXiv:2212.10511. Prashanth Kumar Murali. 2027a. Influence is not sup-port: Detect disagreement, verify support in retrieval-gated medical QA. In preparation. Prashanth Kumar Murali. 2027b. MUG-Serve: An in-spectable, latency-aware service for retrieval-gated medical question answering. In preparation. F. Shi, X. Chen, K. Misra, N. Scales, D. Dohan, E. Chi, N. Schärli, and D. Zhou. 2023. Large language mod-els can be easily distracted by irrelevant context. In                     
+
+> ICML . ArXiv:2302.00093. W. Shi, X. Han, M. Lewis, Y. Tsvetkov, L. Zettlemoyer, and S. W. Yih. 2024. Trusting your evidence: Hallu-cinate less with context-aware decoding. In NAACL .ArXiv:2305.14739. X. Wang, J. Wei, D. Schuurmans, Q. Le, E. Chi, S. Narang, A. Chowdhery, and D. Zhou. 2023a. Self-consistency improves chain of thought reasoning in language models. In ICLR . ArXiv:2203.11171. Y. Wang, P. Li, M. Sun, and Y. Liu. 2023b. Self-knowledge guided retrieval augmentation for large language models. In Findings of EMNLP .ArXiv:2310.05002. J. Xie, K. Zhang, J. Chen, R. Lou, and Y. Su. 2024. Adaptive chameleon or stubborn sloth: Revealing the behavior of large language models in knowledge conflicts. In ICLR . ArXiv:2305.13300. S. Yan, J. Gu, Y. Zhu, and Z. Ling. 2024. Corrective retrieval augmented generation. arXiv:2401.15884 .W. Yu, H. Zhang, X. Pan, K. Ma, H. Wang, and D. Yu. 2023. Chain-of-note: Enhancing ro-bustness in retrieval-augmented language models.
+> arXiv:2311.09210 .
+
+A Statistical protocol details 
+
+Seeds draw largely-disjoint question sets: pooling three subsamples yields 269 –282 distinct questions (pairwise overlap 2–12 ), so they are not replica-tions. Pooling eight subsamples yields 557 –609 
+
+distinct questions out of 800 observations (pair-wise overlap up to 18 ). We therefore avoid claim-ing seed-level replication stability. Since some qids recur, pooled McNemar n slightly overstates independent questions. We report pooled obser-vation counts and, where relevant, verify results after collapsing to unique qids. For flagship Pub-MedQA flip and reliability effects, discordant splits are so lopsided ( b=57 , c =6 and b=165 , c =17 ) that dropping the ≤ 18 overlapping observations can-not change significance. Failed API calls (empty “None” choices) can drop different questions by condition, so we report per-condition None-rates and headline intersection-only n. We assume, with-out establishing it, that failures are missing at ran-dom. 
+
+B Provenance of headline results 
+
+Table 9 records, for each headline number, the an-swerer used, the number of subsamples and pooled 
+
+n, the count of unique questions (pooled n over-states independent questions because subsamples partly overlap), and whether any threshold was tuned or inspected on the evaluation data. The flip gate is measured on an evaluator-filtered answerer (answer_with_conf , up to 24 tokens), whereas CAD, the retrieval threshold, and the movement gate are measured on a native logprob answerer (answer_dist , 3 tokens). Rows sharing an an-swerer are directly comparable. The flip row in Table 6 is a cross-answerer reference and should not be read as a same-answerer ∆.
+
+C Marginal-utility evaluator 
+
+The flip gate’s evaluator is a single JSON-returning LLM call prompted with a marginal-utility instruction (keep only passages that bear on the answer, biased toward minimalism be-cause redundant context can hurt a strong model): given the question and the numbered candidate pool it returns {needs_context, keep:[ids], decisive_sentence:{id: verbatim}} , and we materialize the kept ids (optionally compressed to the single decisive sentence) as the final-answer context. This is the “filter” whose contribution is isolated in §5.3. Every question costs two probe calls (closed-book and full-pool). A flip adds two more, the evaluator call and the re-answer on the filtered context, so the compound pipeline averages 
+
+2–2.6 calls/question. The grounded gate has three modes: closed-book 
+
+10 Result Answerer subs. / n uniq. qids Tuned? flip gate (Table 2, Claude) filtered 3/300 269 –282 no flip gate ( gpt-4o-mini ) filtered 3/300 300 no grounded / reliability (Table 4) filtered 8/800 557 –609 τ fixed CAD, retrieval, movement (Table 6) logprob 3/300 300 CAD no; ret. τ tuned retrieval-thresh (held-out τ ) logprob 3/300 300 nested-CV learned gate (Table 10) logprob feats 6/600 ≤ 600 GBM fixed poison sweep (§5.4) logprob 3/300 300 no length-matched poison sweep (§5.4) logprob 3/300 300 no 
+
+Table 9: Provenance of headline results. “Answerer”: filtered = evaluator-filtered re-answering; logprob = native option-letter logprobs. “Tuned?”: whether any threshold/hyperparameter was chosen or inspected on eval data. 
+
+when m < τ m, grounded-shift when m ≥ τm, g ≥
+
+τg, and ungrounded-keep when m ≥ τm, g < τ g.
+
+D Accuracy versus gate cost 
+
+Figure 2 plots the Claude-family ablation of Table 1 (top) against gate cost. 
+
+Figure 2: Adaptive accuracy versus gate cost (LLM calls/question) for the three gates on both regimes (Claude-family answerer , matching Table 1, top. The pattern replicates within gpt-4o-mini , bottom). The dashed line marks the best fixed policy per regime. Self-consistency is the most expensive yet trails on the evidence-hungry regime. Only the moderately priced counterfactual flip gate sits at the best-fixed line on both. The signal measured matters more than the sampling budget. 
+
+E Robustness of the equivalence claims 
+
+Two checks guard against artifacts. Differential dropout: recomputing every cell of Tables 2, 1 (bottom), and 4 on the strict set answered un-der all conditions changes no gpt-4o-mini num-ber (zero dropout, n=300 /800 observations intact) and moves Claude cells by at most 0.006 , so the None-rate asymmetry does not bias the comparison. 
+
+Equivalence vs. non-significance: every “matches best-fixed” claim uses a TOST against a prespec-ified margin. A non-significant p-value alone is never used. At ±0.05 , all four flip adaptive-vs-best-fixed comparisons (Claude and gpt-4o-mini , both regimes) are formally equivalent. At the stricter 
+
+±0.03 , only the two Claude comparisons remain equivalent, while the gpt-4o-mini ones are incon-clusive ( d=−0.013 /+0 .013 , TOST p=0 .13 /0.06 ). 
+
+F gpt-4o single-seed probe (full detail) 
+
+We attempted a gpt-4o robustness run but the Copilot API rate-limits gpt-4o as a utility model. Only one condition completed cleanly (flip on MedQA, one n=100 seed) before throttling cor-rupted the rest, so we report it only as a probe. On gpt-4o, closed-book MedQA accuracy is 0.910 (a near-ceiling answerer, unlike gpt-4o-mini ’s 0.74 ), and here the flip gate underperforms best-fixed: adaptive 0.820 vs. closed-book 0.910 (b=0 , c =9 ,
+
+p=0 .004 ). We resist a tidy mechanistic story: a “near-ceiling” explanation is not supported, be-cause the Claude-family answerer has an even higher closed-book MedQA accuracy ( 0.961 ) yet flip holds parity there. Our reading is narrower: on this one gpt-4o subsample the flip gate’s imper-fect filter admitted a few damaging passages and lost ground on the adverse regime. Whether the difference is driven by gpt-4o’s distractor suscep-tibility, its calibration, or subsample noise cannot be resolved from a single throttled seed. So the flip gate’s parity on the adverse regime is model-dependent. 
+
+G Additional reliability analyses 
+
+The audit survives an exact-probe recomputa-tion. Because the audit compares with-context and separately elicited closed-book answers, “ben-efit” could include call-to-call nondeterminism. We re-ran the grounded gate logging the exact probe answers that produced each question’s movement 
+
+m and groundedness g (tag _4omprb , three sub-samples), then recomputed the audit from them. In the evidence-hungry regime, groundedness re-mains strong: among the 92 moved PubMedQA questions with g ≥ 0.9, trusting context beats keeping the parametric answer by +0 .565 (0.772 
+
+11 vs. 0.207 , McNemar b=63 , c =11 , p≈5 × 10 −10 ). In the context-adverse regime it remains unin-formative: over 68 moved MedQA questions 
+
+r(g, benefit )= −0.05 , and the high-g bin is not significant ( −0.286 , b=4 , c =10 , p=0 .18 , n=21 ). Thus exact-probe and separate-call audits agree without the nondeterminism confound. 
+
+A second, independent reliability estimator: leave-one-out stability. Self-entailment comes from the attacked model, perhaps explaining its adverse-regime null. We therefore test leave-one-out (LOO) stability, a model-internal but not self-judgment signal. For each moved question, ab-late each passage and re-answer. A flip is robust 
+
+if it survives removing every single passage, and 
+
+fragile if one passage is decisive, a lone-distractor signature ( gpt-4o-mini , seeds 1–3, MedQA 44 
+
+moved, PubMedQA 96 moved). Robust flips are less harmful / more beneficial than fragile ones (MedQA mean benefit −0.16 robust vs. −0.32 
+
+fragile, PubMedQA +0 .73 vs. +0 .59 ). Contin-uously, LOO stability correlates with benefit better than self-entailment in the evidence-hungry regime (r=+0 .356 vs. g’s +0 .059 ) and modestly better in the adverse regime ( r=+0 .097 vs. +0 .055 ). Yet it does not solve MedQA: keeping the para-metric answer on every flip still beats trusting ro-bust ones ( 0.500 vs. 0.432 accuracy on the moved set), and LOO-gate vs. grounded-gate is indis-tinguishable ( b=9 , c =8 , p=1 .0). Binary LOO is 
+
+regime-confounded : on PubMedQA, “fragile” usu-ally means the single gold abstract is decisive (52 /70 fragile flips still help), so LOO measures the degree of support and misses the sign , and robust-only gating is over-conservative. Thus (i) both self-entailment and LOO leave large residual adverse-regime signal, leaving adversarial reliabil-ity estimation open, and (ii) distinguishing harmful single-distractor from helpful single-gold depen-dence needs provenance , motivating provenance-aware LOO. 
+
+Summary. Practically, the strongest and cheapest gate across our main experiments ( gpt-4o-mini 
+
+and Claude-family) is counterfactual answer-flip: it filters the pool with a marginal-utility evalua-tor instead of judging entailment, and retains the least context (Table 4, 49 /117 tokens). Because the flip evaluator also compresses passages, mecha-nisms could be conflated, and the isolation ablation (§5.3) separates them. The grounded gate isolates a reliability signal that works where context helps (PubMedQA) but not where context is adversarial (MedQA). Thus reliability estimation is what limits marginal-utility gating, and self-entailment alone is insufficient in the adverse regime. 
+
+H Learned signed-utility gate (full detail) 
+
+From per-question logs, we train a single-pass predictor of the signed outcome ∆correct ∈{− 1, 0, +1 } and admit context iff predicted utility is positive. One gate trains on both pooled regimes and is scored per regime under GroupKFold(5) grouped by qid (no question leaks across folds), using the shared gpt-4o-mini answerer/pools (n=600 ). The two-regime min-∆ is the smaller per-regime gain over best-fixed. It is ≥ 0 only if the gate matches or beats best-fixed on both regimes (Table 10). Two findings follow. First, reliability carries the signal : features improve two-regime min-∆ from 
+
+−0.057 (influence only) to −0.023 after adding groundedness and LOO stability, with gains con-centrated in the evidence-hungry regime ( 0.717 →
+
+0.750 ), matching the audit’s asymmetry (§5.5). The parameter-free factored form ˆu = m (2 r − 1) 
+
+is also competitive: with r the LOO stability, it ties best-fixed on PubMedQA ( 0.773 ) and matches the learned model on MedQA ( 0.693 ), so influence 
+
+× reliability is adequate functionally as well as descriptively. Second, no learned gate reaches min-
+
+∆ ≥ 0: every variant is about two points below best-fixed on the context-adverse regime ( 0.703 
+
+vs. 0.723 ), the five-fold min-∆ spread is entirely negative (best case −0.049 ± 0.046 ), and the fil-tered flip gate ( 0.730 /0.793 , Table 4) still beats the single-pass learned gates. At this scale ( n=600 ), self-entailment and LOO reliability features help but do not solve adversarial-evidence reliability es-timation. This negative result sharpens the open problem without closing it. 
+
+Form-adequacy of the factorization. Because movement is non-negative, the gate admits iff 
+
+ˆu > 0, i.e. iff r > 12 . Setting r⋆=1 exactly when admitting context does not hurt ( ∆correct ≥ 0)makes the rule identical by construction to the ad-mit/withhold oracle. It recovers 100% of oracle headroom on both regimes (Table 7), but as a defi-nitional upper bound . It is not an empirical discov-ery and cannot fail , since m only selects m > 0
+
+questions and any monotone gate with free binary reliability would pass. The narrow valid conclusion is that, over admit/withhold actions, the factored 12 Gate (features) MedQA PubMedQA min-∆ fold min-∆                                             
+
+> learned: influence 0.693 0.717 −0.057 −0.075 ±0.052
+> learned: +confidence 0.703 0.733 −0.040 −0.065 ±0.064
+> learned: +relevance 0.703 0.733 −0.040 −0.065 ±0.056
+> learned: +reliability ( g)0.703 0.750 −0.023 −0.049 ±0.046
+> learned: full ( +LOO) 0.703 0.750 −0.023 −0.049 ±0.048
+> factored m(2 r−1) ,r=g0.693 0.757 −0.030 —factored m(2 r−1) ,r=LOO 0.693 0.773 −0.030 —
+
+Table 10: Learned signed-utility gate (GroupKFold = 5 
+
+by qid, gpt-4o-mini , n=600 ). min-∆ is the smaller per-regime gain over best-fixed (MedQA 0.723 , Pub-MedQA 0.773 ). The final column gives mean ±sd of min-∆ across the five held-out folds. Model: gradient-boosted regressor ( 200 trees, depth 2, learning rate 0.05 ,
+
+fixed and not tuned on eval folds ) predicting signed 
+
+∆correct. Reliability features improve the gate and the factored ˆu=m(2 r−1) matches the unrestricted model, but none clears the adverse regime, and every variant is consistent with min-∆ < 0. Oracle admit/withhold is 
+
+0.757 /0.813 ; the filtered flip gate is 0.730 /0.793 .
+
+form m(2 r − 1) does not itself preclude the routing ceiling with a perfect reliability label. It does not 
+
+show unique correctness, nor that “estimation” is the only obstacle for richer actions (partial filtering, abstention, down-weighting). The non-tautological evidence is Table 10: parameter-free m(2 r − 1) 
+
+ties the unrestricted GBM under matched estima-tor capacity, suggesting no obvious disadvantage 
+
+at our current sample scale (n=600 ). It does not show adequacy in general. Against this bound, internal self-dual estimators recover little: ground-edness and LOO stability recover 0% or negative 
+
+fractions in the adverse regime, mis-ranking ad-versarial evidence, and LOO recovers 0% in the evidence-hungry regime. A test-optimally thresh-olded magnitude-only gate recovers at most ≈ 19% 
+
+of sweep headroom and turns negative at ρ=1 . This is “same gate, different reliability signals ,” not an equal-footing benchmark: oracle r⋆ reads the out-come post hoc, unavailable at decision time. The sign is recoverable in principle from per-question reliability, but no model-internal, self-dual signal we tried estimates it on the adversarial side of ρ⋆. A magnitude-only gate, tuned test-optimally, cannot recover the sweep headroom because m has the same magnitude on both sides of ρ⋆.
+
+I Noise-tolerance of the reliability estimator 
+
+Because the oracle row cannot fail, it does not mea-sure difficulty. We degrade it: a simulated estimator agrees with r⋆ on a fraction 1−ϵ of moved ques-tions and is flipped on the rest. This noisy ˆr enters the same factored gate, and we plot recovered head-room against accuracy 1−ϵ (Monte Carlo over 400 
+
+noise draws per point; Fig. 3). This can fail (recov-ery falls smoothly and turns negative below 0.5), so it measures deployable accuracy. Required accu-racy depends on headroom. In the natural regimes, best-fixed is already within 3–4 points of oracle, so the bar is high: half the tiny headroom needs 
+
+≈ 84% accuracy on MedQA and ≈ 93% on Pub-MedQA, and breaking even needs ≈ 67% /≈ 86% .A few mis-gated pivotal questions erase the gain. In the poison-mixture regime (all ρ pooled), interme-diate poison rates create 10 .2-point headroom, so the optimistic i.i.d. noise bar is lower: ≈ 55% accu-racy beats best-fixed, and ≈ 77% recovers half the headroom (tight 95% bands, n=1500 ). Because real errors are not i.i.d., an adversarial-noise arm flips hard context-hurts questions first, raising mix-ture break-even to ≈ 86% , so the true requirement lies in [0 .55 , 0.86] . Reliability need not be perfect ,but near-oracle benchmarks make the prize small, and higher-headroom adversarial mixtures like the poison sweep are the tractable target. Three caveats. First, random flips are optimistic :errors are i.i.d. and difficulty-independent, unlike real learned errors, which are structured, distractor-plausibility-correlated, and concentrated on hard adversarial questions (our g/LOO rows recover 
+
+−90% , i.e. worse than random, on the adverse side). A worst-case adversarial-noise arm flips oracle labels first on context-hurts pivotal ques-tions and then by descending |m| (Fig. 3, dashed), pushing break-even to ≈ 0.94 on both natural regimes and ≈ 0.86 on the mixture. Real estima-tors therefore likely face a higher bar, and the ran-dom curve is an upper envelope and should not be read as a forecast. Second, “accuracy” is over all moved ( m> 0) questions, but only pivotal ones (where admitting changes correctness, na ̸ = cb) matter. They are 18 .5% /41 .3% of moved ques-tions on MedQA/PubMedQA and 31 .2% on the mixture. Non-pivotal sign errors are “free,” so the consequential-question bar is steeper. Third, pooled ≈ 55% break-even is for the heteroge-neous mixture and does not hold for a single rate: by ρ (Table 11), within-rate break-even ranges from 0.51 (at ρ=0 .5, largest headroom) to 0.85 
+
+(at ρ=0 , little to win). The “forgiving bar” holds in intermediate/high-poison rates carrying the head-room, while pooling also credits implicit ρ detec-tion. 13 ρ headroom pivotal break-even 50% -rec.                              
+
+> 0.00 +0 .043 41 .2% 0.85 0.93 0.25 +0 .070 27 .9% 0.63 0.82 0.50 +0 .087 25 .7% 0.51 0.76 0.75 +0 .063 26 .8% 0.66 0.83 1.00 +0 .090 33 .5% 0.67 0.84
+> pooled +0 .102 31 .2% 0.55 0.77
+> Table 11: Noise-tolerance stratified by poison rate ρ
+> (gpt-4o-mini , existing logs, 400 MC draws/point). “pivotal” is the fraction of moved questions where admit-ting changes correctness. “Break-even” and “ 50% -rec.” are the estimator sign-accuracies at which the noisy-ˆr
+> gate matches best-fixed and recovers half the headroom. The pooled break-even ( ≈0.55 ) sits at the forgiving end. Within a single rate the bar is 0.51 –0.85 , lowest where headroom is largest.
+
+J Supervised reliability estimators (full detail) 
+
+Because Table 7’s estimator rows are unsupervised 
+
+and self-dual (groundedness g, LOO stability), per-haps supervision could recover the sign. For each regime, we fit L2 logistic regression (features stan-dardized within each training fold, class-balanced) and a gradient-boosted tree (hyperparameters fixed a priori and not tuned on evaluation folds) to pre-dict r⋆=1[∆ correct ≥ 0] from all inference-time features: answer movement, closed-book/context max-probability and entropy, answer agreement, re-trieval top-score, and self-dual g and LOO signals. Training and evaluation use only moved (m> 0)questions (the actionable set), with strictly out-of-fold 5-fold cross-validation grouped by question ,so no question (across its 3 seeds, and in poison logs its 5 rates) crosses train/test. We repeat ran-dom fold assignment 20 times and report the mean with a 2.5–97 .5 percentile band. These repeated-split intervals measure partition variability and do not give population confidence (Table 12). On the two natural regimes, supervision still fails: even the richest features recover only −16% 
+
+to −20% of headroom, no better than always ad-mitting. Their sign accuracies (up to 0.925 ) ex-ceed the 0.67 /0.86 random-noise break-even accu-racies from Fig. 3, yet their routing utility is below break-even because their errors fall on the pivotal questions. (PubMedQA logistic is worse, −247% :class-balancing a near-degenerate minority under a linear model over-admits wrong pivotal questions and erases tiny headroom. The nonlinear gradient-boost, at −15 .8% , is the more reliable readout. Its                           
+
+> Figure 3: Reliability noise-tolerance ( gpt-4o-mini , ex-isting logs, no new LLM calls). A reliability estimator with sign-accuracy 1−ϵagainst the oracle is plugged into the factored gate ˆu=m(2 r−1) , and curves show the % of admit/withhold headroom recovered. Solid = ran-dom (i.i.d.) label noise (mean over 400 draws, shaded
+> 95% band); dashed = adversarial noise that mis-ranks the hardest context-hurts questions first. At accuracy
+> 1both meet the (definitional) oracle bound, and be-low 0.5the random arm goes negative. Random-noise break-even: ≈0.67 (MedQA), ≈0.86 (PubMedQA),
+> ≈0.55 (poison mixture, a pooled figure, per-rate 0.51 –
+> 0.85 in Table 11). Adversarial-noise break-even rises to
+> ≈0.94 /0.94 /0.86 , so a real estimator’s requirement lies between the arms.
+
+0.925 raw sign-accuracy with negative recovery is the noise-tolerance curve’s pivotal-error sensitiv-ity on a near-oracle task.) Thus self-dual features carry no decision-time signal separating helpful from harmful context on these benchmarks. The negative reflects the available signals and cannot be blamed on two weak estimators. On the poison mixture , gradient boosting clears best-fixed, recovering +16 .2% of the larger head-room (repeated-split band [+10 .1, +21 .9] , gate 
+
+0.607 vs. best-fixed 0.591 ). We test whether this is 
+
+regime detection instead of per-question reliability, because the logs include n_distract =4 ρ, a deter-ministic relabeling of poison rate. An n_distract -
+
+only model (rate threshold or one-feature gradient-boost) recovers 0% : rate alone buys nothing be-cause r⋆=1 is the majority label at every rate, mak-ing “admit” regime-optimal. Within a fixed ρ (con-stant, uninformative n_distract ), a supervised movement gate recovers negative headroom at ev-ery rate ( −17% to −53% ), no better than always admitting. The pooled +16% therefore comes from their interaction : movement dominates (im-portances 0.81 movement vs. 0.19 n_distract ), and provenance lets the gate re-read the sign of influence across the ρ⋆ boundary , admitting move-14 ment on the clean side and distrusting it on the poisoned side. The effect is real but narrow: 
+
+n_distract =4 ρ is a ground-truth sweep artifact unavailable in real pipelines, where identifying dis-tractors is the problem, explaining non-transfer to natural regimes. Because distractor length covaries with ρ, a length-matched control sweep confirms the signal is not merely length and preserves the poison law and geometric estimator (§5.4, App. K).                                                              
+
+> Regime / estimator acc gate % rec. util. vs. b.-e.
+> MedQA (adverse) : best-fixed 0.723 →oracle 0.757 , b.-e. 0.67
+> always-admit –0.690 −100% —logistic (rich feats) 0.871 0.717 −19 .5% below grad-boost 0.871 0.698 −77 .0% below
+> PubMedQA (hungry) : best-fixed 0.773 →oracle 0.813 , b.-e. 0.86
+> always-admit –0.773 0% —logistic (rich feats) 0.768 0.674 −247% below grad-boost 0.925 0.767 −15 .8% below
+> Poison mixture : best-fixed 0.591 →oracle 0.693 , b.-e. 0.55
+> always-admit –0.591 0% —grad-boost, mvmt +n_distract 0.856 0.607 +16 .2%clears
+> abl.: movement only 0.820 0.581 −9.5% below
+> abl.: n_distract only –0.591 0% —
+> abl.: within-ρ(mvmt) ––−17 to −53% below
+
+Table 12: Supervised reliability estimators (gpt-4o-mini , existing logs, moved questions only, 5-fold CV grouped by question, out-of-fold, mean over 20 random fold assignments). “acc”: sign-accuracy vs. r⋆. “gate”: factored-gate accuracy. “% rec.”: recovered admit/withhold headroom (positive 
+
+= beats best-fixed). b.-e.: random-noise break-even accuracy. “util. vs. b.-e.”: whether routing utility is below that of a random-noise estimator at its break-even accuracy (Fig. 3), which recovers 0% . High sign accuracy can still give utility below break-even. Supervision fails on the natural regimes. On the poison mixture it clears best-fixed, but the lower block shows the gain is a movement ×regime interaction with the regime label n_distract =4 ρ and is not a deployable per-question signal. 
+
+Why supervision fails: the sign test lives on the context-hurts questions. Sign errors on the 
+
+60 –80% of moved questions that are non -pivotal are free (admitting context does not change out-come), so headline accuracy such as MedQA’s 
+
+0.871 comes from irrelevant questions. Restricting to pivotal questions and splitting them into help 
+
+(r⋆=1 , admitting flips wrong to right) and hurt 
+
+(r⋆=0 , admitting flips right to wrong) exposes the mechanism (Table 13). Every self-dual estimator, and always-admit, scores 0.00 on hurt in all three regimes, so no context-hurts question is caught. They default to admit, free on help but useless when withholding is required. Supervision does not fix natural benchmarks: balanced logistic trades fail-ures (on MedQA it withholds almost everything, reaching hurt-accuracy 0.90 but collapsing help-accuracy to 0.00 ), and no estimator beats the piv-otal majority-class rate ( 0.667 MedQA, 0.859 Pub-MedQA). Only poison-mixture gradient-boost lifts hurt-accuracy off zero ( 0.37 ), and only with regime label n_distract =4 ρ in hand. The available sig-nals cannot identify context-hurts questions, and noise does not explain this.                                   
+
+> Regime / estimator piv-acc help hurt
+> MedQA : piv. 18 .5% , maj. 0.667 (help =10, hurt =20) always-admit / self-dual g0.333 1.00 0.00 SUP logistic 0.600 0.00 0.90 SUP grad-boost 0.367 0.40 0.35
+> PubMedQA : piv. 41 .3% , maj. 0.859 (help =73, hurt =12) always-admit / self-dual 0.859 1.00 0.00 SUP grad-boost 0.835 0.97 0.00
+> Poison mixture : piv. 31 .2% , maj. 0.546 (help =184, hurt =153) always-admit 0.546 1.00 0.00 SUP grad-boost +n_distract 0.626 0.84 0.37
+
+Table 13: Pivotal-question re-analysis ( gpt-4o-mini ,existing logs, grouped out-of-fold). “piv.”: pivotal frac-tion of moved questions. “maj.”: pivotal majority-class rate. “help”/“hurt”: accuracies on the r⋆=1 /r⋆=0 piv-otal halves; hurt is the sign test . Every self-dual estima-tor scores hurt =0 .00 . Only the poison gradient-boost, given the regime label, exceeds it. 
+
+K Geometry-based ˆρ (full detail) 
+
+The supervised win above uses an oracle fea-ture: n_distract =4 ρ is the poison rate itself, unavailable in deployed systems. Our non-oracle ˆρ uses candidate-pool retrieval geometry :mean/min/std/max pairwise cosine, Gram-matrix spectral concentration and normalized eigengap, and query–passage cosine profile (max, mean, spread, peak-to-mean gap). Gold support chunks come from one coherent document, whereas re-trieved distractors are topically adjacent but mutu-ally incoherent. As ρ rises, pool coherence should fall and the query-alignment peak flatten. Geome-try comes from cached sentence embeddings, with no new model calls and no answer or outcome labels. Pools are reconstructed from logged-run seeds. Grouped-by-question out-of-fold splits keep 
+
+all 5 poison-rate variants of a question (and all 3
+
+seeds) together, preventing near-duplicate test-pool leakage. Geometry tracks poison rate. A gradient-boosted regressor from geometry to n_distract 
+
+correlates with true rate at Spearman +0 .73 
+
+(Pearson +0 .75 ), with mean prediction mono-tone in true rate ( 1.15 , 1.34 , 1.69 , 2.38 , 3.49 for 15 n_distract 0–4). Fed through the factored gate, geometry +movement recovers +14 .2% [+7 .8, +19 .3] of admit/withhold headroom on the poison mixture, above movement-only ( −10 .7% )and always-admit ( 0% ) (Table 14). A paired 
+
+identical-split comparison with the oracle prove-nance ceiling gives mean difference −3.2% and 
+
+95% interval [−9.8, +3 .6] , including zero on the original sweep. The length-matched control be-low lowers this, so we do not claim parity. The poison-law rule (admit iff ˆρ < ρ⋆, i.e. pre-dicted n_distract < 2) recovers +22 .5% and is not knife-edge ( +17 .2% / + 22 .5% / + 24 .7% at 
+
+n_distract < 1.5/2.0/2.5). It is an interpreta-tion induced by the sweep it is measured on and was not tested in held-out deployment.                            
+
+> Poison mixture: best-fixed 0.591 →oracle 0.693 gate % recovered always-admit (moved) 0.591 0%
+> movement only [GBM] 0.580 −10 .7%
+> oracle mvmt +n_distract [GBM] (ceiling) 0.609 +18 .4% [+11 .7,+23 .9]
+> geometry only [GBM] 0.590 −0.7%
+> geometry only [logistic] 0.600 +8 .8% [+0 .8,+14 .7]
+> geometry +movement [GBM] 0.605 +14 .2% [+7 .8,+19 .3] ˆρ-rule: admit iff ˆρ < ρ ⋆0.614 +22 .5% [+20 .6,+24 .9]
+
+Table 14: Non-oracle geometry estimator ˆρ on the poison mixture ( gpt-4o-mini logs + cached-embedding geometry; grouped-by-qid out-of-fold with all rates/seeds held jointly, 20 repeated splits, where 
+
+95% intervals reflect split-to-split variation). “ceiling” uses the oracle feature n_distract , while every ge-ometry arm uses only inference-time pool geometry. A paired test on the original sweep does not separate geometry +movement from the ceiling (diff −3.2% ,
+
+[−9.8, +3 .6] ), but a length-matched control sweep tight-ens this to strictly below the ceiling (diff −12 .9% ,
+
+[−22 .6, −5.1] ). 
+
+What is ˆρ really measuring? A length control. 
+
+Geometry is a provenance-free proxy for the pool’s support/distractor mixture ratio in this specific con-struction and is not a general reliability signal. In-creasing ρ swaps coherent same-document chunks for incoherent retrieved ones. Part is a length ar-tifact: retrieved distractors are longer than gold sentence-chunks (median 128 vs. 45 words), so pas-sage length co-varies with ρ. Two controls bound this. Statistically , on the original sweep a length-only regressor predicts rate slightly better than ge-ometry (Spearman +0 .82 vs. +0 .73 ), and residu-alizing geometry on pool length statistics halves correlation ( +0 .73 → +0 .45 ): length dominates, though coherence survives. By construction , we re-estimate ˆρ on the length-matched sweep. Ordering 
+
+reverses : geometry tracks rate better than length (+0 .51 vs. +0 .41 ), and residualized coherence per-sists ( +0 .39 ). Because truncation compresses dis-tractor length range (App. M), helping the length-only score fall, we read +0 .51 /residual +0 .39 
+
+only as evidence that pool coherence supplies a length-orthogonal signal under equalization. On the length-matched mixture, geometry +movement still recovers significant +13 .0% [+5 .1, +20 .8] of the ceiling. But the paired identical-split compari-son is unambiguous: geometry +movement recov-ers +10 .3% against the oracle ceiling’s +23 .1% , a gap of −12 .9% [ −22 .6, −5.1] that excludes zero. Under length control we drop parity: coherence geometry is real, non-oracle, length-independent, and partial, and explicit provenance carries strictly more. Because length matching compresses the length predictor’s range, geometry’s post-matching edge could be partly manufactured , so we rely only on survival of a length-independent coherence sig-nal. 
+
+Transfer. Because geometry, unlike 
+
+n_distract , is computable on natural pools, we train on the poison mixture and run on MedQA and PubMedQA. It does not route them: the gradient-boosted gate admits nearly everything (admit-rate 0.99 on context-adverse MedQA, 
+
+1.00 on evidence-hungry PubMedQA), while the logistic gate admits almost nothing ( 0.01 , 0.05 ). Neither reproduces withhold-MedQA/admit-PubMedQA, and both underperform best-fixed. Geometry that separates gold-abstract chunks from textbook distractors within the poison construction does not off the shelf separate natural regimes. Reliability is thus estimable without oracle provenance in-distribution on the poison-mixture construction , but transferable estimation across pool constructions remains open. 
+
+L Per-rate values for the poison sweep 
+
+Table 15 gives the per-ρ correlation r(m, ∆correct )
+
+with a 2000 -resample bootstrap 95% CI, and the net pool benefit (naive − closed-book), pooled over three subsamples ( n=300 per rate). The correla-tion decreases monotonically across the five tested rates. The ρ=0 and ρ=1 CIs exclude zero (with op-posite signs) while the mid-rates straddle it, so the sign change is supported at the endpoints and the crossing at ρ⋆ ≈ 0.49 is an interpolation between the two rates that bracket it. Pool mean length correlates with ρ at Pearson +0 .83 in this sweep. 16 ρ r(m, ∆correct ) bootstrap 95% CI net benefit 0.00 +0 .577 [+0 .420 , +0 .721] +0 .210                 
+
+> 0.25 +0 .201 [−0.005 ,+0 .394] +0 .050
+> 0.50 −0.008 [−0.219 ,+0 .194] −0.003
+> 0.75 −0.223 [−0.420 ,−0.029] −0.060
+> 1.00 −0.294 [−0.457 ,−0.126] −0.093
+
+Table 15: Poison-rate sweep, per-rate values (Pub-MedQA, gpt-4o-mini , K=4 , n=300 /rate). Bootstrap 
+
+95% CIs on r from 2000 resamples. 
+
+M Length diagnostics and the length-matched poison sweep 
+
+Table 16 reports the passage word-count distri-butions that motivate the length-matched sweep (§5.4) and the per-rate sign-crossing correlations under matching. In the original sweep the retrieved distractors are far longer than the gold sentence-chunks (median 129 vs. 44 words), and because higher ρ swaps short gold slots for long distrac-tor slots, the pool’s mean length rises steeply with the poison rate (Pearson +0 .83 ). Truncating each distractor to the median gold-chunk length in its pool removes the disparity (matched distractor me-dian 38 words) and reverses the length– ρ covari-ance to −0.23 : length no longer increases with the poison rate, so a pure length/attention-dilution ac-count would predict the opposite of the observed sign reversal. Two residual imperfections keep the control honest: (i) the matched distractors are marginally shorter than gold ( 38 vs. 44 words), a small mismatch in the opposite direction, and (ii) truncation compresses the distractor length range 
+
+(std 37 → 17 , IQR 50 → 22 ), which is part of why a length-only predictor of ˆρ loses ground to geom-etry under matching (App. K). We therefore treat the surviving geometric signal as orthogonal to length and do not count it as a clean head-to-head win. Truncation may also reduce distractor potency 
+
+by cutting semantic setup or narrative coherence, ruling out a simple length-count explanation but not full length-distribution matching. The length-matched per-rate correlations (bottom block) fall monotonically with CIs that separate the ρ=0 and 
+
+ρ=1 endpoints from zero, mirroring the original sweep. 
+
+N Cost accounting details 
+
+Every gate runs a closed-book probe and a full-pool probe on every question, so the flip and grounded gates use 2–2.6 LLM calls/question versus naive retrieval’s single call. They process the pool at                                                  
+
+> Passages mean med. std IQR min max gold chunks 49 .344 26 .032 6173
+> distr. (original) 115 .0129 37 .050 3172
+> distr. (len.-matched) 38 .538 17 .422 1114
+> Pool mean length vs. ρPearson original sweep +0 .83
+> length-matched sweep −0.23
+> ρ(len.-matched) r(m, ∆correct )bootstrap 95% CI 0.00 +0 .577 [+0 .425 ,+0 .733]
+> 0.25 +0 .190 [−0.012 ,+0 .384]
+> 0.50 +0 .006 [−0.222 ,+0 .233]
+> 0.75 −0.157 [−0.371 ,+0 .052]
+> 1.00 −0.424 [−0.591 ,−0.250]
+
+Table 16: Length diagnostics (PubMedQA, K=4 , seeds 
+
+1–3, word counts). Top: passage-length statistics before/after truncation. Middle: correlation of pool mean length with ρ. Bottom: length-matched per-rate 
+
+r(m, ∆) with 2000 -resample bootstrap 95% CIs. 
+
+least once and add probes. Our token counts use a len /4 proxy. We validated it against the real 
+
+cl100k_base BPE tokenizer on the actual pas-sage corpus ( 125 ,847 MedQA snippets, 300 Pub-MedQA abstracts) and find it overcounts real to-kens by only ∼ 10% (aggregate factor 0.908 for MedQA snippets, 0.895 for PubMedQA abstracts). Applying the correction, the retained final-answer context is ≈ 15 /83 real tokens (Claude) and 45 /105 
+
+(gpt-4o-mini ) for MedQA/PubMedQA. The re-ported retained-context percentages (1.5% , 8.4% )are invariant, because numerator and denomina-tor are the same text type and share the correc-tion factor. A full end-to-end dollar/latency ac-counting would therefore erase the raw “cheaper” framing for a single-model deployment (as Table 8 makes explicit) while preserving it for a cheap-gate/expensive-final-model cascade. 17

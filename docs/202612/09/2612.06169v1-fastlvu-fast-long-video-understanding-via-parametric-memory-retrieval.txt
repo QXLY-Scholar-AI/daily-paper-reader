@@ -1,0 +1,1013 @@
+Title: FastLVU: Fast Long-Video Understanding via Parametric Memory Retrieval
+
+URL Source: https://arxiv.org/pdf/2612.06169v1
+
+Published Time: Fri, 04 Dec 2026 04:02:06 GMT
+
+Number of Pages: 20
+
+Markdown Content:
+# FastLVU: Fast Long-Video Understanding via Parametric Memory Retrieval 
+
+## Chuiyun Wu 1 Pengfei Chen 2,† Lingxi Xie 2,‡ Xinyue Huo 2 Jiannan Ge 2
+
+## Kaiwen Duan 2 Jincheng Yang 3 Jiemin Fang 2 Xinggang Wang 1, ✉ Wenyu Liu 1 Qi Tian 2,4, ✉
+
+> 1
+
+Huazhong University of Science and Technology 2Huawei Technologies Ltd. 
+
+> 3
+
+Sun Yat-sen University 4Guangdong Laboratory of Artificial Intelligence and Digital Enonomy (SZ) 0 10  20  30  40  50  60  70  80    
+
+> 35
+> 40
+> 45
+> 50
+> 55
+> 60
+> 56 .9
+> 200 600 1000 1400
+
+Better         
+
+> Ours
+> AKS
+> Q-Frame
+> video -SALMONN S (8B)
+> StreamTTT
+> OTFS
+> Qwen 3-VL -4B(64 )
+> Qwen 3-VL -4B(2fps )
+> Low Latency
+> qn
+> q1
+> q2
+> What color is the
+> hair dryer?
+> Recurrent
+> hypernetwork
+> Prefill
+> q2
+> q2
+> Long video Input
+> KV Cache
+> Attention
+> Recall
+> Retrieval
+> High Latency GPU High GPU Memory
+> GPU Low GPU Memory
+
+…q3       
+
+> (c)LVBench Performance
+> Accuracy(%)
+> KV Cache
+> qn
+> (mins)
+> Write
+> (a)Full -context Inference
+> (b)FastLVU (Ours)
+> 64.9 GiB 100.5s/query
+> 13.4 GiB 9.8s/query
+> Evaluation Time
+> Still processing…
+> Blue
+
+Fig. 1. Efficient long-video question answering with FastLVU. (a) Full-context recomputation repeats visual prefilling for each question. (b) FastLVU reuses parametric memory to retrieve original frames for answering. In (a,b), peak GPU memory and amortized time per query are measured on five LVBench videos (76 questions), using Qwen3-VL-4B on one NVIDIA A800 (80GB). (c) LVBench QA accuracy vs. evaluation time on eight NVIDIA A800 GPUs; the dashed line marks FastLVU accuracy. 
+
+## Abstract 
+
+Long-video question answering requires locating sparse vi-sual evidence, but repeatedly processing long visual con-texts is costly. We present FastLVU, a framework for effi-cient frame selection through reusable parametric memory. A recurrent hypernetwork constructs query-independent lo-cal and global memories with linear-complexity state up-dates. These memories are built without per-video gradient optimization and reused across questions. For each ques-tion, a parameter decoder generates chunk-specific LoRA updates, enabling a frozen vision-language backbone to rank video segments by question likelihood with text-only inputs. The frozen base model then answers from 64 re-trieved original frames, retaining access to fine-grained vi-sual evidence. We evaluate FastLVU across three backbones and four benchmarks. With Qwen3-VL-4B, it achieves state-of-the-art QA accuracy among the compared frame-selection methods on all four benchmarks, including 56.9% 
+
+✉ Corresponding author. † Project leader. ‡ Team leader. Emails: C. Wu & X. Wang: {wuchuiyun,xgwang }@hust.edu.cn ;P. Chen & L. Xie: {chenpf98,198808xc }@gmail.com ; Q. Tian: 
+
+> tian.qi1@huawei.com
+
+.
+
+on LVBench. On a single A800 with 76 questions from five LVBench videos, FastLVU reduces amortized per-query time from 100.5 to 9.8 seconds, a 10 .3× speedup, and peak GPU memory from 64.9 to 13.4 GiB relative to full-context recomputation. The same memories also support video-level filtering for question answering over a video library. 
+
+## 1. Introduction 
+
+Long videos contain events and visual details distributed across extended periods of time. Users may ask multiple questions about the same lecture, instructional recording, or movie, each requiring different visual evidence. Vision-language models (VLMs) [4, 40, 53] typically encode sam-pled frames into visual tokens. Processing more frames increases visual encoding and attention costs, as well as KV-cache memory usage. Long visual sequences can also lead to attention distraction [25, 41] or exceed the model’s context window. Repeatedly processing the same video for different questions further increases these costs. Effi-cient long-video understanding therefore requires a reusable video representation and a compact visual context for each question. 1arXiv:2612.06169v1 [cs.CV] 3 Dec 2026 One promising direction is parametric video memory ,which encodes video information into updates to a pre-trained model’s parameters. By storing video informa-tion in parameters, this approach can reduce or even elim-inate the need for visual tokens in the context at query time. Video-conditioned parameter updates specialize a pretrained model to a particular video, making its con-tent available for subsequent questions. Test-time training (TTT) [16, 36] accumulates input information in online-updated fast weights, while context-internalization meth-ods learn or generate input-specific adapters. Both relate to the broader goal of retaining useful adaptations from ex-perience in recursive self-improvement (RSI) [38, 57]. For video understanding, these mechanisms motivate reusable, query-independent video memories. A practical parametric memory for long videos must address two challenges. First, memory construction must scale to long visual sequences: iterative optimization adds preparation cost, while direct weight generation requires an efficient architecture to process them. Second, a compact memory must retain useful information even when later questions depend on brief events, small object attributes, or text appearing in a single frame. Locating the relevant segment can require less detail than answering the ques-tion from memory alone. This motivates our central idea: 
+
+use parametric memory to locate relevant evidence, and recover fine-grained details from the selected original frames. 
+
+We introduce FastLVU , a long-video understanding framework built around parametric memory retrieval. It constructs video memories with a recurrent hypernetwork whose memory writer has linear computational complexity in the number of visual tokens. For each query, the learned hypernetwork generates parameter updates from reusable video memory to rank segments by question likelihood. The model then answers from the selected original frames, re-taining access to fine-grained visual evidence. The global memories also support video-level filtering for video-library retrieval. We evaluate FastLVU across 3 backbones and 4 long-video benchmarks. With Qwen3-VL-4B and 64 answer-ing frames, it achieves state-of-the-art QA accuracy among the compared frame-selection methods on all four, outper-forming uniform and dense-input baselines. For repeated queries on 5 LVBench videos (76 questions), FastLVU re-duces peak GPU memory from 64.9 to 13.4 GiB and amor-tized time from 100.5 to 9.8 s/query on one A800, yielding a 10 .3× speedup over full-context recomputation. Without additional training or question-to-video mappings, it also achieves 45.1% QA accuracy using a top-20 shortlist from a 103-video library. Our contributions are threefold: • To the best of our knowledge, we introduce the first framework that uses reusable parametric memory to re-trieve original frames for hour-scale video understanding. • We develop a recurrent hypernetwork with linear-complexity memory updates, together with a two-stage training procedure for visual information internalization and retrieval adaptation. • We validate FastLVU across 3 VLM backbones and 4 long-video benchmarks, demonstrating strong QA perfor-mance and efficient inference for repeated queries. 
+
+## 2. Related Work 
+
+2.1. Long Video Understanding 
+
+Long videos produce visual token sequences that often ex-ceed the context capacity of VLMs. To process longer videos, existing approaches extend context windows [12, 51] or maintain compact historical memories [20, 34, 45]. Token compression reduces spatiotemporal redun-dancy through clustering, pruning, and hierarchical aggre-gation [22, 24, 32, 33], but aggressive compression may discard details needed by individual questions. Query-aware methods select relevant frames within a limited bud-get, yet repeat relevance scoring and selection for each new question, incurring recurring costs even with cached vi-sual features [23, 39, 52, 55]. Agent-based systems, in-cluding VideoAgent [44] and LongVideo-R1 [28], coordi-nate multiple foundation models through iterative tool calls, adding model dependencies and inference overhead. Video-EMem [10] separates video writing from query-time re-trieval using text-and-image memories. FastLVU reuses parametric memories across questions and relies exclu-sively on the VLM backbone for visual feature extraction, without any additional feature extractor. The same back-bone performs text-only question-likelihood scoring and answers from the selected original frames. 
+
+2.2. Parametric Memory 
+
+Parametric memory internalizes contextual knowledge into model parameters, reducing inference context and enabling reuse across queries. This idea has been widely explored in NLP through optimized KV prefixes [15] and adapter generation [11]. Text-to-LoRA [6] and Doc-to-LoRA [7] use hypernetworks to generate adapters from input con-texts, respectively. For video, NKR [18] optimizes video-specific adapters, and MIT 3 [54] improves this approach through causal layer selection and visual memory distil-lation. Frames2LoRA [37] generates adapters directly from visual representations. These methods enable an-swering without visual tokens, but preserving fine-grained spatiotemporal evidence in compressed parameters remains challenging. Test-time training (TTT) accumulates infor-mation through online weight updates [5, 36], with video extensions incorporating memory readers [35] or short KV 2Long -video Input 
+
+VLM 
+
+> Two .
+
+…
+
+> Retrieval Frames
+
+Recurrent Hypernetwork  
+
+> q:How many guns does the dove hold?
+> Reusable Memory Bank
+
+… 
+
+> Local Memory Global Memory
+> Memory Writer
+> Parameter Decoder
+
+… …
+
+Local Features  Global Features       
+
+> Write
+> Decay
+> Erase
+> 𝑆 𝑗 −
+> 1
+> 𝑺 𝒋
+> 𝒍𝒐𝒄 𝑺 𝒈𝒍𝒐𝒃
+> 𝑺 𝒋
+> jtimes
+
+VLM         
+
+> q
+> Query gate
+> Video LoRA 𝜟 𝑾 𝒋 (𝒒 )
+> Decoder
+> 𝒈 (𝒒 )
+
+MLP Down -projection      
+
+> 𝜟 𝑾 𝒋 (𝒒 )
+> 𝑊 0
+
+Question Likelihood Retrieval 
+
+> 𝑨
+>  
+> q
+
+VLM 
+
+Generated Video  LoRAs                               
+
+> 𝜟 𝑾 𝟏 (𝒒 )𝜟 𝑾 𝟐 (𝒒 )𝜟 𝑾 𝟑 (𝒒 )𝜟 𝑾 𝟒 (𝒒 )𝜟 𝑾 𝒋 −
+> 𝟏 (𝒒 )𝜟 𝑾 𝒋 (𝒒 )
+> …
+
+…       
+
+> 𝒔 𝒋 𝒒 =−
+> NLL 𝒋 (𝒒 )
+
+Text -only Scoring   
+
+> 𝐶 3
+
+: 𝐶  23  :  
+
+> 𝐶 111
+
+: 𝐶  120  :
+
+Top -4 Selection    
+
+> Temporal Order
+> Top -4: 𝐶 3
+
+, 𝐶  2 3 , 𝐶  111  , 𝐶  120 Fig. 2. Parametric memory retrieval in FastLVU. Left: A recurrent hypernetwork builds reusable video memories from frozen VLM features and generates parameters for frame retrieval. The frozen base VLM answers from the retrieved original frames. Middle: The memory writer stores local memories for individual chunks and accumulates a global memory from a sparse video overview. The parameter decoder generates chunk-specific LoRA updates ∆Wj (q) for the VLM’s MLP down-projections, with the query gate g(q) controlling the global-memory contribution. Right: The VLM uses these updates to rank chunks by question likelihood with text-only inputs. The top-4 chunks provide 64 original frames in temporal order for answering without the retrieval LoRA updates. 
+
+caches for recent evidence [9]. FastLVU builds query-independent memory banks without per-video optimization and reuses them across questions to generate parameter up-dates for retrieving original frames. This requires access to raw frames and incurs retrieval and visual-processing costs, while allowing fine-grained reasoning to use original evi-dence rather than compressed memory alone. 
+
+## 3. Method 
+
+As shown in Fig. 2, FastLVU separates query-independent 
+
+memory construction from query-dependent retrieval and answering. Its recurrent hypernetwork comprises a mem-ory writer and a parameter decoder, which contains a de-coder and a query gate. The writer builds and caches lo-cal and global memories, while the parameter decoder gen-erates LoRA [21] updates from these memories for frame retrieval. The frozen base VLM then answers from the re-trieved original frames. Fig. 3 outlines the training proce-dure, and Appendix A provides architectural details. 
+
+3.1. Video Compression into Parametric Memory 
+
+We define parametric video memory as a set of video-conditioned parameter updates that encode visual informa-tion used by a pretrained VLM. Given a video V and a VLM with frozen base parameters θ0, we learn a hyper-network Hϕ that compresses the video into LoRA updates 
+
+∆θV . These updates allow the VLM to access the encoded video information when processing textual instructions: 
+
+∆θV = Hϕ(V), θV = θ0 + ∆ θV , (1) 
+
+Recurrent Hypernetwork Architecture. To handle long contexts, Doc-to-LoRA [7] generates adapters for individ-ual chunks and concatenates them along the rank dimen-sion. Consequently, the adapter rank and storage grow with the number of chunks. Long videos produce extensive vi-sual token sequences with substantial redundancy across neighboring frames, motivating a mechanism that consol-idates information across chunks within a fixed memory ca-pacity. Fig. A.1 in Appendix A details the recurrent hypernet-work. Within the parameter decoder, the decoder maps these states to LoRA [21] factors, while the query gate con-trols the global-memory contribution during retrieval. The memory writer and decoder have layer-specific parameters; the query gate is shared across target layers. Our memory writer adapts Gated DeltaNet-2 (GDN2) [19] to update once per video chunk. At each target layer, the frozen VLM pro-vides visual features for successive video chunks. We omit the layer index for clarity. For chunk j containing nj vi-sual tokens, the writer produces keys Kj ∈ Rnj ×r , values 3Vj ∈ Rnj ×ds , and input-dependent decay, erase, and write gates. Here, r is the LoRA rank and ds is the memory-state width. The erase and write gates modulate the keys and values as 
+
+Pj = βj ⊙ Kj , Uj = ωj ⊙ Vj , (2) where βj and ωj denote the erase and write gates, respec-tively, and ⊙ denotes element-wise multiplication. Both gates are predicted from the current chunk features. Start-ing from S0 = 0, the memory state Sj ∈ Rr×ds is updated by 
+
+eSj = Diag( αj )Sj−1,
+
+Sj = I − K⊤ 
+
+> j
+
+Pj
+
+nj
+
+!eSj + K⊤ 
+
+> j
+
+Uj
+
+nj
+
+. (3) The decay gate αj ∈ (0 , 1) r is computed from mean token-level gate logits. All token contributions use the same de-cayed state eSj and are averaged by nj before updating the fixed-size memory. At each target layer, let W0 denote the MLP down-projection matrix in the frozen base parameters θ0. For a video represented by J chunks, the decoder maps the final state SJ to an update ∆WV , yielding the adapted matrix 
+
+WV :
+
+BV = [RMSNorm( SJ )Θ]⊤ ,
+
+∆WV = BV A,
+
+WV = W0 + ∆ WV ,
+
+(4) where RMSNorm [50] denotes row-wise RMS normaliza-tion and Θ is a learned projection. The LoRA factor A
+
+is shared across videos, whereas BV is generated from the video-specific memory state. These layerwise matrix up-dates together constitute ∆θV in Eq. 1. 
+
+Memory Internalization. Our goal is to write as much vi-sual information as possible into parametric memory. To this end, we train the memory writer and decoder from scratch using a supervised learning curriculum, keeping the pretrained VLM frozen. The query gate is introduced dur-ing retrieval adaptation. The curriculum comprises three phases: pretraining, instruction tuning, and long-video ex-tension. These phases progressively expose the hypernet-work to image and short-video descriptions, mixed im-age/video instruction–response pairs, and longer video se-quences. Across all three phases, we minimize the cross-entropy loss on the target response tokens: 
+
+LCE (ϕ) = − 1
+
+T
+
+> T
+
+X
+
+> t=1
+
+log pθV (yt | q, y <t ), (5) where q is the textual instruction, y = ( y1, . . . , y T ) is the target response, and y<t denotes its preceding tokens. The video-conditioned parameters θV are defined in Eq. 1. VLM  (𝜽  𝟎  )  
+
+> LM layer 1
+> LM layer L
+> …
+> Chunk stream
+> 𝐶 1𝐶 𝑗
+
+…          
+
+> 𝐹 ∈ℛ𝐿 ×𝑛 𝑗 ×𝑑 ×𝑗
+
+…
+
+> Writer
+> Decoder
+
+VLM  (𝜽  𝟎  )      
+
+> Video LoRA
+> 𝑞
+> 𝑗 times
+> response label ℒ𝐶𝐸
+> 𝑺 𝒈𝒍𝒐𝒃
+> 𝑺 𝒍𝒐𝒄
+> Decoder
+
+VLM  (𝜽  𝟎  )     
+
+> Video LoRA
+> 𝑞
+> Query gate
+> 𝑨
+> Cached
+> Memory
+> Bank
+> 𝑨
+>  
+> 𝒈 (𝒒 )
+> mixed
+> Retrieval label NLL( 𝒒 )
+> ℒ𝑟𝑒𝑡𝑟𝑖𝑒𝑣𝑎𝑙
+
+(a)  Memory Internalization 
+
+（b）Retrieval  Adaptation 
+
+Fig. 3. Two-stage training of FastLVU; the VLM base weights remain frozen throughout. (a) Memory internalization trains the memory writer and decoder with response-token cross-entropy (Eq. 5). (b) Retrieval adaptation fixes the memory writer and trains the decoder increments and query gate within the parameter de-coder from cached memories, using query NLL scores (Eq. 8) and the retrieval objective (Eq. 10). 
+
+3.2. Parametric Memory Retrieval 
+
+Video understanding often depends on fine-grained details, such as object attributes or text appearing in only a few frames. Although memory internalization captures high-level video semantics, these details may be difficult to re-cover from compressed memory alone. We therefore use the memory to locate query-relevant moments and retrieve original frames for answering. 
+
+Query-Independent Memory Construction. We sample frames across the video V and divide them into J candidate chunks. At each target layer, the local memory is the chunk-specific write term already computed in Eq. 3: 
+
+Sloc  
+
+> j
+
+= K⊤ 
+
+> j
+
+Uj
+
+nj
+
+. (6) The recurrence adds this term to the previous state after decay and erasure. We cache it as a by-product of the re-current writer, reusing the same per-chunk projections. For global context, we apply the recurrence to a sparse overview sampled uniformly across the video and retain its final state 
+
+Sglob . The local write terms describe individual segments, while the accumulated global state supplies video context. We cache these states and the original frame indices of each candidate chunk. The resulting bank is built once and 4reused across queries. 
+
+Query-Dependent Retrieval. Given a query q, the param-eter decoder uses the local and global memories to generate a LoRA update for each candidate chunk. Its decoder ap-plies Eq. 4 with the adapted parameters bA and bΘ to obtain 
+
+Bloc  
+
+> j
+
+from Sloc  
+
+> j
+
+and Bglob from Sglob . Its query gate maps the query’s text representation to a scalar g(q), which scales only the global contribution and is shared across target lay-ers. The update at each layer is 
+
+∆Wj (q) =  Bloc  
+
+> j
+
++ g(q)Bglob  bA. (7) These layerwise updates form ∆θj (q), giving the candidate-specific parameters θj (q) = θ0 + ∆ θj (q). The scorer pro-cesses the query and a fixed textual prompt c, with video information supplied by the generated weights. Question negative log-likelihood (NLL) can serve as a relevance sig-nal for retrieval [31]. We similarly use the mean query NLL to measure the relevance of each candidate chunk: 
+
+NLL j (q) = − 1
+
+|q|
+
+> |q|
+
+X
+
+> t=1
+
+log pθj (q)(qt | c, q <t ), (8) where |q| is the query length, qt is its t-th token, and q<t 
+
+denotes the preceding tokens. We select the k chunks with the lowest NLL under a fixed frame budget. Their original frames are placed in temporal order and passed with q to the VLM with base parameters θ0 for the final response. 
+
+Retrieval Adaptation. We have obtained high-level local and global information, stored in Sloc  
+
+> j
+
+and Sglob , respec-tively. To improve retrieval while preserving the memory writer’s encoding capability, we adapt the parameter de-coder by training its decoder increments and query gate. All other parameters remain frozen. The adapted decoder uses 
+
+bA = A + δA and bΘ = Θ + δΘ at each target layer, with both increments initialized to zero. Local and global mem-ories share these parameters. For each training query q, let 
+
+zj be the annotated relevance grade of chunk j. We normal-ize the gains 2zj − 1 across chunks to obtain target weights 
+
+πj (q). With scores sj (q) = − NLL j (q), we optimize the listwise ranking loss 
+
+Lrank = −
+
+> J
+
+X
+
+> j=1
+
+πj (q) log exp( sj (q)/τ )
+
+PJi=1 exp( si(q)/τ ) , (9) where τ is the score temperature. The full objective is 
+
+Lretrieval = Lrank + λcf Lcf 
+
++ λpos Lpos + λanchor Lanchor , (10) where the λ terms weight the auxiliary losses. The counter-factual term Lcf compares the correct global memory with one from another video. It penalizes cases where the cor-rect memory does not reduce the ranking loss by a margin. The positive term Lpos requires high-relevance chunks to score above the frozen local-memory readout by a margin, weighted by their normalized relevance gains. For Lanchor ,each decoder increment is normalized by the root-mean-square magnitude of its original A or Θ matrix. The loss averages the squared normalized increments. The query losses are averaged during training, with a warm-up on the counterfactual weight. 
+
+## 4. Experiments 
+
+4.1. Experimental Settings 
+
+Backbones and Benchmarks. Our experiments assess FastLVU using Qwen3-VL-4B [3], Qwen3.5-4B [29], and Qwen3.5-9B [29] as VLM backbones on the following long-video understanding benchmarks: • LongVideoBench (val) [47] comprises 1,337 multiple-choice questions over 753 videos lasting up to 1 hour, covering perception and relation reasoning. • LVBench [43] features 103 videos averaging 68.4 min-utes and 1,549 questions, covering six abilities, including event understanding, temporal grounding, and key infor-mation retrieval. We report QA accuracy (%). • CG-Bench (Mini) [8] includes 3,000 questions over 1,118 videos averaging 27.9 minutes, covering percep-tion, reasoning, and hallucination under the long-video multiple-choice setting. • MLVU [56] contains 2,174 development questions across seven multiple-choice tasks, including plot understand-ing, anomaly recognition, and action counting. M-Avg is the unweighted mean of the seven task accuracies. 
+
+Training Settings. The VLM remains frozen throughout training. During Memory internalization , we train the memory writer and decoder. Training data are sampled from LLaVA-OneVision-1.5 [1], LLaVA-OneVision-2 [2], FineVision [46], LLaVA-Video-178K [53], and VideoChat-Flash [24]. Memory internalization has three phases: pre-training, instruction tuning, and long-video extension. Dur-ing Retrieval adaptation , we train only the decoder incre-ments and query gate within the parameter decoder. GenS-Video-150K [49] provides video–query pairs and frame-level relevance scores from 1 to 5. Higher scores indicate greater relevance to the query. We train our hypernetwork on NVIDIA A800 GPUs. With Qwen3-VL-4B, memory in-ternalization and retrieval adaptation require 284.5 and 57.3 GPU hours, respectively. Further training details are pro-vided in Appendix B. 
+
+Evaluation Settings. We use VLMEvalKit [14] as our eval-uation framework. Uniform-64 samples 64 evenly spaced frames from each video. The 2 fps(2,048) setting follows the video sampling protocol in the Qwen3-VL technical re-port [3]. It samples at 2 fps and keeps at most 2,048 frames per video. At inference, FastLVU uses 16 original frames 5Table 1. Comparison with existing methods on four long-video understanding benchmarks. Scores are reported in percent. Colors in-dicate method categories: closed-source models , open-source baselines , frame selection methods , and parametric memory methods . 
+
+Method Backbone #Frames LongVideo Bench (val) LVBench CG-Bench (Mini) MLVU (M-Avg) 
+
+Closed-source models 
+
+GPT-5.4-mini [27] — 64 65.4 49.2 47.7 69.0 Gemini 3.1 Flash-Lite Preview [17] — 64 61.3 50.5 49.8 69.1 
+
+Open-source models 
+
+InternVL3.5-8B [42] — 64 59.7 43.7 41.1 69.1 LLaVA-Video-7B [53] — 64 58.2 42.6 36.5 68.1 Qwen2.5-VL-7B [4] — 2 fps (768) 60.4 41.4 39.9 72.0 Qwen3-VL-8B [3] — 2 fps (2048) 64.7 57.2 50.5 76.1 SmolVLM2-2.2B [26] — 64 50.8 36.3 27.0 53.2 
+
+Frame selection methods 
+
+AKS [39] CVPR 2025 Qwen3-VL-4B 2 fps (2048) → 64 66.3 48.2 45.2 71.3 Q-Frame [52] ICCV 2025 Qwen3-VL-4B 2 fps (2048) → 64 66.4 48.8 46.9 72.1 OTFS [55] NeurIPS 2026 Qwen3-VL-4B 2 fps (2048) → 64 67.5 52.6 49.2 74.3 
+
+Parametric memory methods 
+
+NKR [18] arXiv 2606 Qwen3-14B N/A → 0 — 48.8 — —MIT 3 [54] arXiv 2610 Qwen3-VL-8B N/A → 0 58.5 43.5 — —video-SALMONN S [35] ‡ ICML 2026 Qwen3-VL-8B 2 fps (2048) → ∼ 213 60.8 50.5 46.0 74.7 Frames2LoRA [37] arXiv 2606 SmolVLM2-2.2B 2 fps (2048) → 0 38.4 19.4 17.2 9.4 StreamTTT [9] † arXiv 2608 Qwen3-VL-4B 2 fps (2048) → ∼ 64 50.7 37.9 30.7 57.9 
+
+Qwen baselines and FastLVU 
+
+Qwen3-VL-4B [3] — 2 fps (2048) 64.1 55.3 47.9 73.4 Qwen3-VL-4B — 64 62.9 43.5 42.0 66.5 
+
+FastLVU Qwen3-VL-4B 2 fps (2048) → 64 69.7 56.9 52.2 74.9 Qwen3.5-4B [29] — 2 fps (2048) 62.2 55.4 54.8 77.3 Qwen3.5-4B — 64 56.5 41.5 43.3 68.3 
+
+FastLVU Qwen3.5-4B 2 fps (2048) → 64 64.0 58.2 56.0 74.5 Qwen3.5-9B [29] — 2 fps (2048) 65.1 60.6 55.0 78.6 Qwen3.5-9B — 64 60.4 46.9 45.9 69.0 
+
+FastLVU Qwen3.5-9B 2 fps (2048) → 64 67.8 62.4 58.9 75.4               
+
+> 2 fps ( N)denotes 2 fps sampling capped at Nframes; standalone 64 denotes uniform sampling. Arrows indicate input sampling →answering visual context (frames or frame equivalents; 0: no visual tokens). N/Adenotes an unavailable input sampling specification. †StreamTTT’s 4K-token KV cache corresponds to approximately 64 frames at the configured pixel budget, ignoring text-token overhead. ‡video-SALMONN S’s frame equivalent is 16 ,384
+> visual memory tokens divided by measured visual tokens per frame, averaged over 103 LVBench videos.
+
+per chunk and up to 384 frames for the global overview. We select the top-4 chunks and feed 64 frames to the VLM in temporal order. For Qwen3.5 [29], we disable thinking and follow the sampling settings for non-thinking general tasks in the official Hugging Face model cards. We evalu-ate Qwen2.5-VL-7B [4] at 2 fps(768) following the official setting; LLaVA-Video-7B [53] uses uniform-64 sampling with its native video preprocessing. Additional inference and evaluation details are provided in Appendix C. 
+
+4.2. Experimental Results 
+
+Main Results. As shown in Table 1, FastLVU with Qwen3-VL-4B improves over uniform sampling by 6.8%–13.4% across the four benchmarks under the same 64-frame an-swering budget, with the largest gain on LVBench. It also outperforms the corresponding dense-input baseline on all four benchmarks. Results with Qwen3.5-4B and Qwen3.5-9B further support the effectiveness of FastLVU across dif-ferent VLM backbones. Compared with frame-selection methods, FastLVU out-performs AKS [39], Q-Frame [52], and OTFS [55] on all four benchmarks using the same Qwen3-VL-4B backbone and 64-frame answering budget. The gains over OTFS, the strongest frame-selection baseline in our comparison, range from 0.6% to 4.3%. Moreover, retrieval and answering share a single VLM backbone, whereas OTFS additionally uses an 80B model for query classification. Compared with parametric memory methods, our Qwen3-VL-4B model outperforms video-SALMONN S [35] on all four benchmarks and the reported MIT 3 [54] 6results on both available benchmarks, although both baselines use Qwen3-VL-8B. On LVBench, the respective gains are 6.4% and 13.4%. 
+
+Inference Efficiency. Table 2 evaluates repeated-query in-ference with Qwen3-VL-4B on five LVBench videos (76 questions), using a single NVIDIA A800 (80GB). FastLVU achieves 9.8 s/query, compared with 11.4 for KV reuse, 12.9 for AKS, and 100.5 for full recomputation. Its peak GPU memory is 13.4 GiB, compared with 64.8 and 64.9 GiB for KV reuse and full recomputation, respectively. For FastLVU and AKS, models for different stages run sepa-rately. We divide each video’s total preparation, retrieval, and answering time by its number of questions, then aver-age these per-query times across videos. Further details are provided in Appendix C.4. Per-video preparation further distinguishes the memory approaches. MIT 3 [54] reports approximately 70 min-utes to internalize a one-hour video with an 8B backbone on four NVIDIA A100 GPUs. In our five-video evalu-ation, FastLVU with Qwen3-VL-4B requires 80.5 s/video for memory construction and frame preparation on one NVIDIA A800 GPU, avoiding video-specific data synthe-sis and gradient-based adaptation. 
+
+Table 2. Inference efficiency for questions on 5 LVBench videos of varying lengths (76 questions)                                           
+
+> Method Prep. ↓Ret. ↓Ans. ↓Amort. ↓GPU ↓
+> Uniform-64 3.0 —2.5 2.7 13.1 Full ctx. (recompute) 65.0 —96.1 100.5 64.9 Full ctx. (KV reuse) 160.4 —0.7 11.4 64.8 AKS [39] 73.8 4.2 3.7 12.9 13.1 OTFS [55] ————OOM †
+> FastLVU 80.5 1.3 3.2 9.8 13.4 Prep.: preparation (s/video); Ret.: retrieval, Ans.: answering, and Amort.: amortized time (s/query); GPU: peak GPU memory (GiB); ctx.: con-text. All measurements were conducted on a single NVIDIA A800 GPU (80GB). †OTFS encounters OOM when loading its 80B classifier.
+
+Extension to Video Library Retrieval. FastLVU can be extended to video-library retrieval without additional train-ing. On LVBench, we evaluate video-library QA without specifying which video each question refers to. This simple extension gives the global memory Sglob an additional role in video-level retrieval. For each query, we use the global memories to rank videos and retain the top-K candidates, then apply FastLVU to rank chunks within this shortlist. The four highest-ranked chunks provide 64 original frames for answering. We compare against Caption + BM25 [30], which re-trieves chunks through generated captions, and AKS [39], which selects 64 frames from the full library. Table 3 re-ports memory construction time, retrieval time, and QA ac-curacy. With construction time normalized to 8 NVIDIA A800 GPUs, our memory bank takes about 20.0 minutes, compared with 22.0 hours for the caption baseline. BM25 has faster online retrieval ( < 0.1 vs. 22.3 s/query), while FastLVU with K = 20 achieves 45.1% QA accuracy, ex-ceeding Caption + BM25 by 8.9% under the same 64-frame answering budget. 
+
+Table 3. Construction cost, retrieval time, and QA accuracy on the 103-video library without specifying which video each question refers to. FastLVU retains the top-20 videos; all methods answer with 64 frames. 
+
+Method Memory construction Retrieval (s/query) QA Acc. (%) 
+
+Caption + BM25 [30] 22.0 h < 0.1 36.2 AKS [39] 37.4 min 94.0 37.6 
+
+FastLVU 20.0 min 22.3 45.1 
+
+Table 4. Scaling the candidate-video budget K in FastLVU. The library contains 103 videos, and the answering budget stays at 64 frames. 
+
+Top-K videos 5 10 20 40 50 
+
+Retrieval (s/query) 6.2 11.6 22.3 43.8 54.5 QA Acc. (%) 41.4 43.2 45.1 46.3 46.6 
+
+Table 4 shows diminishing returns from increasing K.Expanding the shortlist from 20 to 50 videos improves QA accuracy by only 1.5%, from 45.1% to 46.6%, while re-trieval time increases from 22.3 to 54.5 s per query. At 
+
+K = 20 , the global-memory filter already retains the source video for 81.3% of queries while selecting fewer than one fifth of the library. This supports reusing Sglob for effective video-level filtering before fine-grained chunk retrieval. 
+
+4.3. Ablation Studies 
+
+We conduct ablation studies to examine the memory design, retrieval objective, and training granularity of FastLVU. Unless otherwise specified, we evaluate on LVBench with Qwen3-VL-4B and report QA accuracy (%). 
+
+Memory Use and Retrieval Adaptation. Table 5 com-pares retrieval-based QA with direct QA from memory built from 384 uniformly sampled frames. Retrieved-frame QA achieves 56.9% and 62.4%, compared with 30.6% and 29.0% for memory-only QA, motivating access to original evidence. Before retrieval adaptation, the internalization decoder scores local memories. 
+
+Table 5. Memory use and retrieval adaptation on LVBench. Scores are QA accuracy (%). 
+
+Setting Qwen3-VL-4B Qwen3.5-9B 
+
+Retrieved-frame QA (64 answering frames) 
+
+w/ retrieval adaptation 56.9 62.4 
+
+w/o retrieval adaptation 48.7 55.1 
+
+Memory-only QA (0 answering frames) 
+
+Uniform 384 30.6 29.0 
+
+7LVBench | Qwen3-VL-4B | GcRKREorGSc | 78:44 64 frames per query; 8 shown 
+
+Q155. What happens after the series of close-up shots of lions?    
+
+> (A) Leopards and deers run (B) Lions and zebra run (C) Lions and deers run (D) Zebra and deers run
+
+Uniform-64 Answer: (C) Lions and deers run 0:00 78:44 53:26–53:52        
+
+> 01:12.67 15:44.71 31:29.46 47:14.17 53:17.54 54:30.21 62:58.92 77:30.96
+
+AKS-64 Answer: (C) Lions and deers run 0:00 78:44 53:26–53:52        
+
+> 52:22.92 52:25.25 52:52.92 52:55.25 53:11.38 53:13.71 53:16.00 53:18.29
+
+FastLVU (4×16) Answer: (D) Zebra and deers run 0:00 78:44 53:26–53:52         
+
+> 53:11.38 53:18.29 53:25.25 53:34.46 53:39.08 53:43.71 53:48.29 53:52.92
+> Frames in interval: Uniform 0/64; AKS 0/64; Ours 11/64. Ground truth: (D) Zebra and deers run
+
+Fig. 4. Qualitative comparison on LVBench. FastLVU retrieves scenes of zebras and deer running after the lion close-ups and answers correctly. AKS’s BLIP-based frame selection focuses more on the lions, leading to an incorrect answer. We show 8 representative frames per method and mark all 64 input frames on the timeline; green highlights the annotated evidence interval and corresponding frames. 
+
+Recurrent Writer and Global Memory. For each writer, we hold its trained decoder fixed when comparing global memory on and off (Table 6a). GDN2 achieves 56.9% with global memory. Removing global memory reduces QA ac-curacy by 0.3%, 0.1%, and 1.1% for GDN2 [19], GDN [48], and Mamba2 [13], respectively. 
+
+Table 6. Recurrent writer, global memory, and training chunk size on LVBench (Qwen3-VL-4B). Scores are QA accuracy (%). 
+
+> (a) Writer and memory
+
+Writer w/ Sglob w/o Sglob 
+
+GDN2 [19] 56.9 56.6 
+
+GDN [48] 55.9 55.8 Mamba2 [13] 55.2 54.1 
+
+> (b) Training chunk size
+
+Frames QA Acc. (%) 
+
+4 55.7 
+
+8 56.9 16 56.9 
+
+Retrieval Loss. Table 7a removes each auxiliary term from Eq. 10, retaining the ranking loss throughout. The full ob-jective achieves 56.9%. Removing the positive term causes the largest decrease of 1.2%, followed by the anchor (0.8%) and counterfactual (0.2%) terms, supporting all three auxil-iary constraints in this experiment. 
+
+Table 7. Retrieval loss and memory-internalization window size on LVBench (Qwen3-VL-4B). 
+
+> (a) Retrieval loss
+
+Setting QA Acc. (%) Full 56.9 
+
+w/o CF 56.7 w/o Positive 55.7 w/o Anchor 56.1 
+
+> (b) Window size
+
+Tokens QA Acc. (%) 
+
+512 56.0 
+
+1024 56.9 
+
+2048 55.8 
+
+Chunk Size during Retrieval Adaptation. GenS-Video-150K [49] supplies sparse frame images, so we examine their grouping for transfer to video retrieval. Keeping the internalization checkpoint and 16-frame inference chunks fixed, our 8-image training chunks match 16-image chunks and outperform 4-image chunks (Table 6b). 
+
+Window Size during Memory Internalization. TTT stud-ies commonly ablate update chunk size, as in In-Place TTT [16]. We similarly vary the number of visual to-kens per writer update to examine the effect of window size during memory internalization. Splitting or merging variable-length windows gives nominal sizes of 512, 1,024, and 2,048 tokens. We retrain both stages with retrieval-adaptation and inference settings fixed; the default window performs best (Table 7b). 
+
+4.4. Case Study 
+
+Fig. 4 shows FastLVU answering what follows a series of lion close-ups in a 79-minute wildlife video. Its retrieved chunks preserve the transition to zebras and deer running, providing the temporal evidence needed to answer correctly. Additional results are provided in Appendix D. 
+
+## 5. Conclusion 
+
+We presented FastLVU, a long-video understanding frame-work that uses reusable parametric memory to select vi-sual evidence. Its recurrent hypernetwork constructs lo-cal and global memories and generates chunk-specific pa-rameter updates for question-likelihood scoring. Answer-ing from the retrieved original frames preserves access to visual details while avoiding repeated full-context pro-cessing. With Qwen3-VL-4B and 64 answering frames, FastLVU achieves state-of-the-art QA accuracy among the compared frame-selection methods on four benchmarks. In our repeated-query evaluation, it delivers a 10 .3× amor-8tized speedup and 79.4% lower peak GPU memory than full-context recomputation. The same memories also sup-port question answering across video libraries without spec-ifying which video each question refers to. 
+
+Limitations. FastLVU uses fixed-size video chunks, which may split events across chunk boundaries. Content-aware chunking is a direction for future work. 
+
+## References 
+
+[1] Xiang An, Yin Xie, Kaicheng Yang, et al. LLaVA-OneVision-1.5: Fully open framework for democratized multimodal training. arXiv preprint arXiv:2509.23661 ,2025. 5 [2] Xiang An, Yin Xie, Feilong Tang, et al. LLaVA-OneVision-2: Towards next-generation perceptual intelligence. arXiv preprint arXiv:2605.25979 , 2026. 5 [3] Shuai Bai, Yuxuan Cai, Ruizhe Chen, Keqin Chen, Xionghui Chen, Zesen Cheng, Lianghao Deng, Wei Ding, Chang Gao, Chunjiang Ge, et al. Qwen3-vl technical report. arXiv preprint arXiv:2511.21631 , 2025. 5, 6 [4] Shuai Bai, Keqin Chen, Xuejing Liu, Jialin Wang, Wenbin Ge, Sibo Song, Kai Dang, Peng Wang, Shijie Wang, Jun Tang, et al. Qwen2.5-VL technical report. arXiv preprint arXiv:2502.13923 , 2025. 1, 6 [5] Ali Behrouz, Peilin Zhong, and Vahab Mirrokni. Titans: Learning to memorize at test time. In Advances in Neural Information Processing Systems (NeurIPS) , pages 113506– 113543, 2025. 2 [6] Rujikorn Charakorn, Edoardo Cetin, Yujin Tang, and Robert Tjarko Lange. Text-to-lora: Instant transformer adap-tion. arXiv preprint arXiv:2506.06105 , 2025. 2 [7] Rujikorn Charakorn, Edoardo Cetin, Shinnosuke Uesaka, and Robert Tjarko Lange. Doc-to-loRA: Learning to in-stantly internalize contexts. In Proceedings of the 43rd In-ternational Conference on Machine Learning (ICML) , 2026. 2, 3 [8] Guo Chen, Yicheng Liu, Yifei Huang, Baoqi Pei, Jilan Xu, Yuping He, Tong Lu, Yali Wang, and Limin Wang. Cg-bench: Clue-grounded question answering benchmark for long video understanding. In International Conference on Learning Representations (ICLR) , pages 45647–45682, 2025. 5 [9] Joya Chen, Zeyun Zhong, and Mike Zheng Shou. Streamttt: Reconciling real-time perception and long-term memory in streaming vlms. arXiv preprint arXiv:2608.13416 , 2026. 3, 6[10] Kerui Chen, Jinglu Wang, Yun Wang, Xinjiang Wang, and Yan Lu. Write once, query many: Evolving com-pact reusable memory for long videos. arXiv preprint arXiv:2610.24537 , 2026. 2 [11] Tong Chen, Hao Fang, Patrick Xia, Xiaodong Liu, Ben Van Durme, Luke Zettlemoyer, Jianfeng Gao, and Hao Cheng. Generative adapter: Contextualizing language mod-els in parameters with a single forward pass. In Inter-national Conference on Learning Representations (ICLR) ,pages 27450–27470, 2025. 2 [12] Yukang Chen, Fuzhao Xue, Dacheng Li, Qinghao Hu, Ligeng Zhu, Xiuyu Li, Yunhao Fang, Haotian Tang, Shang Yang, Zhijian Liu, et al. Longvila: Scaling long-context vi-sual language models for long videos. In International Con-ference on Learning Representations (ICLR) , pages 18227– 18246, 2025. 2 [13] Tri Dao and Albert Gu. Transformers are SSMs: General-ized models and efficient algorithms through structured state space duality. In Proceedings of the 41st International Con-ference on Machine Learning (ICML) , pages 10041–10071. PMLR, 2024. 8 [14] Haodong Duan, Junming Yang, Yuxuan Qiao, Xinyu Fang, Lin Chen, Yuan Liu, Xiaoyi Dong, Yuhang Zang, Pan Zhang, Jiaqi Wang, et al. Vlmevalkit: An open-source toolkit for evaluating large multi-modality models. In Proceedings of the 32nd ACM International Conference on Multimedia (ACM MM) , pages 11198–11201, 2024. 5 [15] Sabri Eyuboglu, Ryan Ehrlich, Simran Arora, Neel Guha, Dylan Zinsley, Emily Liu, Atri Rudra, James Y Zou, Azalia Mirhoseini, and Christopher Re. Cartridges: Lightweight and general-purpose long context representations via self-study. In International Conference on Learning Represen-tations (ICLR) , pages 42642–42687, 2026. 2 [16] Guhao Feng, Shengjie Luo, Kai Hua, Ge Zhang, Wenhao Huang, Di He, and Tianle Cai. In-place test-time train-ing. In International Conference on Learning Representa-tions (ICLR) , pages 114452–114472, 2026. 2, 8 [17] Google DeepMind. Gemini 3.1 Flash-Lite: Model card. 
+
+https : / / deepmind . google / models / model -cards/gemini-3-1-flash-lite/ , 2026. Accessed: 2026-11-15. 6 [18] Yuchen Guan, Xiao Li, Zongyu Guo, Xiaoyi Zhang, Xiulian Peng, Chun Yuan, and Yan Lu. From content to knowledge: Lightning fast long-video understanding with neural knowl-edge representations. arXiv preprint arXiv:2606.11913 ,2026. 2, 6 [19] Ali Hatamizadeh, Yejin Choi, and Jan Kautz. Gated deltanet-2: Decoupling erase and write in linear attention. arXiv preprint arXiv:2605.22791 , 2026. 3, 8 [20] Bo He, Hengduo Li, Young Kyun Jang, Menglin Jia, Xuefei Cao, Ashish Shah, Abhinav Shrivastava, and Ser-Nam Lim. Ma-lmm: Memory-augmented large multimodal model for long-term video understanding. In 2024 IEEE/CVF Confer-ence on Computer Vision and Pattern Recognition (CVPR) ,pages 13504–13514. IEEE, 2024. 2 [21] Edward J. Hu, Yelong Shen, Phillip Wallis, Zeyuan Allen-Zhu, Yuanzhi Li, Shean Wang, Lu Wang, and Weizhu Chen. LoRA: Low-rank adaptation of large language models. In In-ternational Conference on Learning Representations (ICLR) ,2022. 3 [22] Peng Jin, Ryuichi Takanobu, Wancai Zhang, Xiaochun Cao, and Li Yuan. Chat-univi: Unified visual representation em-powers large language models with image and video under-standing. In 2024 IEEE/CVF Conference on Computer Vi-sion and Pattern Recognition (CVPR) , pages 13700–13710. IEEE, 2024. 2 [23] Jialuo Li, Bin Li, Jiahao Li, and Yan Lu. Divide, then ground: Adapting frame selection to query types for long-
+
+9form video understanding. In 2026 IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) , pages 11369–11380, 2026. 2 [24] Xinhao Li, Yi Wang, Jiashuo Yu, Xiangyu Zeng, Yuhan Zhu, Haian Huang, Jianfei Gao, Kunchang Li, Yinan He, Chent-ing Wang, et al. Videochat-flash: Hierarchical compression for long-context video modeling. In International Confer-ence on Learning Representations (ICLR) , pages 109089– 109117, 2026. 2, 5 [25] Nelson F Liu, Kevin Lin, John Hewitt, Ashwin Paranjape, Michele Bevilacqua, Fabio Petroni, and Percy Liang. Lost in the middle: How language models use long contexts. Trans-actions of the Association for Computational Linguistics , 12: 157–173, 2024. 1 [26] Andr´ es Marafioti, Orr Zohar, Miquel Farr´ e, Merve Noyan, Elie Bakouch, Pedro Cuenca, Cyril Zakka, Loubna Ben Allal, Anton Lozhkov, Nouamane Tazi, et al. Smolvlm: Redefining small and efficient multimodal models. arXiv preprint arXiv:2504.05299 , 2025. 6 [27] OpenAI. Introducing GPT-5.4 mini and nano. https: //openai.com/index/introducing-gpt-5-4-mini- and- nano/ , 2026. Official model release an-nouncement. 6 [28] Jihao Qiu, Lingxi Xie, Xinyue Huo, Qi Tian, and Qixiang Ye. Longvideo-r1: Smart navigation for low-cost long video understanding. arXiv preprint arXiv:2602.20913 , 2026. 2 [29] Qwen Team. Qwen3.5: Towards native multimodal agents, 2026. 5, 6 [30] Stephen Robertson and Hugo Zaragoza. The probabilistic relevance framework: BM25 and beyond. Foundations and Trends in Information Retrieval , 3(4):333–389, 2009. 7 [31] Devendra Sachan, Mike Lewis, Mandar Joshi, Armen Agha-janyan, Wen-tau Yih, Joelle Pineau, and Luke Zettlemoyer. Improving passage retrieval with zero-shot question genera-tion. In Proceedings of the 2022 Conference on Empirical Methods in Natural Language Processing (EMNLP) , pages 3781–3797, 2022. 5 [32] Leqi Shen, Guoqiang Gong, Tao He, Yifeng Zhang, Pengzhang Liu, Sicheng Zhao, et al. Fastvid: Dynamic den-sity pruning for fast video large language models. In Ad-vances in Neural Information Processing Systems (NeurIPS) ,pages 123553–123581, 2025. 2 [33] Xiaoqian Shen, Yunyang Xiong, Changsheng Zhao, et al. LongVU: Spatiotemporal adaptive compression for long video-language understanding. In Proceedings of the 42nd International Conference on Machine Learning (ICML) ,pages 54582–54599. PMLR, 2025. 2 [34] Enxin Song, Wenhao Chai, Guanhong Wang, Yucheng Zhang, Haoyang Zhou, Feiyang Wu, Haozhe Chi, Xun Guo, Tian Ye, Yanting Zhang, et al. Moviechat: From dense token to sparse memory for long video understanding. In 
+
+2024 IEEE/CVF Conference on Computer Vision and Pat-tern Recognition (CVPR) , pages 18221–18232. IEEE, 2024. 2[35] Guangzhi Sun, Yixuan Li, Xiaodong Wu, Yudong Yang, Wei Li, Zejun Ma, and Chao Zhang. video-SALMONN S: Memory-enhanced streaming audio-visual LLM. In Pro-ceedings of the 43rd International Conference on Machine Learning (ICML) , pages 116776–116791. PMLR, 2026. 2, 6 [36] Yu Sun, Xinhao Li, Karan Dalal, et al. Learning to (Learn at test time): RNNs with expressive hidden states. In Pro-ceedings of the 42nd International Conference on Machine Learning (ICML) , pages 57503–57522. PMLR, 2025. 2 [37] Manan Suri, Sarvesh Baskar, and Dinesh Manocha. Frames2lora: Parametric video internalization for vision-language models. arXiv preprint arXiv:2606.04351 , 2026. 2, 6 [38] Zihan Tan, Leixin Sun, Zitong Shi, Yitao Liu, Jiajun Wu, Nathaniel Brooks, Jiaru Qian, Xiaoran Shang, Suyuan Huang, Yi Ding, et al. Metarsi/rsi2: A meta-recursive self-improving system for recursive self-improving systems themselves. arXiv preprint arXiv:2609.06396 , 2026. 2 [39] Xi Tang, Jihao Qiu, Lingxi Xie, Yunjie Tian, Jianbin Jiao, and Qixiang Ye. Adaptive keyframe sampling for long video understanding. In 2025 IEEE/CVF Conference on Com-puter Vision and Pattern Recognition (CVPR) , pages 29118– 29128. IEEE, 2025. 2, 6, 7 [40] Kwai Keye Team, Biao Yang, Bin Wen, Changyi Liu, Chen-glong Chu, Chengru Song, Chongling Rao, Chuan Yi, Da Li, Dunju Zang, et al. Kwai keye-vl technical report. arXiv preprint arXiv:2507.01949 , 2025. 1 [41] Szymon Tworkowski, Konrad Staniszewski, Mikołaj Pacek, Yuhuai Wu, Henryk Michalewski, and Piotr Miło´ s. Focused transformer: Contrastive training for context scaling. In Ad-vances in Neural Information Processing Systems (NeurIPS) ,pages 42661–42688, 2023. 1 [42] Weiyun Wang, Zhangwei Gao, Lixin Gu, Hengjun Pu, Long Cui, Xingguang Wei, Zhaoyang Liu, Linglin Jing, Shenglong Ye, Jie Shao, et al. Internvl3. 5: Advancing open-source multimodal models in versatility, reasoning, and efficiency. 
+
+arXiv preprint arXiv:2508.18265 , 2025. 6 [43] Weihan Wang, Zehai He, Wenyi Hong, Yean Cheng, Xiao-han Zhang, Ji Qi, Ming Ding, Xiaotao Gu, Shiyu Huang, Bin Xu, et al. Lvbench: An extreme long video understanding benchmark. In 2025 IEEE/CVF International Conference on Computer Vision (ICCV) , pages 22958–22967. IEEE, 2025. 5[44] Xiaohan Wang, Yuhui Zhang, Orr Zohar, and Serena Yeung-Levy. Videoagent: Long-form video understanding with large language model as agent. In European Conference on Computer Vision (ECCV) , pages 58–76. Springer, 2024. 2 [45] Yuxuan Wang, Yiqi Song, Cihang Xie, Yang Liu, and Zi-long Zheng. Videollamb: Long streaming video understand-ing with recurrent memory bridges. In 2025 IEEE/CVF In-ternational Conference on Computer Vision (ICCV) , pages 24170–24181. IEEE, 2025. 2 [46] Luis Wiedmann, Orr Zohar, Amir Mahla, Xiaohan Wang, Rui Li, Thibaud Frere, Leandro von Werra, Aritra Roy Gosthipaty, and Andr´ es Marafioti. Finevision: Open data is all you need. arXiv preprint arXiv:2510.17269 , 2025. 5 [47] Haoning Wu, Dongxu Li, Bei Chen, and Junnan Li. Longvideobench: A benchmark for long-context interleaved video-language understanding. In Advances in Neural Infor-mation Processing Systems (NeurIPS) , pages 28828–28857, 2024. 5 
+
+10 [48] Songlin Yang, Jan Kautz, and Ali Hatamizadeh. Gated delta networks: Improving mamba2 with delta rule. In Inter-national Conference on Learning Representations (ICLR) ,pages 29687–29707, 2025. 8 [49] Linli Yao, Haoning Wu, Kun Ouyang, et al. Generative frame sampler for long video understanding. In Findings of the Association for Computational Linguistics: ACL 2025 ,pages 17900–17917. Association for Computational Lin-guistics, 2025. 5, 8 [50] Biao Zhang and Rico Sennrich. Root mean square layer nor-malization. In Advances in Neural Information Processing Systems (NeurIPS) , 2019. 4 [51] Peiyuan Zhang, Kaichen Zhang, Bo Li, et al. Long context transfer from language to vision. Transactions on Machine Learning Research , 2025. 2 [52] Shaojie Zhang, Jiahui Yang, Jianqin Yin, Zhenbo Luo, and Jian Luan. Q-frame: Query-aware frame selection and multi-resolution adaptation for video-llms. In 2025 IEEE/CVF In-ternational Conference on Computer Vision (ICCV) , pages 22056–22065, 2025. 2, 6 [53] Yuanhan Zhang, Jinming Wu, Wei Li, et al. LLaVA-Video: Video instruction tuning with synthetic data. Transactions on Machine Learning Research , 2025. 1, 5, 6 [54] Haonan Zhao, Jiaxuan Chen, Qingyang Liu, Shuochen Chang, Siyu Sun, Jiangtong Li, and Li Niu. Memory inter-nalization via test-time training for long-video understand-ing. arXiv preprint arXiv:2610.26910 , 2026. 2, 6, 7 [55] Ziwei Zhao and Yuhang Liu. A principled optimal trans-port framework for frame selection in long video understand-ing. In Advances in Neural Information Processing Systems (NeurIPS) , 2026. 2, 6, 7 [56] Junjie Zhou, Yan Shu, Bo Zhao, Boya Wu, Zhengyang Liang, Shitao Xiao, Minghao Qin, Xi Yang, Yongping Xiong, Bo Zhang, et al. Mlvu: Benchmarking multi-task long video understanding. In 2025 IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR) , pages 13691–13701. IEEE, 2025. 5 [57] Adam Zweiger, Jyo Pari, Han Guo, Yoon Kim, and Pulkit Agrawal. Self-adapting language models. In Advances in Neural Information Processing Systems (NeurIPS) , pages 74084–74115, 2025. 2 
+
+11 Appendix Contents 
+
+## A Model Architecture 13 
+
+## A.1 Feature Extraction . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 13 A.2 Recurrent Memory Writer . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 13 A.3 Parameter Decoder . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 14 A.4 Backbone Configurations . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 14 
+
+## B Training Details 14 
+
+## B.1 Memory Internalization . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 14 B.2 Retrieval Adaptation . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 15 
+
+## C Inference and Evaluation Details 15 
+
+## C.1 Frame Sampling and Memory Construction . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 15 C.2 Retrieval and Answering . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 16 C.3 Video Library Retrieval . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 16 C.4 Efficiency Measurement . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 16 
+
+## D Additional Results and Analysis 16 
+
+## D.1 Additional Results . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 16 D.2 Captioning and Question Answering from Memory. . . . . . . . . . . . . . . . . . . . . . . . . . 17 D.3 Retrieval Examples and Analysis. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 17 
+
+> 12
+
+## A. Model Architecture VLM  (𝜽  𝟎  )  
+
+> Chunk stream Sparse overview Query: q
+
+… …
+
+> Layer -wise LM hidden states
+
+…            
+
+> Final -layer query states
+> Mean pooling ℎ𝑞 ∈ℛ𝑑
+> 𝐹 𝑗 ∈ℛ𝐿 ×𝑛 𝑗 ×𝑑
+
+Recurrent Hypernetwork  (𝑯  𝝓 )
+
+(a)  Memory Writer  （b）Parametric Decoder                                                 
+
+> Projections and gates
+> 𝑲 𝒋 𝑽 𝒋 𝜶 𝒋 𝜷 𝒋 𝝎 𝒋
+> 𝑆 𝑗 −
+> 1𝑺 𝒈𝒍𝒐𝒃 𝑺 𝒋
+> Decay
+> 𝐷𝑖𝑎𝑔 (𝜶 𝒋 )
+> 𝑺 𝒋
+> 𝒍𝒐𝒄
+> Erase
+> 𝑷 𝒋 =
+> 𝜷 𝒋 ⊙𝑲 𝒋
+> I−
+> 𝑲 𝒋
+> ⊤𝑷 𝒋 /𝑛 𝑗
+> Write
+> 𝑼 𝒋 =𝝎 𝒋 ⊙𝑽 𝒋
+> 𝑲 𝒋
+> ⊤𝑼 𝒋 /𝑛 𝑗
+> Overview recurrence
+> Query gate
+> Layer -norm
+> Linear
+> Sigmoid
+> 𝒈 (𝒒 )
+> Row -wise RMSNorm
+> Projection 𝚯
+>  
+> 𝑨
+>  
+> 𝑩 𝒋
+> 𝒍𝒐𝒄 𝑩 𝒈𝒍𝒐𝒃
+
+Video LoRA  𝜟  𝑾  𝒋  𝒒  = 𝑩  𝒋       
+
+> 𝒍𝒐𝒄 +𝒈 𝒒 𝑩 𝒈𝒍𝒐𝒃 𝑨
+>  
+> Decoder
+
+Fig. A.1. Architecture of the recurrent hypernetwork Hϕ. The frozen VLM encodes each video chunk and sparse overview and returns layer-wise hidden states from its language model. A separate text-only forward pass mean-pools final-layer query-token states to obtain hq . (a) Memory writer. At each target LM layer, the writer processes the chunk and overview streams separately: the chunk-specific write term forms Sloc  
+
+> j
+
+, while decay–erase–write updates accumulate the overview into 
+
+Sglob . (b) Parameter decoder. The decoder row-normalizes and projects the local and global states with shared parameters, and the query gate scales only the global branch. Their combination produces ∆Wj (q), which is injected into the MLP down-projection at that layer. Writer and decoder parameters are layer specific, while the query gate is shared across target layers. 
+
+A.1. Feature Extraction 
+
+We use the frozen VLM itself as the feature extractor. Given a video chunk cj , the processor formats its frames as a mul-timodal input and the frozen language model produces a se-quence of hidden states at its intermediate layers. Let L
+
+denote the target language-model layers and let nj and d be the resulting sequence length and hidden size. The extracted feature tensor is 
+
+Fj = stack ℓ∈L 
+
+
+
+H(ℓ)
+
+> j
+
+
+
+, H(ℓ) 
+
+> j
+
+∈ Rnj ×d, (A.1) where H(ℓ) 
+
+> j
+
+is the hidden-state sequence returned by the VLM language model at layer ℓ. We preserve the to-ken order produced by the VLM processor and retain the corresponding attention mask for padded positions. Thus, the input to the memory writer is the stack of layer-wise language-model hidden states Fj , rather than the raw frames or a separately trained visual encoder. The VLM parameters remain frozen during feature extraction and throughout memory construction. The query representation is extracted with a separate text-only forward pass. We identify the token positions be-longing to the query and mean-pool their final-layer hidden states, 
+
+hq = 1
+
+|I q |
+
+X
+
+> t∈I q
+
+H(L) 
+
+> q,t
+
+, (A.2) where Iq is the set of query-token positions and L is the fi-nal language-model layer used for the query representation. The vector hq is passed to the query gate in the parameter decoder. 
+
+A.2. Recurrent Memory Writer 
+
+For each target language-model layer, the memory writer receives the corresponding slice of Fj and applies learned projections to produce keys, values, and input-dependent gates. For a chunk with nj valid tokens, the resulting ten-13 sors have shapes 
+
+Kj ∈ Rnj ×r , Vj ∈ Rnj ×ds , (A.3) where r is the LoRA rank and ds is the memory-state di-mension. The erase and write gates modulate the token-level key and value projections within each chunk, while the decay gate controls the recurrent state. Token contri-butions are aggregated within the chunk, and the recurrent state is updated once per chunk according to Eq. (3) of the main paper. The decay gate αj is shared across the tokens in the chunk, while the erase and write gates are token de-pendent. The factors 1/n j normalize the aggregate token contributions before the state update. The two streams in Fig. A.1(a) use the same writer de-sign with different inputs. For the local stream, the chunk-specific write term defined in Eq. (6) of the main paper is cached for each candidate chunk. For the global stream, we process a sparse uniform overview through the same recur-rence and retain its final state Sglob . Memory construction is query independent, so the local states, global state, and original frame indices are built once and reused for subse-quent questions. Writer parameters are independent across target language-model layers. 
+
+Streaming execution. The writer update is causal in tem-poral order. A streaming video reader can therefore produce the chunk-local write Sloc  
+
+> j
+
+and advance the running global state Sj in the same pass, whose final value is retained as 
+
+Sglob . When a chunk contributes to the sparse overview, its decoded frames and VLM hidden states can feed both up-dates, avoiding a second traversal of the video and reducing memory-construction overhead. The current implementa-tion materializes the two streams offline, while the recurrent formulation directly supports this streaming schedule. 
+
+A.3. Parameter Decoder 
+
+The parameter decoder in Fig. A.1(b) converts the cached local and global states into a candidate-specific low-rank update. For each state, it applies row-wise RMS normal-ization and a learned projection as described by Eq. (4) of the main paper. Within a target layer, the local and global branches share the decoder parameters. The local state gives 
+
+Bloc  
+
+> j
+
+and the global state gives Bglob .The query gate maps the pooled query representation 
+
+hq to a scalar g(q) and modulates only the global branch. Using the adapted decoder parameters bA and bΘ, the can-didate update combines the local branch, the gated global branch, and the shared low-rank factor in Eq. (7) of the main paper. The resulting update is injected into the MLP down-projection of the target language-model layer only for query-dependent retrieval scoring. We compute the query NLL under each candidate update and select the chunks with the lowest scores. The selected original frames are then restored in temporal order and passed to the frozen base VLM for final answering with θ0. The retrieval update therefore supplies a question-conditioned relevance signal, while the final answer is generated from the original visual evidence. The query gate is shared across target layers, whereas the writer and decoder parameters are layer spe-cific. 
+
+A.4. Backbone Configurations 
+
+We instantiate the same recurrent hypernetwork architecture for each evaluated VLM backbone, adapting only the in-terface dimensions and target language-model layers while keeping the VLM parameters frozen. 
+
+## B. Training Details 
+
+B.1. Memory Internalization 
+
+We train the memory writer and parameter decoder for each evaluated VLM backbone while keeping that backbone frozen. Memory internalization follows a three-stage cur-riculum that increases the temporal coverage of the video supervision. 
+
+Stage A: Image–text alignment. We first train the mem-ory writer and decoder to map visual inputs to language-supervised responses, establishing basic visual recognition and captioning ability while the VLM backbone remains frozen. We use the LLaVA-OneVision-1.5 Mid-Training image pool and LLaVA-OneVision-2 video captions. Sam-pling: 1 fps, at most 30 frames per video. Stage B: Instruction tuning. We then train the mem-ory modules to follow multimodal instructions and produce task-conditioned responses. This stage uses the LLaVA-OneVision-1.5 Instruct and FineVision image sources to-gether with LLaVA-OneVision-2 video data, while increas-ing the video frame cap to 90. Sampling: 1 fps, at most 90 frames per video. The stage initializes from the Stage A checkpoint. 
+
+Stage C: Long-video extension. Finally, we extend the memory modules to longer videos and broader temporal coverage while retaining the instruction-following behavior learned in Stage B. We reuse the Stage B image-instruction pool and add longer video supervision from LLaVA-OneVision-2, LLaVA-Video-178K, and VideoChat-Flash, increasing the video frame cap to 384. Sampling: 1 fps, at most 384 frames per video. The stage initializes from the Stage B checkpoint. All three stages optimize response-token cross-entropy with the VLM parameters frozen. 
+
+Optimization. Each stage uses 8 NVIDIA A800 GPUs, a per-device batch size of 1, gradient accumulation of 8, and an effective global batch size of 64. The learning rate is 
+
+10 −4 in Stage A and 10 −5 in Stages B and C. The schedule contains 1,555,904 scheduled training samples. Image training samples include single-image and multi-image instruction examples, while video training 14 Table B.1. Audited memory-internalization schedule for the evaluated backbones. Counts are scheduled training samples in each stage. Stage Objective Image samples Video samples Max. video frames Steps Stage A Image–text alignment 892,480 41,792 30 14,598 Stage B Instruction tuning 289,664 33,728 90 5,053 Stage C Long-video extension 289,664 8,576 384 4,660 Stage A · Image-text alignment 
+
+> LLaVA-OV1.5 Mid-Training (95.5%) LLaVA-OV2 (4.5%)
+
+Stage B · Instruction tuning 
+
+> LLaVA-OV1.5 Instruct (41.3%) FineVision (48.3%) LLaVA-OV2 (10.4%)
+
+Stage C · Long-video extension 
+
+> LLaVA-OV1.5 Instruct (44.8%) FineVision (52.4%) LLaVA-OV2 (1.0%) LLaVA-Video-178K (1.7%) VideoChat-Flash (0.2%)
+
+All stages 
+
+> LLaVA-OV1.5 Mid-Training (57.4%) LLaVA-OV1.5 Instruct (17.2%) FineVision (20.1%) LLaVA-OV2 (5.1%) LLaVA-Video-178K (0.3%) VideoChat-Flash (<0.1%)
+
+Fig. B.1. Dataset-source proportions across training stages. Reused samples are counted once per stage. samples contain one video with its associated supervision. The image-instruction pool is reused in Stages B and C, so each scheduled use is counted in its stage. Table B.1 sum-marizes the stage counts, video frame caps, and optimizer steps, while Fig. B.1 shows the dataset-source composition for each stage and for all stages together. 
+
+B.2. Retrieval Adaptation 
+
+Retrieval adaptation transforms the intermediate mem-ory obtained during memory internalization into retrieval-specific memory. 
+
+Training data and supervision. We use GenS-Video-150K, which provides video–query pairs, sampled frames, and frame-level relevance grades from 1 to 5. We group the released frames in temporal order into chunks of up to 8 frames. For each query, a chunk receives the maximum relevance grade among its annotated frames. These chunk-level grades provide the supervision for Eq. (9) of the main paper. The retrieval query contains the question and its an-swer options. We split the data by video and use 14,010 training videos. 
+
+Decoder adaptation. We freeze the memory writer and train the decoder increments and query gate. 
+
+Retrieval objective. We compute query NLL using Eq. (8) and train with the objective in Eq. (10) of the main paper. The counterfactual term Lcf compares the correct global memory with another video’s global memory while keeping the query and local memories fixed. The positive term Lpos 
+
+compares the scores of chunks with relevance grades of at least 4 against the frozen local-only readout, using normal-ized relevance gains as weights. The anchor term Lanchor 
+
+regularizes the decoder increments after normalization by the root-mean-square magnitude of their original matrices. 
+
+Optimization. We train for one epoch with AdamW on 8 NVIDIA A800 GPUs. Each GPU processes one video and its associated queries per step, giving a global batch size of 8 videos with gradient accumulation of 1. The query losses are averaged across the batch. The learning rate is 
+
+5 × 10 −5 with a 3% warm-up and cosine decay, and the gradient norm is clipped at 1.0. The ranking temperature is 
+
+τ = 0 .1. The loss weights are λcf = 0 .25 , λpos = 0 .2, and 
+
+λanchor = 0 .01 . The counterfactual and positive margins are 0.02 and 0.05. The weight λcf increases linearly over the first 10% of training steps. 
+
+## C. Inference and Evaluation Details 
+
+C.1. Frame Sampling and Memory Construction 
+
+Frame sampling. We sample frames at 2 fps, up to 2,048 per video. Following the chunk size configured for mem-ory internalization, we form 16-frame candidate chunks at inference. The global overview is uniformly sampled from these candidate frames and capped at 384 frames, matching the frame budget used in the long-video extension stage. 15 Memory construction. The frozen VLM and memory writer encode each candidate chunk into local memory 
+
+Sloc  
+
+> j
+
+. The global overview is likewise processed in 16-frame chunks using the same chunking configuration, and the writer’s final recurrent state forms Sglob . We cache these states together with the original frame indices and reuse them for queries on the same video. 
+
+C.2. Retrieval and Answering 
+
+Retrieval. The parameter decoder generates a query-conditioned update for each candidate chunk using Eq. (7) of the main paper. The scorer uses the same prompt as re-trieval adaptation: “Describe the video segment in detail.” We compute the mean NLL over the question and its answer options, excluding prompt tokens, as in Eq. (8). We select the four chunks with the lowest NLL. 
+
+Answering. The four 16-frame chunks provide 64 origi-nal frames, matching the answering budget in the main pa-per. We restore their temporal order and pass them with the question and options to the frozen base VLM with pa-rameters θ0. We use the benchmark-specific prompts and scoring procedures in VLMEvalKit, with thinking disabled for Qwen3.5. 
+
+Answering prompts. Unless otherwise specified, we use the native prompts in VLMEvalKit. For MLVU, we re-tain the native system prompt and request a single option letter from Qwen3-VL. For Qwen3.5, we adjust system prompts and, where needed, request only a JSON object with the selected option letter in the answer field (e.g., 
+
+{"answer":"C" }). 
+
+C.3. Video Library Retrieval 
+
+Ultra-long videos and multi-video libraries require fast lo-calization of relevant content before answering. This mo-tivates our video library experiment, where the query does not specify which video contains the evidence. We use a fixed library of 103 LVBench videos. The same hierarchy can be applied to an ultra-long video by dividing it into con-tiguous temporal sections and treating each section as a li-brary entry. We extend FastLVU to this setting without additional training. We cache local and global memories for each video, then rank videos by query NLL under parameter up-dates decoded from their global memories alone and retain the top-K candidates, with K = 20 in our experiment. Within this shortlist, we score each chunk using its local memory and its own video’s query-gated global memory, following Eqs. (7) and (8) of the main paper. We pool the chunks across shortlisted videos and select the four with the lowest NLL. Their 64 original frames are grouped by video and ordered temporally within each video for frozen VLM answering. The cached memories are reused across queries. 
+
+C.4. Efficiency Measurement 
+
+We measure repeated-query efficiency with Qwen3-VL-4B on five duration-stratified LVBench videos and all their 76 questions. Each video has one measured session per method on a single NVIDIA A800 (80GB). To make the reuse pat-tern explicit, consider one video v with Qv questions. Once for this video, the session decodes the video, constructs its memory bank, and exports the original-frame cache from 2,048 candidate frames. For each of the Qv questions, FastLVU encodes the query, scores the candidate chunks with NLL, selects 64 frames, and runs the frozen VLM to answer. Table C.1 specifies the timed operations for each stage.    
+
+> Table C.1. Measurement scope for the FastLVU row in the main-paper efficiency table (five LVBench videos, 76 questions). Stage Timed operations Time Preparation (Prep.) Memory construction and original-frame cache export 80.51 Retrieval (Ret.) Query encoding, extractor release, and NLL scoring 1.26 Answering (Ans.) Frozen VLM answering from 64 selected frames 3.17 Amortized (Amort.) Total stage time amortized over questions 9.82
+> Preparation is in s/video; all other times are in s/query.
+
+For video v, let T prep  
+
+> v
+
+, T ret  
+
+> v
+
+, and T ans  
+
+> v
+
+denote the total preparation, retrieval, and answering times, and let Qv be its number of questions. The amortized time is (T prep  
+
+> v
+
++T ret  
+
+> v
+
++
+
+T ans  
+
+> v
+
+)/Q v . All entries average equally across videos, with retrieval and answering times also divided by Qv before averaging. Model loading, explicit warmups, and stage-external transitions are excluded from the time columns. The feature extractor, NLL scorer, and answering model run sequentially and are released between stages. Peak GPU memory is the maximum PyTorch allocated memory across model loading and all measured stages and videos; explicit warmups are excluded. Fixed-input baselines reuse CPU video preprocessing. KV reuse retains the video-prefix cache across questions, while recomputation repeats visual encoding and prefilling. 
+
+## D. Additional Results and Analysis 
+
+D.1. Additional Results 
+
+Effect of Memory Internalization. The main-paper ab-lation removes retrieval adaptation while retaining mem-ory internalization. We report the complementary set-ting here: all memory-internalization stages are skipped, and the writer, decoder, and query gate are trained jointly from random initialization with the GenS ranking objec-16 tive. This retrieval-only-from-scratch recipe obtains 48.3%, compared with 56.9% for full FastLVU, a gap of 8.6 per-centage points. Retrieval supervision alone therefore does not recover the visual-language initialization provided by memory internalization. For an external frame-selection reference, we also evalu-ate the official GenS-trained Qwen2.5-VL-3B selector with the frozen Qwen3-VL-4B answerer. It achieves 47.5% under the same 2 fps, 2,048-candidate-frame, 64-answer-frame budget and VLMEvalKit scoring protocol. This is an external selector reference rather than a FastLVU ablation. The from-scratch run also changes the trainable parameter scope: its writer is trainable, whereas the standard retrieval-adaptation stage freezes the writer. Thus, the comparison tests the complete two-stage recipe against retrieval-only training, rather than isolating a single parameter change.     
+
+> Table D.1. LVBench comparison of full FastLVU, the setting with-out memory internalization, and native GenS selection. All rows use Qwen3-VL-4B for answering with 64 frames. Setting QA Acc. (%) Full FastLVU 56.9 w/o Memory Internalization 48.3 GenS-native 47.5
+
+D.2. Captioning and Question Answering from Memory 
+
+We first inspect the memory produced by memory internal-ization, before retrieval adaptation, by asking it to caption two videos without reading back the original frames. In the night-street example in Fig. D.1, the caption captures the overall scene and activity, including the busy street at night, pedestrians with umbrellas, colorful lights, and for-ward camera motion. The green highlights illustrate the high-level information retained in parametric memory. The rainy-plaza example in Fig. D.2 shows a concrete temporal hallucination. The caption correctly identifies the plaza, the woman, the fountain, the wet ground, and the historic building, but its orange claim says that she moves from the foreground toward the background. The origi-nal sequence shows the woman becoming larger as she ap-proaches the camera around 8–16 seconds. Thus, the inter-nalized memory provides a useful high-level representation for locating relevant content, but it is not a reliable source for exact motion direction or other fine details. These examples motivate the division of labor in FastLVU: query-conditioned memory is used to rank candi-date chunks from their high-level content, and the selected original frames are then read by the frozen VLM to answer questions that depend on fine visual details. 
+
+D.3. Retrieval Examples and Analysis 
+
+Fig. D.3 illustrates two failure modes with Qwen3-VL-4B: incomplete event coverage and incorrect answering despite retrieved evidence. 
+
+Limited event coverage. In the MLVU counting example (top), the reference row shows key frames from five dis-tinct javelin-throw scenes. The four retrieved chunks cover the four later scenes but miss the earliest one, marked 19 s in the figure. Although all retrieved chunks are relevant, their coverage is insufficient for the full count: the model answers four instead of five. Increasing the number of re-trieved chunks may improve coverage for questions requir-ing evidence from multiple events. 
+
+Answering error after retrieval. In the LVBench tool-identification example (bottom), scissors are visible in the actual selected frames, yet the frozen VLM answers “Pen” instead of “Scissors.” This case shows that retrieving rel-evant visual evidence does not guarantee a correct answer; interpreting the selected evidence remains a limitation of the answering model. 17 (a): Caption Prompt 
+
+(b):  FastLVU  output ： (No visual tokens in context) 
+
+Give an overall description of the video. Please respond in Markdown format with the following section headings: 
+
+0. Context and Environment 1. Main Subject of the Video 2. Actions and Interactions 3. Motion Detail Description 
+
+4. Background Changes 5. Highlight Moments 
+
+0. Context and Environment 
+
+The video is set in a bustling, narrow urban street at night, likely in a shopping district.  The street is lined with illuminated 
+
+storefronts, including recognizable brands like "Office" and "Benefit,"  and is decorated with colorful string lights and hanging 
+
+ornaments, creating a festive and lively atmosphere.  The wet pavement reflects the vibrant lights, indicating recent rain, and 
+
+the sky is dark, confirming it is nighttime. The overall environment is vibrant, energetic, and filled with the bustle of cit  y l ife. 
+
+1. Main Subject of the Video 
+
+The main subjects are the pedestrians navigating the busy street,  including a woman in a black coat and white scarf, a man in a 
+
+dark jacket, a person in a yellow raincoat, and a woman in a black coat with a white fur hat. 
+
+2. Actions and Interactions 
+
+Pedestrians are walking along the street, some holding umbrellas to shield themselves from the rain.  A woman in a black coat 
+
+and white scarf is seen walking away from the camera, while a man in a dark jacket walks towards the camera. A person in a 
+
+yellow raincoat walks past the camera, and a woman in a black coat with a white fur hat is seen walking away from the camera. 
+
+The pedestrians interact with their surroundings by navigating through the crowd, holding umbrellas, and occasionally looking 
+
+at the storefronts. 
+
+3. Motion Detail Description 
+
+The camera moves forward through the street, capturing the flow of pedestrians.  The woman in the black coat and white 
+
+scarf walks away from the camera, moving steadily down the street. The man in the dark jacket walks towards the camera, 
+
+moving at a moderate pace. The person in the yellow raincoat walks past the camera, moving from left to right. The woman in 
+
+the black coat with a white fur hat walks away from the camera, moving steadily down the street. The camera also pans 
+
+slightly to the right, capturing more of the street and the storefronts. 
+
+4. Background Changes 
+
+As the camera moves forward, the storefronts and decorations change.  The "Office" store is visible at the beginning, and as 
+
+the camera progresses, the "Benefit" store comes into view. The colorful string lights and hanging ornaments remain 
+
+consistent, but the specific decorations and storefronts shift as the camera moves. The wet pavement continues to reflect 
+
+the lights, maintaining the vibrant atmosphere. 
+
+5. Highlight Moments 
+
+- At the beginning of the video, the "Office" store is prominently visible, with its bright signage and illuminated display. 
+
+- As the camera moves forward, the "Benefit" store comes into view, with its distinctive signage and colorful decorations. 
+
+- The woman in the black coat and white scarf walks away from the camera, creating a sense of movement and flow in the 
+
+scene. 
+
+- The person in the yellow raincoat walks past the camera, adding a pop of color to the scene. 
+
+- The woman in the black coat with a white fur hat walks away from the camera, continuing the sense of movement and activity 
+
+in the street. Fig. D.1. Captioning from parametric memory after memory internalization, without visual tokens in the answering context. Green highlights indicate retained high-level scene and activity information. 18 (a): Caption Prompt 
+
+(b):  FastLVU  output ： (No visual tokens in context) 
+
+What is happening in this video? Please respond in Markdown format with the following section headings: 
+
+0. Context and Environment 1. Main Subject of the Video 2. Actions and Interactions 3. Motion Detail Description 
+
+4. Background Changes 5. Highlight Moments 
+
+0. Context and Environment 
+
+The video is set in an urban outdoor plaza during an overcast, rainy day, with a wet, reflective ground surface indicating 
+
+recent or ongoing rain.  The scene is framed by modern glass -fronted buildings on the left, featuring illuminated signs for 
+
+"RIS" and "MIRROR," and a large, historic stone building with classical columns and a domed roof in the background, 
+
+suggesting a blend of contemporary and historic architecture. The overcast sky and wet pavement create a calm, slightly 
+
+somber mood, while the presence of a fountain and greenery adds a touch of serenity to the busy urban space. 
+
+1. Main Subject of the Video 
+
+The primary subject is a woman with dark hair, wearing a red top and dark pants, who is walking through the plaza. 
+
+2. Actions and Interactions 
+
+The woman is engaged in walking, moving through the plaza.  She interacts with the environment by navigating around a small 
+
+fountain, passing by a blue trash bin, and continuing along the paved walkway. She does not interact with other people or 
+
+objects directly, but her movement is guided by the layout of the plaza. 
+
+3. Motion Detail Description 
+
+The woman walks steadily from the right side of the frame toward the left, maintaining a consistent, moderate pace.  She 
+
+moves from the foreground toward the background, passing a blue trash bin and a small fountain, then continues along the 
+
+curved walkway.  Her movement is smooth and uninterrupted, with no sudden changes in speed or direction. The camera follows 
+
+her movement, panning left to keep her in frame as she progresses. 
+
+4. Background Changes 
+
+As the woman walks, the background shifts to reveal more of the historic stone building and the surrounding plaza.  Initially, 
+
+the focus is on the modern glass buildings and the fountain, but as the camera pans left, the historic building with its dome  d
+
+roof and classical columns becomes more prominent.  The wet pavement reflects the overcast sky and the surrounding 
+
+structures, and the greenery along the walkway remains a constant, static element.  The trash bin and small fountain move out 
+
+of the frame as the woman passes them. 
+
+5. Highlight Moments 
+
+- At approximately 0 -5 seconds, the woman enters the frame from the right, walking past a blue trash bin and a small fountain, 
+
+with the modern glass buildings and a red car in the background. 
+
+- At approximately 10 -15 seconds, the camera pans left, bringing the historic stone building with its domed roof and … Fig. D.2. Caption generated from the memory-internalization checkpoint for the rainy-plaza example. Green text preserves the scene-level information, while the orange text marks the incorrect foreground-to-background motion claim. 19 Key Frame 
+
+Selected Frame    
+
+> Question: In this video, how many instances are there of the 'javelin throw' action scene in total?
+> Correct Answer. (A). 5
+> Limited by Top -4Our Answer: (D). 4
+
+Key Frame 
+
+Selected Frame        
+
+> Question: What tools does a woman wearing black glasses and silver earrings first use to work?
+> Correct Answer. (A). Scissors
+> Scissors retrieved but not recognized. Our Answer: (C). Pen
+> 81s 139s 276s 521s
+> 19s
+> 81s
+> 139s
+> 276s 521s
+
+Fig. D.3. Failure cases of FastLVU with Qwen3-VL-4B. Top (MLVU): The reference row shows five javelin-throw scenes. Top-4 retrieves the four later scenes but misses the earliest one (19 s), and the model answers four instead of five. Bottom (LVBench): Scissors appear in the selected frames, but the answering model predicts “Pen.” Key frames are manually chosen reference frames; selected frames are drawn from the actual answering inputs. 20

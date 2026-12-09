@@ -1,0 +1,586 @@
+Title: Learning Multi-Turn Search with Sibling Action Values in Partial Trees
+
+URL Source: https://arxiv.org/pdf/2612.09357v1
+
+Published Time: Tue, 08 Dec 2026 03:12:31 GMT
+
+Number of Pages: 18
+
+Markdown Content:
+# Learning Multi-Turn Search with Sibling Action Values in Partial Trees 
+
+Yutong Li 1∗, Yiqun Zhang 1∗, Peidong Wang 1∗, Guangcan Li 2,Daling Wang 1†, Shi Feng 1, Yifei Zhang 1, Xiaocui Yang 11School of Computer Science and Engineering, Northeastern University, Shenyang, China 
+
+> 2
+
+Graduate School of Information Science and Technology, The University of Osaka 
+
+liyt24@mails.neu.edu.cn , zhangyiqun344@gmail.com ,
+
+pdongwang@163.com , wangdaling@cse.neu.edu.cn 
+
+Abstract 
+
+In multi-turn question answering, a search agent uses retrieved text to decide what to search for next and when to answer. When training gives only reference answers, final cor-rectness gives little guidance on which searches to reinforce. Information Gain-based Pol-icy Optimization (IGPO) compares confidence gains across trajectories for the same ques-tion, where later turns often start from different evidence. We move credit to the local deci-sion point: at each visited history, we sam-ple five actions and assign credit relative to their siblings. We expand only part of the tree: answers use exact match (EM), expanded searches take their children’s mean value, and pruned searches before the final turn use a cal-ibrated confidence proxy. Frozen-model tests show that confidence measures the answerabil-ity of the full decision state (thought, query, and passages) rather than document fact cov-erage alone: within a parent group, it reliably ranks higher-accuracy branches even with iden-tical audited facts or a fixed thought, reveal-ing the limits of document-only state modeling. Across seven test sets (51,713 questions), our step-500 policies reach 46.78 macro EM (53.23 micro EM) at 3B and 51.50 macro EM (57.19 micro EM) at 7B, outperforming all four base-lines. 
+
+1 Introduction 
+
+In multi-turn question answering, a search agent decides what to search for, how to use the returned passages, and when to answer (Trivedi et al., 2023). Reinforcement learning can train these decisions from questions and accepted answers (Jin et al., 2025). Consider a correct trajectory in which one query finds a needed entity and another query re-peats a known fact. With an outcome reward,  
+
+> ∗Equal contribution. †Corresponding author.
+
+GRPO assigns the same trajectory advantage to both queries (Shao et al., 2024). This creates a core training question: how can we use the final answer to give accurate feedback at intermediate search steps? IGPO gives one answer (Wang et al., 2025). It measures the change in the model’s score for the reference answer along each trajectory. This rule gives feedback after retrieval without a gold query, a supporting-document label, or an external judge. For each question, IGPO collects the gains from the search turns of all sampled trajectories. It normal-izes those gains separately from the final answer re-wards and then computes discounted returns. Each single gain starts from a clear parent state. Across turns and trajectories, however, those starting states often contain different evidence. Does a larger gain from one history always mean a larger benefit than a smaller gain from another? Two controlled frozen-model tests show otherwise. First, sending the same query and returning the same passage in two starting contexts yields pairs where the smaller confidence gain produces the larger EM increase (Appendix D.5). Second, with thought and query fixed, a bridge fact often scores above equal-length unrelated text yet still falls be-low the pre-search state—on 120 of 300 questions at 3B and 80 of 300 at 7B (Appendix E). These re-sults show that the credit reference directly shapes the training signal. To fix this reference mismatch, we assign pro-cess credit within each local decision point. We sample several next actions from one shared par-ent history. Every search in that sibling group starts with the same parent confidence. As a re-sult, the difference in raw gain between two sib-ling searches equals the difference in their confi-dence after retrieval. Each branch score reflects its thought, query, and visible return. This local comparison measures how each action performs relative to the other actions available at that same 1arXiv:2612.09357v1 [cs.AI] 6 Dec 2026 state. Sampling siblings at every turn creates a large tree. To bound computation, we expand only part of the tree (Figure 1). At the root, one extra path can continue a search that returns a different doc-ument set. An expanded search takes its value from its sampled children. An unexpanded eligi-ble search uses a fitted confidence estimate, and a sampled answer uses exact match (EM). All sibling values enter the same parent group for advantage computation (Section 4). Before evaluating trained policies, we test what confidence measures on frozen models (Section 5). These tests show that confidence captures the an-swerability of the full decision state (thought, query, and returned passages) rather than document fact coverage alone, revealing the limits of document-only credit rules and where local confidence works best. We then evaluate full policies on seven datasets (Section 6). Our shared interaction protocol builds on Search-R1 (Jin et al., 2025). We adapt its prompts and use a controller that enforces the same action format for all methods. Each method keeps its own training sampler and credit rule. All poli-cies search the same fixed index during training and testing, and each policy follows one greedy trajectory per test question. 
+
+2 Related Work 
+
+Framework and training baselines. Search-R1 trains language models to search with PPO and GRPO (Jin et al., 2025). We keep its outcome-based GRPO setup as our trajectory baseline (Shao et al., 2024). Tree-GRPO computes local credit from outcomes on a search tree (Ji et al., 2025). IGPO uses confidence gain as a turn-level reward (Wang et al., 2025). IGRPO uses confidence to allo-cate tree expansions (Zhang et al., 2026). Together, these four baselines cover the outcome, confidence, and tree designs closest to our method under one shared protocol. 
+
+What can a process score observe? Other meth-ods change either the comparison reference or the scorer input. IG-Search uses random passage re-placements as a reference for retrieval and refine-ment (Liang et al., 2026). We test its random-return scoring rule on fixed candidates in Appendix D.3. ECA scores the question and accumulated docu-ments without the generated thoughts and queries (Wang et al., 2026). A passage-only score responds only when the documents change. A score that also reads the agent’s thought can change even when the passages stay fixed. We test this distinction in Section 5. 
+
+Retrieval conditions. Zhao et al. (2026) added missing support documents for three multi-hop datasets to Wiki-18 and showed that index changes can change method rankings. We build WikiEvidence-Plus 1 on Wiki-Fixed. We align ex-isting training questions with supporting text, filter out overlap with all seven test sets, and add pas-sages for verified gaps. We keep all seven test splits intact. Every policy searches the same fixed index with the same retriever. Section 6 describes the corpus additions and training exclusions. 
+
+3 Measuring Confidence Along a Search 
+
+3.1 One Turn of Interaction 
+
+Let sg be the conversation before a turn. It contains the question, earlier actions, and retrieval results. Each candidate starts at sg and samples its own thought. The model then chooses search or answer and generates the corresponding query or answer text. We adapt the Search-R1 prompts and enforce the thought, action, and observation boundaries in the rollout controller. The controller supplies the tags. The model selects search or answer with one token. The actor uses the same two-token distribu-tion to compute the log probability and entropy of that choice. Retrieved text and controller-supplied tokens receive zero policy loss weight. A boundary token sampled by the model can receive credit. A search adds retrieved text to the conversation in the first three turns. An answer ends the tra-jectory. A fourth-turn search ends the trajectory without retrieval or another chance to answer. At test time, each agent starts with the question and the shared instructions. It follows one greedy tra-jectory under these rules. The evaluator then scores its answer against the references. 
+
+3.2 A Reference Score for Sibling Searches 
+
+Let Y be the set of accepted answer aliases. For each alias, the model scores its answer tokens under a fixed template. We define log-confidence c and 
+
+> 1https://huggingface.co/datasets/mulishizai/ WikiEvidence-Plus
+
+2Sample a partial tree Estimate branch value Compare siblings            
+
+> Shared root Five candidate actions Source of the estimate Value Value minus sibling mean (0.40)
+> Primary search Extra root search
+> Highest eligible con fi dence
+> Pruned search Pruned search Answer
+> s0
+> Question
+> 4/5 answers correct 3/5 answers correct Same document set
+> Calibrated score 0.24
+> Same document set
+> Calibrated score 0.36
+> Mean
+> Exact match Incorrect answer
+> 0.80 +0.40
+> 0.60 +0.20
+> 0.30 −0.10
+> 0.30 −0.10
+> 0.00 −0.40
+> Assign credit Scale the centered value and apply replay rules.
+> Use the node advantage for sampled thought, choice, and text.
+> Update the policy
+> 2 PPO passes × 2 minibatches
+
+Figure 1: Credit for five actions from the same root. Two searches reach different documents and each produces five answer children in this example. Two other searches return the same documents and share a confidence estimate. The right panel subtracts the sibling mean of 0.40. The bars show centered values before batch scaling. All numbers illustrate the calculation. 
+
+confidence C by 
+
+c(s) = max 
+
+> y∈Y
+
+1
+
+|y|
+
+> |y|
+
+X
+
+> j=1
+
+log πθ(yj | s, y <j ), (1) 
+
+C(s) = exp( c(s)) . (2) Equation 1 takes the highest geometric mean of the reference token probabilities across aliases. For a search branch i, the scored state si contains the parent history, the new search thought, the query, and the visible return. We score it before the model generates its next thought. We measure answer accuracy separately by sampling continuations and checking their answers with EM. For two searches i and j from parent sg, define the raw gain as Ii = C(si) − C(sg). Then 
+
+Ii − Ij = C(si) − C(sj ). (3) The same cancellation holds when we center raw gains on the mean of the sibling searches. This identity gives an order for search candidates. How well that order predicts subsequent EM is an em-pirical question. The training advantage also uses answer outcomes, child values, and the rules for repeated retrieval (Section 4). 
+
+3.3 Comparing Policies Under One Protocol 
+
+GRPO and IGPO sample independent trajectories. Tree-GRPO samples branches within trees. IGRPO uses information gain to allocate trajectories. Our method compares siblings in a partial tree. Each training method supplies its own sampling and credit rules. At each size, the training runs share initial weights, data, prompts, retrieval service, turn limit, and question batch size. The initial instruc-tion model provides a baseline before training. Each step collects a fresh rollout batch. Our op-timizer makes two passes over that batch for prox-imal policy optimization (PPO) (Schulman et al., 2017). Section 4 gives the update rule. We count rollout steps and optimizer updates separately. A common turn limit controls the maximum in-teraction depth. Actual work depends on when tra-jectories stop, which branches share a prefix, and which nodes need confidence scores. We distin-guish generated tokens, tokens with positive train-ing weight, retrieval calls, and confidence evalua-tions. 
+
+3.4 How Much Does the Reference Group Matter? 
+
+IGPO centers a search gain on the mean for its question. To see what that mean represents at turn two, we replay five trajectories per question on 64 questions. Other parent histories supply 83.9% of the entries at 3B and 86.4% at 7B, on average across eligible questions (Figure 2). Parents on the same question can also differ in direct-answer accuracy. Their root mean square difference was 24.0 and 26.0 points, respectively (Appendix D.4). A positive centered score means that a search gain exceeds the reference mean. Changing the reference mean can flip the sign of the score even when the search itself stays fixed. In the tree replay, 3Other parents in the original pool Sign flip after matching the turn Sign flip with a sibling reference      
+
+> 025 50 75 100
+> Question-weighted share (%) 83.9 86.4 26.2 22.7 36.7 42.4 3B 7B
+
+Figure 2: Sensitivity of centered search credit to its reference group. Row 1 gives the share from other parents. Row 2 restricts each trajectory pool to turn two. Row 3 scores the same tree search against its siblings and against a question pool from independent trajectories. Rows 2 and 3 count strict changes of sign for a single search. Bars give 95% question bootstrap intervals. 
+
+switching from a question-level pool to a sibling reference flips the sign for 36.7% of searches at 3B and 42.4% at 7B, with questions weighted equally. Within any single pool, the order of two gains stays unchanged. This replay shows that a question-level reference and a local sibling reference produce dif-ferent credit signs, which motivates our partial-tree design in Section 4. 
+
+4 Local Credit in a Partial Search Tree 
+
+4.1 Partial Tree Sampling 
+
+A trajectory usually supplies only one next action at a visited history. Comparing that action with searches elsewhere in the question changes the ref-erence, as Figure 2 shows. We construct the local reference directly: at each visited parent the policy samples five candidate actions. Each candidate gen-erates its own thought, action choice, and action text. All five share the history before the thought. The controller records the visible return of each executed search in the first three turns and scores a valid answer by exact match. If every candidate could continue at each of four turns, a full tree with five children per parent could contain 780 action nodes. We prune to bound this cost. A correct answer stops the primary path. Oth-erwise it can continue through an eligible search. At the root, one extra eligible search with a dif-ferent document set can continue. When several searches meet these conditions, we expand the one with the highest confidence. Later on, each path can continue through at most one child. Pruning limits which candidates generate descendants. The sampled siblings still enter the node-value calcula-tion (Appendix A.2). The training objective compares sibling values within their parent group. The training scorer uses the reference answer during training. At test time, every policy follows one greedy trajectory under the shared protocol (Section 3). 
+
+4.2 Estimating Outcomes in a Partial Tree 
+
+An answer ends a branch and gives an observed out-come. An expanded search has sampled children. An unexpanded search has a retrieval result but no sampled continuation. The tree uses the available information in each case. An answer has value ˆQ(v) = EM(ˆ yv, Y ).An expanded search takes the mean value of its children. An unexpanded search with a fi-nite score before the final turn uses the proxy 
+
+exp( κ min( cbase  
+
+> v
+
+, 0)) . The base log-confidence 
+
+cbase  
+
+> v
+
+includes the replay rules. The fitted scale 
+
+κ maps the score to a node value. Appendix A gives the fit, exceptional cases, and recursion. Both expanded paths use the same backup. A child can itself be a pruned search, so the result-ing mean can include estimated values. In a sepa-rate frozen-model test, child values reduced mean squared error on expanded searches at both model sizes (Appendix A.5). 
+
+4.3 Credit Within a Sibling Group 
+
+We subtract the mean value of the siblings from each node value. We divide by the batch standard deviation of centered values, with a floor of 0.1. We then apply the rules for repeated evidence and empty or uninformative queries (Appendix A). The resulting node advantage applies to the sam-pled thought, action choice, and action text at posi-tions with positive loss weight. Retrieved passages and controller-supplied tokens have zero weight. Figure 1 shows how a search with sampled chil-dren and a search with only a confidence estimate can enter the same comparison. 
+
+4.4 Policy Update 
+
+For token j, let pj be the current policy probability and pold  
+
+> j
+
+the sampling probability. The token has advantage Aj and loss weight wj . The PPO loss clips the ratio rj to [0 .8, 1.28] in the second term 4of the minimum (Schulman et al., 2017). 
+
+rj = exp 
+
+
+
+clip 
+
+
+
+log( pj /p old  
+
+> j
+
+), −20 , 20 
+
+ 
+
+,ℓj = − min( rj Aj , clip( rj , 0.8, 1.28) Aj )+ λKL Kj − λH Hj . (4) Here Kj is the reference policy penalty and Hj
+
+is the policy entropy. Appendix B specifies both coefficients and the penalty. The optimizer uses the weighted loss P 
+
+> j
+
+wj ℓj / P 
+
+> j
+
+wj . Each rollout batch supplies two PPO passes, each with two mini-batches. We take one optimizer step per minibatch. The four updates use the log probabilities recorded during sampling. 
+
+5 What Do Confidence and Its Gain Measure? 
+
+We freeze Qwen2.5-3B-Instruct and Qwen2.5-7B-Instruct (Qwen, 2024) to test what reference-answer confidence measures. Our diagnostics es-tablish one core finding: confidence captures the answerability of the full decision state (thought, query, and passages) rather than static document fact coverage alone. We verify passage effects, show why document-only labels miss model re-call and thought sensitivity, test sibling ranking with matched facts or fixed thoughts, and check the boundary for deciding when to search again. Independent answers give a behavioral benchmark on already-sampled candidates. 
+
+5.1 What Changes When a Search Supplies a Missing Fact? 
+
+We select branches where a real search completed a partial evidence chain. We hold the old evidence, thought, query, and answer prompt fixed. Replac-ing equal-length neutral text with the missing sup-port raised EM by 12.83 points at 3B (54 questions) and 17.75 at 7B (62 questions; Appendix D.6). The content of the return can therefore change the model’s answer. A bridge fact earlier in a chain can still leave the score below its pre-search value, as the matched-passage test shows (Appendix E). A separate test changes the action itself. On 128 held-out HotpotQA questions per model, we com-pare a direct answer with one search followed by an answer. The two arms share the initial thought. Both models gain EM on average (Figure 3). This comparison includes the query and the returned text in the search arm. One more search vs. direct answer Supporting text vs. neutral text     
+
+> 010 20 30
+> Change in exact match (pp) 7.8 9.3 12.8 17.8 3B 7B
+
+Figure 3: Two interventions on frozen models. The first holds the initial thought fixed (128 questions per model). The second restores new supporting passages and keeps the old evidence (54 questions for 3B, 62 for 7B). Bars give paired 95% question bootstrap intervals. The rows use different question sets. 
+
+5.2 Visible Evidence, Search Thoughts, and Model Knowledge 
+
+The two frozen models run on the same 2,048 Hot-potQA questions, sampling five siblings per visited parent with one uniformly random branch chosen for continuation. We study groups containing both a correct answer and an eligible search, including root-stopping questions (Table 1).             
+
+> Evidence at the parent 3B 7B None 218 (42.2) 132 (44.7) Partial 183 (35.4) 121 (41.0) Complete 110 (21.3) 39 (13.2) Unclear or conflicting 6 (1.2) 3 (1.0) All eligible groups 517 (100) 295 (100)
+
+Table 1: Parent evidence when siblings include a correct answer and an eligible search. Each group counts once. Entries give the group count and its share (%) of all eligible groups for that model. 
+
+We assign states from passages visible before and after search: none (no required facts), par-tial (some), or complete (full chain). One model-based reviewer (Codex) used source annotations and checked alternative passages without seeing model identity or confidence; ambiguous cases are recorded separately. The parent lacked at least one required fact in 401 of 517 eligible 3B groups and 253 of 295 eli-gible 7B groups. These counts describe the visible text. In a separate test on 96 selected questions, the models also answered probes about the miss-ing facts without passages. The 3B model met the recall threshold for every missing fact on 26 ques-tions. The 7B model did so on 35. Only 4 and 18 questions, respectively, also met the threshold for 5Visible evidence                                  
+
+> Before After
+> Searches with positive confidence gain (%)
+> 30 40 50 60 70 80 90
+> 3B
+> Rate n
+> 54.2% 42
+> 69.4% 148
+> 75.5% 131
+> 41.8% 99
+> 64.4% 95
+> 56.1% 102
+> 7B
+> Rate n
+> 51.3% 26
+> 67.3% 90
+> 76.2% 60
+> 45.3% 48
+> 74.1% 83
+> 55.3% 38
+> None →None None →Partial None →Complete Partial →Partial Partial →Complete Complete →Complete
+
+Figure 4: Each search shares a parent with a correct answer. The child keeps the parent’s passages, so only six evidence transitions are possible. Points show how often confidence in the reference answer rose. Each of the 
+
+n distinct questions has equal weight within a row for that model. Horizontal lines show 95% intervals from resampling questions. The dashed line marks 50%. 
+
+the original answer (Appendix D.1). A probe estab-lishes what the model can answer under its prompt. It cannot identify the source of an individual rollout answer. A document-only judge can mark a fact missing from passages even when the policy can recall it, potentially delaying an answer. Our probe tests this premise without measuring stopping under a trained judge. Figure 4 follows the evidence from parent to child. Starting with partial evidence, confidence rose more often when a search completed the chain. The question-weighted rates were 64.4% for 3B and 74.1% for 7B. When evidence stayed partial, the rates were 41.8% and 45.3%. The two transi-tions can involve different questions and parents. We also compare searches within the same par-ent. All six point estimates favor the child that adds more evidence, though only two comparisons remain clear after multiple-comparison adjustment and one has just six questions (Appendix D). For parents with partial evidence, the median gain dif-ference between complete and partial children is not statistically clear in either model. The branches can differ in thought, query, and returned text. These comparisons measure association under a frozen policy. The search thought also shapes this score. On branches completing a partial chain with negative gain, an equal-length thought edit (parent, query, and passages fixed) shifted mean confidence by 
+
++5 .46 points at 3B (26 cases) and −0.32 at 7B (21 cases), with a clear shift only at 3B and no clear EM gain at either size (Appendix D.6). Thus confidence reads the joint (thought, query, passage) state rather than acting as a pure passage scorer, motivating observed child-EM backup for expanded branches (Section 4). 
+
+5.3 Relative Confidence and Independent Answer Outcomes 
+
+We use HotpotQA parents whose sampled actions include a correct answer and at least two distinct eligible queries. Each search keeps its own thought, query, and return. We sample six new continuations per branch. We compare the mean EM of the top-scoring branches (with equal weight for ties) with the mean EM of all candidates. We average parents within each question, then give questions equal weight. The top-score contrast in Table 2 is one test of the relative signal. At 3B, subsequent EM was 61.90% at the top score and 55.07% on average over all candidates (898 searches, 295 questions). At 7B the corresponding rates were 58.52% and 53.92% (500 searches, 177 questions). The score distinguishes groups of outcomes on these sampled branches. This contrast does not measure all pair-wise orders, the effect of pruning, or the effect of the signal on a policy update. 
+
+5.4 When Branches Support the Same Facts 
+
+We revisit the natural searches in an exploratory analysis. Within each parent, we match branches on the evidence status after search and on the exact set of required facts that the passages support. Two branches labeled partial must therefore support the same facts. We retain reviewed sets with at least two distinct queries. Their passages can still differ in wording, order, and other information. Within these matched sets, any document-only rule reading audited fact IDs assigns equal scores. 6Comparison Model ∆ EM Branch choice 3B +6 .83            
+
+> 7B +4 .60
+> Fixed thought 3B +2 .65
+> 7B +2 .95
+> Margin contrast 3B +11 .57
+> 7B +5 .05
+> Matched budget 3B +1 .65
+> 7B +1 .36
+> Table 2: Frozen-model tests of confidence as a training signal. The first two contrasts give EM at the high-est score minus the mean over all candidates. The last two test a diagnostic margin for another search. Ap-pendix D.3 reports the 95% family-wise confidence in-tervals.
+
+Confidence still selects higher-EM branches at both sizes (Table 3), showing that full-state answerabil-ity captures variation beyond static fact coverage. Because this exploratory check reuses continua-tions with wording, query, and thought varying, it shows a limit of fact-coverage labels without iso-lating one feature or comparing against a trained document scorer.           
+
+> Model Top Uniform ∆
+> 3B 60.37 55.74 +4 .64
+> 7B 57.69 54.89 +2 .80
+> Table 3: Same supported facts within a parent. Top and Uniform give EM (%). Differences use unrounded scores. The analysis covers 259 matched sets on 237 questions at 3B and 153 sets on 142 questions at 7B. Appendix D.3 reports the 95% confidence intervals.
+
+5.5 Does the Signal Persist with the Thought Fixed? 
+
+To confirm that the signal does not rely on thought variation alone, we repeat the test on queries shar-ing one initial thought (1,217 queries on 401 ques-tions at 3B; 530 on 197 at 7B; three continuations each). Top confidence still improves EM over uni-form choice by 2.65 points at 3B and 2.95 at 7B (Table 2), confirming that it tracks retrieval utility with the thought fixed. Because candidate sets dif-fer from natural branches, subtracting gains does not isolate thought. A rule that favors returns containing an answer alias is also competitive on these queries. The confidence rule gains 0.88 points at 3B and 1.69 at 7B over the alias rule, with no statistically clear separation at either size (Appendix D.3). 
+
+5.6 Does the Gain Indicate When to Search Again? 
+
+As an offline frozen-model diagnostic separate from our Section 4 tree backup, we compute a par-ent margin from the original sibling search gains. We use their mean gain, except that we set it to zero when the mean is negative and at least one gain is positive. At each parent, we sample a new thought for both actions; search benefit is EM after one search minus direct-answer EM (517 parents on 445 questions at 3B; 295 parents on 277 questions at 7B). The contrast between positive and negative mar-gins is clear at 3B, but not at 7B (Table 2; Ap-pendix D.3). Under a matched per-turn search rate, searching at positive margins shows no clear gain over random search at either size. Thus this of-fline margin does not reliably tell a trainer when to reward another search over a direct answer; our method (Section 4) avoids such a separate choice gate and compares answers and searches directly within the same sibling group. 
+
+6 Policy Comparisons 
+
+6.1 Data and Retrieval 
+
+We screened 158,282 training questions from Natural Questions (NQ) and HotpotQA, keeping 148,646 (60,116 NQ; 88,530 HotpotQA). Evalu-ation keeps all 51,713 questions from seven test splits: single-hop NQ, TriviaQA, and PopQA (Kwiatkowski et al., 2019; Joshi et al., 2017; Mallen et al., 2023), and multi-hop HotpotQA, 2WikiMultiHopQA, MuSiQue, and Bamboogle (Yang et al., 2018; Ho et al., 2020; Trivedi et al., 2022; Press et al., 2023). 
+
+Training questions. For NQ, we check accepted answers against source passages. For HotpotQA, we check the supporting sentences across articles. We screen training questions for overlap with all seven test sets, including overlap with the NQ seeds for MuSiQue. Table 7 lists the exclusions. 
+
+Supporting passages. Evaluating a search agent requires that the needed supporting evidence ex-ists in the corpus; otherwise, a policy can succeed only by parametric recall or guessing (Zhao et al., 2026). Starting from Wiki-Fixed, we add DPR-aligned NQ passages and official TriviaQA refer-ences (Karpukhin et al., 2020; Joshi et al., 2017). Auditing corpus completeness necessarily checks 73B NQ TriviaQA PopQA HotpotQA 2Wiki MuSiQue Bamboogle Macro Micro Instruct 29.39 46.22 34.91 21.85 17.72 8.03 28.00 26.59 29.68 Tree-GRPO 44.49 61.14 50.30 43.78 47.68 15.60 30.40 41.91 49.02 IGPO 44.54 62.53 50.77 45.23 51.67 15.76 30.40 42.99 50.65 IGRPO 44.38 62.38 52.27 46.04 51.14 17.05 29.60 43.26 51.06 GRPO 46.81 62.42 51.96 46.09 52.36 18.29 32.00 44.28 51.52 Ours 49.06 63.27 53.44 47.86 54.89 19.74 39.20 46.78 53.23 7B NQ TriviaQA PopQA HotpotQA 2Wiki MuSiQue Bamboogle Macro Micro Instruct 33.49 55.86 39.41 33.26 37.09 12.70 31.20 34.72 39.88 Tree-GRPO 49.70 65.96 53.63 52.92 61.51 26.64 40.80 50.17 56.57 IGPO 47.84 67.59 52.25 50.80 57.02 21.02 48.80 49.33 54.78 IGRPO 0.03 0.07 0.05 0.01 0.02 0.00 0.00 0.03 0.04 GRPO 49.50 66.68 53.76 52.80 57.63 25.73 51.20 51.05 55.78 Ours 52.30 66.57 54.96 53.41 60.85 26.81 45.60 51.50 57.19 
+
+Table 4: Exact match (%) on seven WikiEvidence-Plus test sets with greedy decoding. Instruct uses the original instruction weights. All trained methods use their final step-500 checkpoints. Macro gives each dataset equal weight. Micro gives each question equal weight. Bold type marks the highest score at each model size. 
+
+questions and accepted answers offline to find miss-ing facts and links; for verified gaps, we add source text or a marked synthetic passage with full prove-nance. We freeze this 29,190,198-passage index before training and share it identically across all policies. E5-base-v2 returns up to three passages per policy query without access to reference answers or audit links (Wang et al., 2022). To verify that gains do not rely on added passages, Appendix C reports retrieval coverage, passage exposure, and EM splits for targeted versus untouched questions. 
+
+6.2 Methods and Evaluation Measures 
+
+We compare our method against four training base-lines: GRPO, IGPO, IGRPO, and Tree-GRPO. All methods share the same corpus, retriever, and inter-action controller (Section 3). Appendix C reports retrieval checks for the original instruction models. The 3B run starts from Qwen2.5-3B-Instruct (Qwen, 2024) for 500 steps of 32 questions (learn-ing rate 5 × 10 −7, 150 warmup steps; Appendix B). Frozen-model tests use Qwen2.5-3B-Instruct and Qwen2.5-7B-Instruct. The scorer extracts and normalizes each final an-swer (EM = 1 on alias match, 0 otherwise). Macro EM weights the seven datasets equally; micro EM weights all 51,713 questions equally. All full-test weights use the final step-500 check-points, even when earlier monitoring scores are higher (Appendix C). 
+
+6.3 Full-Test Results 
+
+Table 4 gives the full-test results across all seven datasets. Among the four baselines, IGPO reaches 42.99 macro EM at 3B and 49.33 at 7B, while GRPO leads the baselines at 44.28 (3B) and 51.05 (7B); 7B IGRPO collapsed under the shared proto-col (0.03 macro EM). On individual 7B sets, IGPO leads TriviaQA (67.59), Tree-GRPO leads 2Wiki-MultiHopQA (61.51), and GRPO leads Bamboogle (51.20). Our step-500 checkpoints achieve the highest overall accuracy at both sizes: 46.78 macro EM (53.23 micro EM) at 3B, leading every dataset, and 51.50 macro EM (57.19 micro EM) at 7B. Over IGPO, macro EM rises by 3.79 points at 3B and 2.17 at 7B; over GRPO, macro EM rises by 2.50 and 0.45 points (micro EM by 1.71 and 1.41). These gaps compare complete systems, whereas Section 5 tests the scoring rules under frozen weights. 
+
+7 Conclusion 
+
+We train a multi-turn search policy by assigning sibling-relative action credit in a partial tree: ex-panded searches back up child values, and pruned searches use a calibrated confidence proxy. Frozen-model studies show that confidence measures the answerability of the full (thought, query, passage) decision state rather than document fact coverage alone: it separates siblings with identical audited facts or a fixed thought and reveals the limits of document-only state modeling. On seven test sets under greedy decoding, our step-500 policies reach 846.78 macro EM at 3B and 51.50 at 7B, outperform-ing all four baselines. Matched training controls remain needed to isolate each credit rule. 
+
+Limitations 
+
+Our evidence labels describe the visible passages for an audited chain. A missing label, a missing fact in those passages, and failure to recall a fact are three different observations. One model reviewed the passages. We retained unclear cases and tested recall separately on selected questions. The results do not establish how often a model relies on prior knowledge in ordinary use. The natural study con-cerns HotpotQA groups with both a correct answer and an eligible search. The matched-fact analysis reuses the questions and continuations from the natural branch-choice test. Its bootstrap intervals (Appendix D.3) de-scribe variation across questions only. They do not account for audit errors or post-hoc subset selection. This test examines a limit of fact-coverage labels and does not compare our score with a trained pro-cess model that reads the full history. The reference score is available during training and the frozen diagnostics. At test time, the agent has no reference answer. The diagnostics do not estimate how the rollout budget affects the mix of training examples. Isolating the effect of the sibling advantage on learning requires fixed sampling rules, optimization settings, and budget. Ensuring corpus completeness requires check-ing questions and accepted answers offline, and some added passages in WikiEvidence-Plus reflect that audit. All policies share the same fixed index, and Table 9 shows that our method has lower expo-sure to added and synthetic passages than GRPO and IGPO while still leading outside the target list. Testing whether method rankings transfer to an independent index remains open. Equal turn limits do not guarantee equal com-putation. An extra root branch can add generated tokens and retrieval calls. Reusing a rollout batch also adds optimizer updates. Results can also de-pend on model size, training seed, and corpus ver-sion. 
+
+Ethical Considerations 
+
+The data release includes attribution, license no-tices, and passage provenance. It identifies syn-thetic and counterfactual passages, some of which can differ from the source facts. These agents an-swer benchmark questions. A retrieved passage can be relevant even when the agent gives an incorrect answer. 
+
+References 
+
+Xanh Ho, Anh-Khoa Duong Nguyen, Saku Sugawara, and Akiko Aizawa. 2020. Constructing a multi-hop QA dataset for comprehensive evaluation of reasoning steps. In Proceedings of the 28th Inter-national Conference on Computational Linguistics ,pages 6609–6625, Barcelona, Spain (Online). Inter-national Committee on Computational Linguistics. Yuxiang Ji, Ziyu Ma, Yong Wang, Guanhua Chen, Xi-angxiang Chu, and Liaoni Wu. 2025. Tree Search for LLM Agent Reinforcement Learning. Preprint ,arXiv:2509.21240. Bowen Jin, Hansi Zeng, Zhenrui Yue, Jinsung Yoon, Sercan Arik, Dong Wang, Hamed Zamani, and Jiawei Han. 2025. Search-R1: Training LLMs to Reason and Leverage Search Engines with Reinforcement Learning. Preprint , arXiv:2503.09516. Mandar Joshi, Eunsol Choi, Daniel Weld, and Luke Zettlemoyer. 2017. TriviaQA: A large scale distantly supervised challenge dataset for reading comprehen-sion. In Proceedings of the 55th Annual Meeting of the Association for Computational Linguistics (Vol-ume 1: Long Papers) , pages 1601–1611, Vancouver, Canada. Association for Computational Linguistics. Vladimir Karpukhin, Barlas Oguz, Sewon Min, Patrick Lewis, Ledell Wu, Sergey Edunov, Danqi Chen, and Wen-tau Yih. 2020. Dense passage retrieval for open-domain question answering. In Proceedings of the 2020 Conference on Empirical Methods in Natural Language Processing , pages 6769–6781. Tom Kwiatkowski, Jennimaria Palomaki, Olivia Red-field, Michael Collins, Ankur Parikh, Chris Alberti, Danielle Epstein, Illia Polosukhin, Jacob Devlin, Ken-ton Lee, Kristina Toutanova, Llion Jones, Matthew Kelcey, Ming-Wei Chang, Andrew M. Dai, Jakob Uszkoreit, Quoc Le, and Slav Petrov. 2019. Natu-ral questions: A benchmark for question answering research. Transactions of the Association for Compu-tational Linguistics , 7:452–466. Zihan Liang, Yufei Ma, Ben Chen, Zhipeng Qian, Huangyu Dai, Lingtao Mao, Xuxin Zhang, Chenyi Lei, and Wenwu Ou. 2026. IG-Search: Step-level information gain rewards for search-augmented rea-soning. arXiv:2604.15148. Alex Mallen, Akari Asai, Victor Zhong, Rajarshi Das, Daniel Khashabi, and Hannaneh Hajishirzi. 2023. When not to trust language models: Investigating effectiveness of parametric and non-parametric mem-ories. In Proceedings of the 61st Annual Meeting of the Association for Computational Linguistics (Vol-ume 1: Long Papers) , pages 9802–9822. 
+
+9Ofir Press, Muru Zhang, Sewon Min, Ludwig Schmidt, Noah Smith, and Mike Lewis. 2023. Measuring and narrowing the compositionality gap in language mod-els. In Findings of the Association for Computational Linguistics: EMNLP 2023 , pages 5687–5711. Qwen. 2024. Qwen2.5 Technical Report. Preprint ,arXiv:2412.15115. John Schulman, Filip Wolski, Prafulla Dhariwal, Alec Radford, and Oleg Klimov. 2017. Proxi-mal Policy Optimization Algorithms. Preprint ,arXiv:1707.06347. Zhihong Shao, Peiyi Wang, Qihao Zhu, Runxin Xu, Junxiao Song, Xiao Bi, Haowei Zhang, Mingchuan Zhang, Y. K. Li, Y. Wu, and Daya Guo. 2024. DeepSeekMath: Pushing the Limits of Mathemat-ical Reasoning in Open Language Models. Preprint ,arXiv:2402.03300. Harsh Trivedi, Niranjan Balasubramanian, Tushar Khot, and Ashish Sabharwal. 2022. MuSiQue: Multi-hop questions via single-hop question composition. 
+
+Transactions of the Association for Computational Linguistics , 10:539–554. Harsh Trivedi, Niranjan Balasubramanian, Tushar Khot, and Ashish Sabharwal. 2023. Interleaving retrieval with chain-of-thought reasoning for knowledge-intensive multi-step questions. In Proceedings of the 61st Annual Meeting of the Association for Compu-tational Linguistics (Volume 1: Long Papers) , pages 10014–10037. Guoqing Wang, Sunhao Dai, Guangze Ye, Zeyu Gan, Wei Yao, Yong Deng, Xiaofeng Wu, and Zhen-zhe Ying. 2025. Information Gain-based Pol-icy Optimization: A Simple and Effective Ap-proach for Multi-Turn Search Agents. Preprint ,arXiv:2510.14967. Liang Wang, Nan Yang, Xiaolong Huang, Binxing Jiao, Linjun Yang, Daxin Jiang, Rangan Majumder, and Furu Wei. 2022. Text Embeddings by Weakly-Supervised Contrastive Pre-training. Preprint ,arXiv:2212.03533. Wen Wang, Jindong Wang, Jiahua Bao, Tu Yongsiqi, Yihao Liu, Junwei He, and Wenkui Fan. 2026. Evidence-based credit assignment for search-augmented language models. arXiv:2611.23824. Zhilin Yang, Peng Qi, Saizheng Zhang, Yoshua Bengio, William Cohen, Ruslan Salakhutdinov, and Christo-pher D. Manning. 2018. HotpotQA: A dataset for diverse, explainable multi-hop question answering. In Proceedings of the 2018 Conference on Empiri-cal Methods in Natural Language Processing , pages 2369–2380, Brussels, Belgium. Association for Com-putational Linguistics. Yijun Zhang, Fan Xu, Jiaxin Ding, Yule Xie, Shiqing Gao, Xin Ding, Haoxiang Zhang, Luoyi Fu, and Xin-bing Wang. 2026. Information Gain-based Rollout Policy Optimization: An adaptive tree-structured roll-out approach for multi-turn search agents. Preprint ,arXiv:2607.06223. Yibo Zhao, Zichen Ding, Jiayi Wu, Zun Wang, and Xiang Li. 2026. Retrieval, reward, and training protocols: What matters in training search agents? 
+
+Preprint , arXiv:2605.27881. 
+
+A Tree Scoring Details 
+
+A.1 Repeated Evidence 
+
+A hard replay returns the same document set as an earlier search on the path. It takes the parent log-confidence as its base score. A path-covered replay returns only earlier documents in a new combina-tion. Its base score is the smaller of the parent and child log-confidences. A no-op query also takes the parent score. After normalization, such a query is empty or contains only stop words or single-digit numbers. For a missing search score, the controller uses the mean of the finite search scores in the group. If no score is finite, it uses zero. 
+
+A.2 Branch Selection 
+
+The controller first normalizes the base log-confidence scores within the searches of a sibling group. It excludes hard replays. If there are m
+
+no-op queries, each receives weight 1/m in this calculation. Each other included search has weight one. The controller subtracts the weighted mean and divides by the population standard deviation plus 
+
+10 −6. A single score normalizes to zero. For nS
+
+searches, the clip limits are ±pmax( nS − 1, 1) .Empty retrievals and path-covered replays have an upper limit of zero. For a group of n candidates, let b =pmax( n − 1, 1) . A correct answer scores b. An incorrect answer or a final-turn search scores −b.An invalid format scores −2b. The controller then normalizes scores across action types and excludes no-op queries from this calculation. If the group has no correct answer, the controller shrinks valid search scores toward their mean. This step excludes replays. Let σc be the population stan-dard deviation of the included base log-confidence scores. Let zi be a joint score and ¯z the mean over these searches. Their selection scores become 
+
+zi ← ¯z + σc
+
+pσ2 
+
+> c
+
++ 0 .05 2 (zi − ¯z). (5) After shrinkage, the upper limits are −0.1 for hard replays and zero for other replays. A correct answer 10 has priority. Otherwise the controller continues the eligible search with the highest selection score. Ties favor searches without replay and then the first sample. This rule selects the primary path. At the root, a second path may still continue. A no-op query never becomes a parent. For the extra path, we require a finite confidence score and a nonempty document set that differs from the primary set. An answer has an empty primary set. We exclude terminal actions, no-op queries, and hard replays. We select the highest confidence among the remaining searches. A tie goes to the earlier sample. 
+
+A.3 Node Values and the Confidence Fit 
+
+The trainer assigns values from the leaves to the root. Let C(v) contain the children of node v. An answer has score ev = EM(ˆ yv, Y ). A search with base log-confidence cbase  
+
+> v
+
+has proxy qv(k) = exp( k min( cbase  
+
+> v
+
+, 0)) at scale k.
+
+ˆQ(v) = 
+
+
+
+ev, answer ,
+
+P 
+
+> u∈C (v)
+
+ˆQ(u)
+
+|C (v)| , expanded search ,qv(κt), unexpanded search ,
+
+0, in other cases .
+
+(6) The proxy applies to an unexpanded search with a finite base score before the final turn. A final-turn search has value zero. Unexpanded siblings with the same nonempty document set share their mean proxy value. The trainer calculates these values before it processes expanded nodes. To fit the scale, the trainer pairs each measured search parent p with its sampled answer children v.We exclude answer children on the extra path from this fit. Each pair supplies a finite base score cbase 
+
+> p
+
+and an observed EM label ev. The grid K has 81 equally spaced values from 1 to 5. At step t, the trainer minimizes squared error over these pairs. 
+
+κ∗ 
+
+> t
+
+= arg min 
+
+> k∈K
+
+X
+
+> (p,v )
+
+ qp(k) − ev
+
+2,κt+1 = 0 .8κt + 0 .2κ∗ 
+
+> t
+
+. (7) The initial scale is κ0 = 3 . Step t uses κt. If the batch supplies at least 20 pairs, the trainer updates the scale for the next step. Otherwise it keeps the current scale. 
+
+A.4 Base Advantages 
+
+Let ¯Qg be the mean value in sibling group g. The trainer pools the centered values from real groups with at least two nodes in the base scoring batch. Descendant groups on the extra path do not enter this scale estimate. The root group still contributes. Let σB be their population standard deviation. Be-fore the replay limits, the base advantage is 
+
+Abase  
+
+> v
+
+= ˆQ(v) − ¯Qg
+
+max( σB , 0.1) . (8) The trainer caps the base advantage at −0.1 for a hard replay and at zero for a path-covered replay. A no-op query receives zero base advantage. 
+
+A.5 Do Child Values Improve Search Estimates? 
+
+For each valid first search on the 64-question panel, we fix its query and use seven independent con-tinuations to estimate final EM. Table 5 compares two estimates against this common reference. The backup uses five sampled children on each ex-panded branch. Both estimates can use confidence at leaves.                      
+
+> Model Branch Count Proxy Backup 3B Expanded 59 0.1414 0.0564 3B Pruned 202 0.1071 0.1117 7B Expanded 58 0.1488 0.0592 7B Pruned 236 0.1586 0.1629
+> Table 5: Mean squared error on the probability scale. We average branches within questions before averaging questions. Both columns use the same sampled out-comes.
+
+Error fell on expanded branches only. The two rules pool proxies differently for pruned siblings with identical documents. On the same 64 ques-tions, we also selected one of five siblings with each scorer. Against IGPO, the gain in held-out EM was +3 .99 points for 3B and −1.04 for 7B. Both simultaneous intervals included zero. Better estimates on expanded branches did not establish better decisions across all five siblings. 
+
+B Training Configuration 
+
+Table 6 lists the training settings for the 3B run. The configured minibatch capacity limits the number of rows in a chunk. Each PPO pass partitions the rollout rows into two minibatches. Each training row covers its own turn. Only sampled tokens at trainable positions contribute to policy loss. Input tokens, retrieval results, and controller tokens have zero weight. For the choice 11 Setting Value Questions per step 32 Candidates per visited parent 5Maximum action turns 4Training steps, warmup steps 500, 150 Peak learning rate 5 × 10 −7         
+
+> PPO passes, minibatches per pass 2, 2 Configured PPO minibatch capacity 1,152 PPO ratio bounds 0.80, 1.28 Reference KL, entropy coefficient 0.001, 0.001 Temperature, top-p1, 0.95 Initial prompt, context cap 2,048, 8,192 Response, observation cap 500, 600 Thought, action text cap 384, 96 Advantage scale floor 0.1
+
+Table 6: Training settings for the 3B model. Length limits are in tokens. 
+
+token, the actor normalizes over the two allowed actions. The reference policy is the initial model. Let 
+
+pref  
+
+> j
+
+be its probability for token j. The penalty in Equation 4 uses the clipped log ratio δj .
+
+δj = clip 
+
+
+
+log( pref  
+
+> j
+
+/p j ), −20 , 20 
+
+
+
+,Kj = clip(exp( δj ) − δj − 1, −10 , 10) . (9) Both λKL and λH are 0.001 . The learning rate reaches its peak after 150 rollout steps. It then follows a cosine schedule to 5 × 10 −8 at step 500. The scheduler advances once per rollout step. 
+
+C Training Exclusions and Retrieval Coverage               
+
+> Training input NQ HotpotQA Original project rows 67,835 90,447 Overlap or unresolved overlap risk 6,998 970 Unverified evidence or eligibility 673 922 Label or question-evidence problem 25 13 Duplicate train question 23 12 Retained 60,116 88,530
+
+Table 7: Training questions before and after filtering. Each removed row counts toward one category. The overlap category includes 850 NQ questions on the MuSiQue development and test seed lists. 
+
+We removed duplicate passages and recorded each passage ID, source, and replacement. Some synthetic passages replaced source material with unclear distribution rights. The release links 1,320 synthetic passages to 1,353 test questions (1,320 PopQA, 26 Bamboogle, and seven TriviaQA). It                                     
+
+> Dataset Full test Monitor Top-3 Top-10 NQ 3,610 150 1,418 2,220 TriviaQA 11,313 150 5,448 7,728 PopQA 14,267 150 7,418 9,926 HotpotQA 7,405 150 2,446 4,276 2WikiMultiHopQA 12,576 150 2,789 4,297 MuSiQue 2,417 150 46 119 Bamboogle 125 125 13 22 Total 51,713 1,025 19,578 28,588
+
+Table 8: Test questions and evidence retrieved with one query per question. The query is the original question. For the first three datasets, a hit requires at least one mapped passage. For the last four, a hit requires a pas-sage from every mapped evidence group. Top-3 and Top-10 count questions that meet these rules. The train-ing monitor uses a fixed test subset, including all 125 Bamboogle questions. 
+
+also records known label conflicts and incomplete evidence chains. The release records identify 6,103 test questions with targeted additions. These include 3,529 NQ questions, 2,535 PopQA questions, 30 Bamboogle questions, and nine TriviaQA questions. For NQ, we used text around the annotated answer on its original page. The other 45,610 questions include 11,274 TriviaQA questions with official references. All 1,353 questions linked to synthetic text fall within the target list. For PopQA, the audit found support for 11,732 questions in the existing collec-tion. Table 8 uses the original question as a single query. The top three passages covered all mapped evidence groups for 5,294 of 22,523 multi-hop questions (23.5%). Other passages can support the same answers. TriviaQA also counts official citation windows that contain an accepted alias. The Bamboogle records identify inferred links and counterfactual evidence. 
+
+Original instruction models. We checked the questions, accepted answers, and prompts for the archived 3B run. We applied the full-test EM scorer to all 51,713 saved predictions. All scores agreed with the original scores. The 7B run used the same corpus and E5 encoder with smaller index shards. Both deployments used exhaustive inner-product search with FP16 vector storage. In 126 probe queries, 125 returned the same three passages and 122 returned them in the same order. 
+
+Accuracy and exposure to added passages. Ta-ble 9 reports EM by question group and exposure 12 by policy. For exposure, we match passage IDs in the model input to 6,101 registered additions, including 1,320 synthetic passages. On the 6,103 target questions, the retriever returned a registered addition for 53.65% of questions at 3B Instruct and 52.40% at 7B Instruct. These two rates count re-turns before input truncation. A return can belong to a different question.                                                         
+
+> 3B Added Synth. Target Other Instruct 9.07 4.55 36.46 28.77 Tree-GRPO 9.60 4.61 53.51 48.42 IGPO 9.98 4.56 53.83 50.22 IGRPO 10.10 4.86 54.22 50.64 GRPO 10.56 4.71 55.42 51.00 Ours 9.83 4.29 56.38 52.81 7B Added Synth. Target Other Instruct 8.89 4.55 40.85 39.75 Tree-GRPO 10.46 4.44 55.84 56.67 IGPO 10.96 4.99 55.35 54.71 IGRPO 8.95 4.02 0.03 0.04 GRPO 10.44 4.70 56.38 55.70 Ours 9.88 4.47 58.14 57.06
+
+Table 9: Accuracy and passage exposure (%). Target and Other give micro EM for 6,103 and 45,610 ques-tions, respectively. Added and Synth. give the share of all 51,713 questions with a registered addition or a synthetic addition in the model input. 
+
+Our method has lower exposure to registered additions and synthetic passages than GRPO and IGPO at both model sizes (9.83% and 4.29% at 3B; 9.88% and 4.47% at 7B). We compared our method with GRPO on the exact same questions and resam-pled pairs 20,000 times within each dataset. Out-side the target list, our method answered 822 more questions correctly at 3B and 621 more at 7B. The micro EM gains in points were 1.80 at 3B (95% interval [1 .48 , 2.13] ) and 1.36 at 7B ( [1 .04 , 1.68] ). The seven-dataset macro EM gains were 2.61 at 3B ( [0 .89 , 4.34] ) and 1.16 at 7B ( [−0.10 , 2.43] ); only 81 NQ questions remain in this group. On the 1,353 questions linked to synthetic text, the micro EM differences were −2.22 points at 3B ([−3.70 , −0.74] ) and +0 .22 at 7B ( [−1.40 , 1.85] ). These intervals measure variation across questions for fixed step-500 checkpoints. 
+
+D Natural Diagnostic Details 
+
+The sampling pool starts with 7,405 HotpotQA questions. We exclude 20 pilot questions and one question with missing auxiliary support. Both mod-els use the same sample from the remaining 7,384 questions, the same top-three retriever, and the same length limits. The fixed sample retains one question that gives the answer in its text. The review covers 1,179 eligible 3B searches and 767 eligible 7B searches. For each model, 23 cases have ambiguous or conflicting evidence. Figure 4 therefore includes 1,156 searches for 3B and 744 for 7B. A question can contribute to several transitions. For each transition, we first average the search outcomes for each question. We then take the mean across questions. For the paired comparison, a parent must have children in both states of interest. Within each parent, we subtract the second state’s median gain from the first state’s median gain. We average the differences within each question. Table 10 gives bootstrap intervals over questions, with a simulta-neous adjustment for three comparisons per model.                              
+
+> Model Parent Child states n∆95% CI 3B None Partial vs. none 25 +13 .32 [ −2.91 ,30 .66]
+> 3B None Complete vs. none 12 +19 .52 [3 .54 ,40 .79]
+> 3B Partial Complete vs. partial 28 +7 .13 [ −8.25 ,24 .05]
+> 7B None Partial vs. none 14 +29 .44 [8 .15 ,51 .41]
+> 7B None Complete vs. none 6+48 .60 —7B Partial Complete vs. partial 15 +17 .15 [ −3.84 ,38 .59]
+
+Table 10: Within-parent differences in confidence gain, in percentage points. n counts questions. Intervals are simultaneous 95% intervals within each model. We report only the point estimate for the six-question com-parison. 
+
+D.1 Can the Model Recall Missing Facts? 
+
+Both models face the same 96 questions, with 120 missing facts on the chosen evidence chains. These questions come from searches that completed a chain. Each missing fact has two question forms. The model answers each form four times without passages and four times with the supporting pas-sage. Table 11 counts the questions that meet each threshold. For each fact, the passage control re-quires at least one correct answer per form and at least four in total. For each form of every missing fact, the model must give at least two correct an-swers out of four without passages. The original question requires at least four correct answers out of eight. Both models could recall every missing fact on some questions and still fall below the threshold for the original answer. These probes measure recall under the test prompts. The source of any one sampled answer remains unknown. 13 Recall test 3B 7B Questions tested 96 96 Passage control 81 82 All missing facts 26 35 Facts and original answer 4 18 
+
+> Table 11: Both models receive the same 96 questions. Each row after the first counts questions that meet its threshold and all earlier thresholds. For the last two rows, the model answers without passages.
+
+D.2 One Extra Search After the Same Thought 
+
+A separate pilot uses the same 32 HotpotQA ques-tions for both frozen models. Question selection is independent of confidence gain and answer cor-rectness. Each question supplies its root and one deeper state when available. We take the first two sampled thoughts at each state. After each thought, we require the model to answer directly or search once before answering. We sample eight direct answers and four queries per thought. Each valid query has four independent continuations. An invalid query contributes zero to the search score. Figure 5 compares the two actions within each question. Questions at or below each EM difference (%)      
+
+> Search minus direct answer EM (pp)
+> −50 −25 025 50 025 50 75 100
+> 3B 7B
+> Figure 5: Paired pilot on 32 questions. Each curve gives the fraction of questions at or below each difference in EM. The markers at zero include ties. One extra search increased EM on 14 questions for 3B and 19 for 7B.
+
+One extra search raised mean EM by 5.03 points for 3B and 12.01 for 7B in this pilot. The 95% inter-vals from resampling questions were [2 .10 , 8.30] 
+
+and [5 .27 , 18 .99] , respectively. This pilot measures the effect of one action with frozen weights. On the separate 128-question confirmation set, query pairs can differ after the same thought. For pairs with a nonzero EM difference in both con-tinuation halves, the directions agreed for 200/265 pairs (3B) and 204/244 (7B). Pairs can share ques-tions and queries. Appendix D.3 tests how well confidence ranks natural search branches. 
+
+D.3 Independent Answers for Local Choices 
+
+We used all eligible parents in Table 1 and fixed their margins before sampling new answers. These are the questions used for the evidence audit. The continuations are new. The archived trees lack train-ing loss masks, so these counts describe eligibility in the replay. For each new thought, we sample six direct an-swers and three independent queries. Each valid query retrieves up to three passages. We then sam-ple three independent thoughts and answers for that query. Ten of 1,551 queries were invalid at 3B. All 885 queries were valid at 7B. We give invalid queries zero EM and average over all three queries. Table 12 gives the EM for each sign. At 7B, even negative margins had a positive mean search gain. For the budget comparison, only positive margins receive a search. The random rule uses the same expected search rate within each turn. Each question has equal weight. The two rules gave 56.85% and 55.21% EM at 3B (63.71% search). At 7B they gave 60.08% and 58.72% EM (63.18% search). The 128-question panel in Figure 3 provided a smaller check. Only five 7B questions had a negative margin there. Their mean search gain was −31 .2 points, compared with +6 .48 on 72 negative-margin questions here. We report the pan-els separately. The sign groups can also differ in their questions and parent histories. For branch choice, we keep parents with at least two distinct query strings. We ignore case and repeated spaces. For repeated strings we keep the earliest sibling. Each candidate keeps its original thought, query, and retrieved text. We sample six new continuations per branch and give tied top scores equal weight. At 3B, 313 parents on 295 questions supplied 898 branches after we removed duplicate queries within each parent. The highest score gave 61.90% EM versus 55.07% for uniform choice. At 7B, 182 parents on 177 questions supplied 500 branches. The two scores were 58.52% and 53.92%. These estimates include groups in which all continuations failed. For the fixed-thought test, we reuse queries and independent continuations from the action compar-ison. Each parent has one new thought and at least 14 Model Margin Parents Questions Direct EM Search EM ∆ EM 95% CI 3B Positive 327 299 51.11 60.85 +9 .74 [6 .15 , 13 .32]                                         
+
+> 3B Zero 56 56 52.08 55.75 +3 .67 [−4.37 ,11 .81]
+> 3B Negative 134 130 53.85 52.01 −1.84 [−7.91 ,4.32]
+> 7B Positive 189 179 54.75 66.28 +11 .54 [5 .41 ,17 .71]
+> 7B Zero 34 34 48.53 62.09 +13 .56 [0 .49 ,27 .78]
+> 7B Negative 72 72 52.31 58.80 +6 .48 [−1.54 ,14 .74]
+> Table 12: One search versus a direct answer after the same new thought. EM is a percentage. Each question has equal weight within a margin sign and can occur under more than one sign. Intervals for the difference are pointwise 95% question bootstrap intervals.
+
+two distinct valid queries. We use the same rules for duplicates and ties. We score the child after retrieval, before the next thought. We use all three continuations per query to measure EM. At 3B, 446 parents on 401 questions supplied 1,217 queries. The highest score gave 59.95% EM and uniform choice gave 57.30%. At 7B, 205 par-ents on 197 questions supplied 530 queries. The scores were 69.77% and 66.82%. The two query tests use different candidate sets. Their difference does not isolate the effect of thought. We average parents within each question and resample questions 20,000 times. Table 2Bonferroni 95% family-wise CIs (four action tests in one family; each query test across both sizes in its own family) are: branch choice [4 .05 , 9.64] (3B), [0 .78 , 8.39] (7B); fixed thought [0 .57 , 4.71] (3B), [0 .10 , 5.78] (7B); margin contrast [2 .65 , 20 .79] (3B), [−8.51 , 17 .92] (7B); matched budget [−0.18 , 3.43] (3B), [−1.35 , 3.96] 
+
+(7B). These intervals measure question-sampling variation under frozen weights. 
+
+Matching the facts within a parent. For Table 3, we keep audited branches labeled none, partial, or complete, grouped by parent, label, and exact sup-ported fact IDs (at least two distinct queries per set: 247 parents / 619 branches at 3B; 144 / 367 at 7B). Tied top scores share equal weight; we average sets within parents and parents within questions. Across 20,000 question bootstrap samples, Bon-ferroni percentile CIs (1.25/98.75 percentiles) are 
+
+[2 .02 , 7.22] at 3B and [0 .11 , 5.41] at 7B. 
+
+Can an alias match guide query selection? We applied the alias rule to the same fixed-thought queries. We matched whole words within each new passage title or body after Unicode normalization and case folding. The rule selects uniformly among queries with a match. If none has a match, it selects uniformly among all queries. Each question in this sample has one reference answer string. Across all groups, the 95% intervals for confi-dence minus the alias rule were [−1.32 , 3.18] EM points at 3B and [−1.18 , 4.68] at 7B. We also tested groups where no query returned the alias. The differences were +0 .92 points ( [−2.89 , 4.82] , 124 questions) at 3B and −2.44 points ( [−7.67 , 2.89] ,50 questions) at 7B. All four intervals use the ques-tion bootstrap with 95% simultaneous coverage. A passage can supply a bridge fact even when it contains no answer alias. We also scored the reference answer together with its closing tokens. This changed the top choice in 111 of 446 groups at 3B and 23 of 205 at 7B. With this score, the gain over uniform choice was 3.02 and 3.40 EM points. The change from the answer-only score was 0.37 points at 3B (interval 
+
+[−1.33 , 2.04] ) and 0.45 at 7B ( [−0.73 , 2.14] ). The intervals cover both models at 95%. We also com-pared the score after retrieval with a score that sub-tracts a control value (Liang et al., 2026). For each query, we replaced its return with passages from three other questions and averaged the three scores. Both rules used the same candidates and the same independent answers. The EM difference in favor of the original score was 0.25 points at 3B (interval 
+
+[−2.12 , 2.62] ) and 1.33 at 7B ( [−1.89 , 4.74] ). The intervals give 95% simultaneous coverage across the two models. This offline comparison tests the scoring term on our queries. 
+
+D.4 Which Searches Enter the IGPO Comparison? 
+
+We replayed the process-reward calculation on frozen-model trajectories for 64 questions, half from Natural Questions and half from HotpotQA. Each model sampled five trajectories per question. For each second-turn search, we counted the pro-cess entries for its question that came from a dif-ferent parent history. We averaged within question and then across questions with a second-turn search. 15 The fraction was 83.9% for 3B (105 searches, 54 questions) and 86.4% for 7B (85 searches, 35 ques-tions). The pool includes the search itself and other eligible turns. Final answer scores enter a separate pool. These fractions measure the composition of the comparison group. They do not measure which action would lead to a correct answer. Figure 2 uses 54/35 questions (3B/7B) in its first row and 27/22 with multiple second-turn searches in its second row. The last row uses 98/93 fixed searches on 28/24 questions. Each tree parent has at least two eligible search siblings. Its alternative reference comes from independent flat trajectories on the same question. Both the parent mix and finite-sample variation can affect that contrast. We exclude zero from strict sign reversals and average within each question first. To estimate how much parent states differ, we sampled four independent thoughts per state and two answers per thought. Cross-products between independent thought batches estimate the squared difference in direct-answer success. The square root of the question-weighted mean gives the re-ported root mean square. The comparison includes 64 questions for 3B and 62 for 7B. 
+
+D.5 Does a Larger Gain Across Histories Mean a Larger Benefit? 
+
+We revisited two sets of 16 HotpotQA questions per model. For each question, four starting con-texts shared the core evidence. The extra text was neutral, redundant, unrelated, or in conflict with a core fact. We fixed the query and its return across contexts. We used six passage orders and sampled two answers per order before and after search. We measured the change in mean log-confidence and the change in official EM. We counted pairs where EM rose in one context and stayed level or fell in the other. An inversion means that the context with the measured EM increase had the smaller log-confidence gain. In the first set, we found 0/9 such inversions at 3B and 1/6 at 7B. In the held-out set, we found 1/3 at 3B and 3/10 at 7B. Only one 3B question and three 7B questions supplied the eligible pairs in that set. The questions were held out for the original experiment. We chose this comparison later. These cases establish that the two orders can differ. They give little information about how often this happens. We also examined natural searches with 16 an-swers before and 16 after retrieval. The archive covers searches with a context rated complete af-ter retrieval. We found 6/24 inversions across 18 questions at 3B and 4/11 across five questions at 7B. When both searches raised measured EM, the larger increase had the smaller gain in 1/6 pairs at 3B and 3/8 at 7B. All these pairs span different turns of the same question. The answer counts esti-mate the benefit of each search with sampling error. The results show that the orders can differ. They do not identify the effect of pooling histories on a policy update. 
+
+D.6 Confidence and Independent Answers 
+
+On another 32 held-out questions (16 each from NQ and HotpotQA), we fixed the thought and mea-sured changes in log-confidence and official EM. The question-level Pearson correlations were 0.15 for 3B and 0.48 for 7B. Their simultaneous 95% in-tervals were [−0.05 , 0.45] and [−0.06 , 0.81] . This test concerns log-confidence gain. Table 2 evalu-ates the group margin in probability units. 
+
+Editing the search thought. We selected Hot-potQA branches with a verified partial-to-complete transition and negative original gain. We edited the search thought under a matched length and kept the original query and retrieved passages. For the change in confidence, the 95% intervals in percentage points were [2 .47 , 9.00] at 3B and 
+
+[−5.61 , 4.97] at 7B. We sampled six continuations per condition. The EM changes were −4.49 points ([−14 .10 , 3.86] ) and −2.38 ([−12 .70 , 4.76] ). An edit can change both wording and reasoning. A thought generated later to answer the question is outside the input to this score. Does the passage itself raise confidence? In the Section 5 passage-replacement EM test, paired 95% bootstrap CIs are [4 .84 , 21 .47] at 3B (54 ques-tions) and [8 .85 , 26 .81] at 7B (62 questions). Hold-ing parent, thought, query, and layout fixed, we compare each retrieved passage against two equal-length neutral replacements (Table 13); the 7B lower bound exceeds zero (14 development ques-tions). In the held-out insertion test, both estimates fa-vor the facts that complete the chain. Both intervals include zero. Appendix E compares bridge facts with two references on 300 questions. The com-parison with matched text holds the thought and query fixed. The comparison with the parent also includes the new thought and query. Does a fall in confidence also predict a wrong 16 Passage Model n Cases Mean 95% CI Retrieved 3B 12 22 +7 .65 [ −1.97 , 21 .65]              
+
+> 7B 14 29 +22 .47 [5 .22 ,43 .07]
+> Inserted 3B 13 13 +2 .92 [ −1.84 ,8.65]
+> 7B 19 19 +15 .76 [ −5.00 ,39 .53]
+
+Table 13: Each case compares evidence with unrelated text of the same length. Mean differences (evidence mi-nus control) are in percentage points, with equal weight per question ( n). The retrieved rows use all eligible cases. The inserted rows use held-out questions. Each test uses its own simultaneous 95% intervals. 
+
+answer? Figure 6 compares two ways to answer before and after a search completes a partial chain. One uses a fixed answer prompt. The other sam-ples a new thought at each state before the model answers. Both use the same search candidates and the official EM score. All paired candidates EM (%) 
+
+Negative-gain subset EM (%)                
+
+> 3B ·n = 51 7B ·n = 47 3B ·n = 26 7B ·n = 21
+> Parent After search
+> 050 100
+> 53 70
+> Parent After search
+> 050 100
+> 69 79
+> Parent After search
+> 050 100
+> 40 60
+> Parent After search
+> 050 100
+> 51 68
+> Fixed answer prompt New thought
+
+Figure 6: Answer accuracy before and after retrieval. Each point gives mean EM with equal weight per ques-tion. The upper panels use all candidates with both an-swer protocols. The lower panels use the subset where the recorded confidence fell. Each state has 16 answer samples under the fixed prompt and eight under the new-thought protocol. 
+
+For 7B, the search changed EM by −17 .26 
+
+points with the fixed prompt and +17 .26 with a new thought (21 questions). The paired difference was +34 .52 points (95% interval [23 .21 , 46 .13] ). For 3B, the changes were −14 .42 and −0.96 points (26 questions). Their difference was +13 .46 points ([−0.24 , 26 .69] ). These estimates describe frozen models on searches selected for a negative gain. In a sensitivity check accepting literal aliases or leading yes/no, the 7B new-thought gain drops to 4.76 points ( [−10 .71 , 19 .64] ). Thus the answer protocol affects how the agent uses a fixed passage, without establishing an optimal scoring prefix (see Appendix D.2 for the fixed-thought pilot). 17 E Controlled Evidence Replacement 
+
+We freeze Qwen2.5-3B-Instruct and select 100 questions each from HotpotQA, 2WikiMulti-HopQA, and MuSiQue. Each question has at least two support units. At least one unit contains no accepted answer alias. We call these non-answer-bearing units bridge facts in this test. For each question, we insert either the bridge facts or the full annotated support set. Each has its own unrelated control of the same token count. The thought and query stay fixed across the passage replacements. The 600-token observation limit truncates one bridge input and seven full-chain inputs. We also score the parent state before the search. Bridge facts score above the parent on 134 of 300 questions and above unrelated text on 247. On 120 questions, the bridge score exceeds the unrelated score but falls below the parent score. For the full support set, this occurs on 23 questions. Figure 7 shows both differences for every question. The parent comparison also includes the addition of the search transcript. We repeated the passage replacements with Qwen2.5-7B-Instruct on the same 300 questions. All 2,656 input contexts matched the 3B inputs token for token. At 7B, bridge facts scored above matched unrelated text on 186 questions and above the parent on 118. On 80 questions, the bridge score exceeded the matched control and stayed below the parent. −8 0 8 16                  
+
+> Gain over the parent (log units)
+> 0816 24
+> Gain over unrelated text (log units)
+> 120 / 300
+> −8 0816
+> Gain over the parent (log units)
+> 0816 24
+> 23 / 300
+> ABridge facts
+> Reference Positive Mean [95% CI]
+> Parent 44.7% −0.16 [−0.42, +0.11]
+> Unrelated text 82.3% +2.43 [+2.06, +2.82]
+> BFull support chain
+> Reference Positive Mean [95% CI]
+> Parent 90.3% +2.72 [+2.43, +3.01]
+> Unrelated text 96.3% +5.03 [+4.61, +5.46]
+
+Figure 7: Two references for the same evidence. Each point is one of 300 questions. Both axes show differences in answer log-confidence. Shaded regions contain ques-tions where evidence scores above matched unrelated text and at or below the parent. Rows give the positive rate and the mean difference with a 95% question bootstrap interval. 
+
+18

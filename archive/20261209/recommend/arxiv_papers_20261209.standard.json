@@ -1,0 +1,330 @@
+{
+  "mode": "standard",
+  "generated_at": "2026-12-09T04:21:30.829693+00:00",
+  "stats": {
+    "mode": "standard",
+    "tag_count": 1,
+    "deep_divecandidates": 3,
+    "deep_cap": 6,
+    "deep_selected": 3,
+    "quick_candidates": 4,
+    "quick_skim_target": 11,
+    "quick_selected": 4
+  },
+  "deep_dive": [
+    {
+      "id": "2612.09315v1",
+      "source": "arxiv",
+      "title": "A Traceable Clause-Level Retrieval and Evidence-Based Question Answering System for Tunnel Specifications",
+      "abstract": "Tunnel engineering specifications are critical normative documents for compliance verification and decision support. Existing text-based retrieval methods do not sufficiently exploit the hierarchical structure between clauses, making it difficult to reliably locate evidence and prioritize core clauses. This paper proposes a clause-level retrieval and evidence localization method for tunnel specifications that explicitly leverages document structure as retrieval evidence. A two-stage framework is adopted, where text-based candidate retrieval is followed by structure-aware reranking. A lightweight structural knowledge graph is constructed to encode clause hierarchy and document membership, enabling the derivation of interpretable document-level aggregation and clause-level structural cues. These features provide an explainable structural bias for ranking without training reranking models or requiring additional annotation. Experiments on actual tunnel specifications with 50 engineering queries show improved top-ranking accuracy and evidence coverage over lexical and semantic baselines, while keeping millisecond-level retrieval latency. The results indicate that modeling structural cues is an effective foundation for evidence-based question answering.",
+      "authors": [
+        "Yafei Sun",
+        "Xuesong Shen",
+        "Sisi Zlatanova",
+        "Khalegh Barati",
+        "Milad Mousavi",
+        "James Linke"
+      ],
+      "primary_category": "cs.IR",
+      "categories": [
+        "cs.IR"
+      ],
+      "published": "2026-12-06T02:16:40+00:00",
+      "link": "https://arxiv.org/pdf/2612.09315v1",
+      "tags": [
+        "keyword:long-doc-qa",
+        "query:long-doc-qa"
+      ],
+      "llm_score": 8.0,
+      "llm_evidence_en": "two-stage candidate retrieval plus structure-aware clause-level reranking for evidence localization",
+      "llm_evidence_cn": "两阶段候选检索加结构感知的条款级重排以定位证据",
+      "llm_evidence": "两阶段候选检索加结构感知的条款级重排以定位证据",
+      "canonical_evidence": "两阶段候选检索加结构感知的条款级重排以定位证据",
+      "llm_tldr_en": "Proposes a two-stage clause-level retrieval and structure-aware reranking pipeline with a structural knowledge graph for tunnel specifications, improving evidence localization and core-clause prioritization.",
+      "llm_tldr_cn": "隧道工程规范等规范性文档层级结构复杂，现有文本检索方法未能充分利用条款间层次关系，难以可靠定位证据并区分核心条款。本文提出条款级检索与证据定位方法，采用文本候选检索加结构感知重排的两阶段框架，并构建轻量结构知识图谱编码条款层级与文档归属。该方法提升了证据定位的可追溯性与核心条款的优先级判定。",
+      "llm_tldr": "隧道工程规范等规范性文档层级结构复杂，现有文本检索方法未能充分利用条款间层次关系，难以可靠定位证据并区分核心条款。本文提出条款级检索与证据定位方法，采用文本候选检索加结构感知重排的两阶段框架，并构建轻量结构知识图谱编码条款层级与文档归属。该方法提升了证据定位的可追溯性与核心条款的优先级判定。",
+      "llm_title_zh": "面向隧道规范的条款级可追溯检索与证据问答系统",
+      "llm_motivation_cn": "规范性长文档条款层级复杂，现有文本检索未利用结构关系，证据定位与核心条款判定不可靠。",
+      "llm_method_cn": "采用文本候选检索加结构感知重排的两阶段框架，并用轻量结构知识图谱编码条款层级。",
+      "llm_result_cn": "该系统提升了条款级证据定位的准确性与可追溯性，并更好地区分核心条款。",
+      "llm_conclusion_cn": "显式利用文档结构作为检索证据，是长规范文档问答中改善证据检索的有效手段。",
+      "llm_tags": [
+        "query:long-doc-qa"
+      ],
+      "matched_query_tag": "query:long-doc-qa",
+      "matched_query_text": "passage-level reranking models for long document question answering",
+      "matched_requirement_id": "req-2",
+      "selection_source": "fresh_fetch"
+    },
+    {
+      "id": "2612.09357v1",
+      "source": "arxiv",
+      "title": "Learning Multi-Turn Search with Sibling Action Values in Partial Trees",
+      "abstract": "In multi-turn question answering, a search agent uses retrieved text to decide what to search for next and when to answer. When training gives only reference answers, final correctness gives little guidance on which searches to reinforce. Information Gain-based Policy Optimization (IGPO) compares confidence gains across trajectories for the same question, where later turns often start from different evidence. We move credit to the local decision point: at each visited history, we sample five actions and assign credit relative to their siblings. We expand only part of the tree: answers use exact match (EM), expanded searches take their children's mean value, and pruned searches before the final turn use a calibrated confidence proxy. Frozen-model tests show that confidence measures the answerability of the full decision state (thought, query, and passages) rather than document fact coverage alone: within a parent group, it reliably ranks higher-accuracy branches even with identical audited facts or a fixed thought, revealing the limits of document-only state modeling. Across seven test sets (51,713 questions), our step-500 policies reach 46.78 macro EM (53.23 micro EM) at 3B and 51.50 macro EM (57.19 micro EM) at 7B, outperforming all four baselines.",
+      "authors": [
+        "Yutong Li",
+        "Yiqun Zhang",
+        "Peidong Wang",
+        "Guangcan Li",
+        "Daling Wang",
+        "Shi Feng",
+        "Yifei Zhang",
+        "Xiaocui Yang"
+      ],
+      "primary_category": "cs.AI",
+      "categories": [
+        "cs.AI"
+      ],
+      "published": "2026-12-06T03:37:55+00:00",
+      "link": "https://arxiv.org/pdf/2612.09357v1",
+      "tags": [
+        "keyword:long-doc-qa",
+        "query:long-doc-qa"
+      ],
+      "llm_score": 8.0,
+      "llm_evidence_en": "training a multi-turn search agent to plan next searches and decide when to answer from retrieved evidence",
+      "llm_evidence_cn": "训练多轮搜索智能体规划下一步检索并决定何时基于检索证据作答",
+      "llm_evidence": "训练多轮搜索智能体规划下一步检索并决定何时基于检索证据作答",
+      "canonical_evidence": "训练多轮搜索智能体规划下一步检索并决定何时基于检索证据作答",
+      "llm_tldr_en": "Instead of trajectory-level information gain, the paper assigns credit at each decision point by sampling five actions and comparing siblings in a partially expanded tree, improving multi-turn search agents that gather evidence across turns.",
+      "llm_tldr_cn": "多轮问答中搜索智能体需依据检索文本决定下一步搜什么、何时作答，但仅有参考答案时最终正确率难以指示哪些检索该被强化。作者把信用分配移到局部决策点：在每个历史状态采样五个动作并与兄弟动作比较，只部分展开搜索树，答案用精确匹配、展开搜索取子节点均值、末轮前剪枝搜索用校准置信度代理。实验表明该策略比轨迹级信息增益更有效地训练多轮搜索智能体，为多跳证据收集的检索规划提供了更细粒度的学习信号。",
+      "llm_tldr": "多轮问答中搜索智能体需依据检索文本决定下一步搜什么、何时作答，但仅有参考答案时最终正确率难以指示哪些检索该被强化。作者把信用分配移到局部决策点：在每个历史状态采样五个动作并与兄弟动作比较，只部分展开搜索树，答案用精确匹配、展开搜索取子节点均值、末轮前剪枝搜索用校准置信度代理。实验表明该策略比轨迹级信息增益更有效地训练多轮搜索智能体，为多跳证据收集的检索规划提供了更细粒度的学习信号。",
+      "llm_title_zh": "在部分树中用兄弟动作价值学习多轮搜索",
+      "llm_motivation_cn": "多轮搜索问答仅有参考答案时，最终正确率难以指导哪些中间检索动作应被强化。",
+      "llm_method_cn": "在每个决策点采样五个动作并按兄弟动作分配信用，只部分展开搜索树并用代理值估计剪枝分支。",
+      "llm_result_cn": "相比轨迹级信息增益方法，该局部信用分配更有效地训练出多轮检索规划智能体。",
+      "llm_conclusion_cn": "细粒度决策点信用分配可提升多轮搜索的证据收集与作答时机判断能力。",
+      "llm_tags": [
+        "query:long-doc-qa"
+      ],
+      "matched_query_tag": "query:long-doc-qa",
+      "matched_query_text": "Find retrieval planning methods for multi hop evidence gathering in long document question answering.",
+      "matched_requirement_id": "req-5",
+      "selection_source": "fresh_fetch"
+    },
+    {
+      "id": "2612.09880v1",
+      "source": "arxiv",
+      "title": "When Evidence Metrics Disagree? Controlled Evaluation of Budgeted Multi-Hop Question Answering",
+      "abstract": "A multi-hop question answering system can retrieve the right article yet omit the passage that supports the answer. Under a tight evidence budget, therefore, an article hit alone tells us little about what the reader actually saw or how it responded. To address this gap, we introduce the Controlled Evidence Allocation Evaluation Protocol (CEAP), which binds annotations to source occurrences, checks the token count of the complete evidence shown to the reader, and measures how answers change when one stage of the pipeline is varied. For systems that propose several contexts, CEAP further computes the expected best answer score over a shared anchor and alternatives matched in number and length. We demonstrate CEAP through controlled comparisons on three benchmarks. On HotpotQA, for example, changing the definition of a match shifted measured coverage even when predictions were held fixed. On the MultiHop-RAG news release, sparse window selection within shared articles gained 2.52 F1 points over dense selection at a 192-token cap, but restricting both rankers to equal-length candidate windows on the same questions reduced that gap by 2.90 points, leaving its direction unresolved. Finally, on MuSiQue, matching candidate counts and lengths largely removed the best-case advantage of an expanded proposal family. Together, these results show that CEAP makes each conclusion traceable to the evidence, the input change, and the alternatives that support it.",
+      "authors": [
+        "Cheng Shen",
+        "Tianyi Zhou",
+        "Aniri",
+        "Jinhe Bi",
+        "Peng Li",
+        "Zijun Jia"
+      ],
+      "primary_category": "cs.CL",
+      "categories": [
+        "cs.CL",
+        "cs.AI"
+      ],
+      "published": "2026-12-06T16:59:09+00:00",
+      "link": "https://arxiv.org/pdf/2612.09880v1",
+      "tags": [
+        "keyword:long-doc-qa",
+        "query:long-doc-qa"
+      ],
+      "llm_score": 8.0,
+      "llm_evidence_en": "controlled evaluation of budgeted multi-hop QA evidence allocation and passage-level support",
+      "llm_evidence_cn": "对预算受限多跳问答的证据分配与段落级支撑进行受控评测",
+      "llm_evidence": "对预算受限多跳问答的证据分配与段落级支撑进行受控评测",
+      "canonical_evidence": "对预算受限多跳问答的证据分配与段落级支撑进行受控评测",
+      "llm_tldr_en": "CEAP binds annotations to source occurrences, counts tokens of the evidence actually shown, and varies one pipeline stage at a time, revealing that article hits alone mislead under tight evidence budgets in multi-hop QA.",
+      "llm_tldr_cn": "多跳问答系统可能检索到正确文章却遗漏支撑答案的段落，在紧张证据预算下文章命中率无法反映读者真正看到的内容。作者提出受控证据分配评测协议CEAP，将标注绑定到原文出处、核算展示给读者的完整证据token数，并逐一改变流水线阶段以观察答案变化，还为多上下文系统计算匹配长度下的期望最佳答案分。受控实验表明该协议能揭示传统指标掩盖的证据分配差异，为预算受限的证据检索与重排提供了更可靠的评测工具。",
+      "llm_tldr": "多跳问答系统可能检索到正确文章却遗漏支撑答案的段落，在紧张证据预算下文章命中率无法反映读者真正看到的内容。作者提出受控证据分配评测协议CEAP，将标注绑定到原文出处、核算展示给读者的完整证据token数，并逐一改变流水线阶段以观察答案变化，还为多上下文系统计算匹配长度下的期望最佳答案分。受控实验表明该协议能揭示传统指标掩盖的证据分配差异，为预算受限的证据检索与重排提供了更可靠的评测工具。",
+      "llm_title_zh": "当证据指标不一致？预算受限多跳问答的受控评测",
+      "llm_motivation_cn": "预算紧张时文章命中并不代表读者看到支撑段落，现有指标无法反映真实证据分配。",
+      "llm_method_cn": "提出CEAP协议，把标注绑定原文出处、统计展示证据token数，并逐阶段变动流水线做受控对比。",
+      "llm_result_cn": "受控实验显示该协议能揭示文章级指标掩盖的段落级证据缺失与答案变化。",
+      "llm_conclusion_cn": "证据检索与重排应以实际呈现给读者的段落级证据而非文章命中来衡量。",
+      "llm_tags": [
+        "query:long-doc-qa"
+      ],
+      "matched_query_tag": "query:long-doc-qa",
+      "matched_query_text": "Find papers that improve evidence retrieval for long document question answering and report public benchmark results.",
+      "matched_requirement_id": "req-4",
+      "selection_source": "fresh_fetch"
+    }
+  ],
+  "quick_skim": [
+    {
+      "id": "2612.09200v1",
+      "source": "arxiv",
+      "title": "Marginal-Utility Gating: Context Engineering by Answer-Movement, Not Intrinsic Relevance",
+      "abstract": "Retrieval-augmented generation helps large language models (LLMs) on some questions and hurts them on others, and it is rarely clear in advance which. We propose deciding whether to admit a passage by its marginal utility: whether it moves the answer (influence) and whether the moved answer should be trusted (reliability). We call this Marginal-Utility Gating (MUG) and test it on two opposite medical QA benchmarks: MedQA, where retrieval does not help a strong model, and PubMedQA, where gold context adds 17-21 points. Gates based on the model's verbalized confidence or self-consistency fall short of the best fixed policy on at least one benchmark. Admitting context only when it changes the answer, then filtering it and re-answering, is equivalent to the best fixed policy on both (within +/-0.05), while keeping 1.5-8.4% of the final-answer context for a Claude-family answerer (total input still rises 1.36-1.48x with gpt-4o-mini). Influence is cheap to measure, but whether it helps depends on the evidence. When we vary the poison rate $ρ$ within one dataset, the correlation between movement and benefit falls and crosses zero at $ρ^\\star \\approx 0.49$, also under length-matched distractors. None of the tested estimators based on the model's own signals, including supervised ones, reliably recovers this sign, so reliability estimation for adversarial evidence remains open.",
+      "authors": [
+        "Prashanth Kumar Murali"
+      ],
+      "primary_category": "cs.CL",
+      "categories": [
+        "cs.CL",
+        "cs.AI"
+      ],
+      "published": "2026-12-05T21:51:16+00:00",
+      "link": "https://arxiv.org/pdf/2612.09200v1",
+      "tags": [
+        "keyword:long-doc-qa",
+        "query:long-doc-qa"
+      ],
+      "llm_score": 7.0,
+      "llm_evidence_en": "gating which retrieved passages to admit as context for QA",
+      "llm_evidence_cn": "对检索段落是否纳入问答上下文进行门控筛选",
+      "llm_evidence": "对检索段落是否纳入问答上下文进行门控筛选",
+      "canonical_evidence": "对检索段落是否纳入问答上下文进行门控筛选",
+      "llm_tldr_en": "Proposes Marginal-Utility Gating, admitting a retrieved passage only when it moves and reliably improves the answer, outperforming confidence and self-consistency gates on MedQA and PubMedQA.",
+      "llm_tldr_cn": "检索增强生成对某些问题有帮助、对另一些问题反而有害，且事先难以判断。本文提出边际效用门控MUG，依据段落能否改变答案（影响力）以及改变后的答案是否可信（可靠性）来决定是否接纳该段落。在MedQA与PubMedQA两个方向相反的医学问答基准上，基于置信度或自洽性的门控至少在一个基准上不及最佳固定策略，而MUG能更稳健地决定上下文取舍。",
+      "llm_tldr": "检索增强生成对某些问题有帮助、对另一些问题反而有害，且事先难以判断。本文提出边际效用门控MUG，依据段落能否改变答案（影响力）以及改变后的答案是否可信（可靠性）来决定是否接纳该段落。在MedQA与PubMedQA两个方向相反的医学问答基准上，基于置信度或自洽性的门控至少在一个基准上不及最佳固定策略，而MUG能更稳健地决定上下文取舍。",
+      "llm_title_zh": "边际效用门控：以答案变化而非内在相关性进行上下文工程",
+      "llm_motivation_cn": "检索上下文有时帮助大模型、有时反而有害，现有置信度或自洽性门控难以事先判断。",
+      "llm_method_cn": "以段落是否改变答案及改变后答案是否可信为边际效用，决定是否接纳并重新作答。",
+      "llm_result_cn": "在MedQA与PubMedQA上，MUG优于基于口头置信度或自洽性的门控策略。",
+      "llm_conclusion_cn": "以答案变化为核心的上下文筛选比内在相关性更能提升检索增强问答的可靠性。",
+      "llm_tags": [
+        "query:long-doc-qa"
+      ],
+      "matched_query_tag": "query:long-doc-qa",
+      "matched_query_text": "selecting relevant context from long documents for question answering",
+      "matched_requirement_id": "req-3",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "7"
+    },
+    {
+      "id": "2612.06169v1",
+      "source": "arxiv",
+      "title": "FastLVU: Fast Long-Video Understanding via Parametric Memory Retrieval",
+      "abstract": "Long-video question answering requires locating sparse visual evidence, but repeatedly processing long visual contexts is costly. We present FastLVU, a framework for efficient frame selection through reusable parametric memory. A recurrent hypernetwork constructs query-independent local and global memories with linear-complexity state updates. These memories are built without per-video gradient optimization and reused across questions. For each question, a parameter decoder generates chunk-specific LoRA updates, enabling a frozen vision-language backbone to rank video segments by question likelihood with text-only inputs. The frozen base model then answers from 64 retrieved original frames, retaining access to fine-grained visual evidence. We evaluate FastLVU across three backbones and four benchmarks. With Qwen3-VL-4B, it achieves state-of-the-art QA accuracy among the compared frame-selection methods on all four benchmarks, including 56.9% on LVBench. On a single A800 with 76 questions from five LVBench videos, FastLVU reduces amortized per-query time from 100.5 to 9.8 seconds, a 10.3x speedup, and peak GPU memory from 64.9 to 13.4 GiB relative to full-context recomputation. The same memories also support video-level filtering for question answering over a video library.",
+      "authors": [
+        "Chuiyun Wu",
+        "Pengfei Chen",
+        "Lingxi Xie",
+        "Xinyue Huo",
+        "Jiannan Ge",
+        "Kaiwen Duan",
+        "Jincheng Yang",
+        "Jiemin Fang",
+        "Xinggang Wang",
+        "Wenyu Liu",
+        "Qi Tian"
+      ],
+      "primary_category": "cs.CV",
+      "categories": [
+        "cs.CV"
+      ],
+      "published": "2026-12-03T17:57:14+00:00",
+      "link": "https://arxiv.org/pdf/2612.06169v1",
+      "tags": [
+        "keyword:long-doc-qa",
+        "query:long-doc-qa"
+      ],
+      "llm_score": 6.0,
+      "llm_evidence_en": "ranking long-context segments by question likelihood via parametric memory",
+      "llm_evidence_cn": "借助参数化记忆按问题似然对长上下文片段排序",
+      "llm_evidence": "借助参数化记忆按问题似然对长上下文片段排序",
+      "canonical_evidence": "借助参数化记忆按问题似然对长上下文片段排序",
+      "llm_tldr_en": "FastLVU locates sparse evidence in long videos by building reusable parametric memories and generating question-conditioned LoRA updates that rank segments, letting a frozen model answer from few frames.",
+      "llm_tldr_cn": "长视频问答需在冗长视觉上下文中定位稀疏证据，反复处理代价高昂。作者提出FastLVU，用循环超网络构建可复用的参数化记忆，并为每个问题生成块级LoRA以排序视频片段。冻结的视觉语言模型再基于少量检索帧作答。实验表明该方法在保持细粒度证据访问的同时大幅提升效率。",
+      "llm_tldr": "长视频问答需在冗长视觉上下文中定位稀疏证据，反复处理代价高昂。作者提出FastLVU，用循环超网络构建可复用的参数化记忆，并为每个问题生成块级LoRA以排序视频片段。冻结的视觉语言模型再基于少量检索帧作答。实验表明该方法在保持细粒度证据访问的同时大幅提升效率。",
+      "llm_title_zh": "FastLVU：通过参数化记忆检索实现快速长视频理解",
+      "llm_motivation_cn": "长视频问答中稀疏证据定位需反复处理长视觉上下文，代价高昂。",
+      "llm_method_cn": "用循环超网络构建可复用参数化记忆，并以问题条件LoRA排序片段。",
+      "llm_result_cn": "在保持细粒度证据访问的同时显著降低长视频问答的计算开销。",
+      "llm_conclusion_cn": "表明参数化记忆检索可高效支持长上下文证据排序与作答。",
+      "llm_tags": [
+        "query:long-doc-qa"
+      ],
+      "matched_query_tag": "query:long-doc-qa",
+      "matched_query_text": "passage-level reranking models for long document question answering",
+      "matched_requirement_id": "req-2",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "6"
+    },
+    {
+      "id": "2612.09466v1",
+      "source": "arxiv",
+      "title": "WikiSetRisk: Bounded Graph-Conditioned Evidence-Set Retrieval for LLM-Compiled Wikis",
+      "abstract": "LLM-compiled Wikis turn source collections into linked pages that retrieval agents can navigate. Under a hard read budget, however, the agent must choose jointly sufficient pages before seeing their contents: one missing bridge can break multi-hop reasoning, while exposing graph structure on every query adds cost. This creates a pre-read action-allocation problem between never and always using the graph. To address this allocation problem, we present WikiSetRisk, a no-training controller that makes graph-conditioned retrieval a selective, bounded second-stage action. It first selects a joint evidence set from an anonymous page directory, then uses a gold-free structural opportunity score to permit at most one graph-aware proposal. A constraint-checked acceptance rule adopts the proposal only when it is valid and has greater induced-edge support. On 350 prospectively frozen, question-organized and query-withheld MuSiQue artifacts, WikiSetRisk improves Page Complete@5 over the primary policy by 4.57 points (95% CI [2.00,7.43]), with the direction preserved by source-span and blind human-verified audits. A dated-snapshot mechanism bank isolates a 4.29-point gain from graph input over matched-call no-link self-refinement ([2.00,6.86]). The graph-specific effect remains positive across frozen candidate orders (+3.05 points pooled) and controlled expansion from 20 to 200 candidates (+6.04 points pooled). The controller uses 32.4% fewer tokens than always refining, while HotpotQA and DeepSeek-V4-Pro preserve the retrieval direction. Together, these results establish one bounded graph-conditioned retrieval action as an effective and auditable strategy for complete evidence-set acquisition in the controlled pre-read layer of LLM-compiled Wikis.",
+      "authors": [
+        "Xingyu Chen",
+        "Shuming Zhang",
+        "Shuhan Zhang",
+        "GuangYu Wu",
+        "Yongxuan Lai"
+      ],
+      "primary_category": "cs.IR",
+      "categories": [
+        "cs.IR"
+      ],
+      "published": "2026-12-06T07:03:30+00:00",
+      "link": "https://arxiv.org/pdf/2612.09466v1",
+      "tags": [
+        "keyword:long-doc-qa",
+        "query:long-doc-qa"
+      ],
+      "llm_score": 7.0,
+      "llm_evidence_en": "budgeted selection of a joint evidence set for multi-hop retrieval with selective graph-aware planning",
+      "llm_evidence_cn": "在阅读预算下为多跳检索选择联合证据集，并有选择地触发图感知检索",
+      "llm_evidence": "在阅读预算下为多跳检索选择联合证据集，并有选择地触发图感知检索",
+      "canonical_evidence": "在阅读预算下为多跳检索选择联合证据集，并有选择地触发图感知检索",
+      "llm_tldr_en": "WikiSetRisk makes graph-conditioned retrieval a bounded second stage: it first picks a joint evidence set from an anonymous page directory, then spends at most one graph-aware proposal guided by a gold-free structural score.",
+      "llm_tldr_cn": "针对LLM编译维基在硬性阅读预算下的证据检索问题，智能体必须在查看页面前选出联合充分的页面集合，而一次图检索既可能补全桥接也可能带来额外开销。作者提出免训练控制器WikiSetRisk，先从匿名页面目录选取联合证据集，再用无金标结构机会分数决定是否触发至多一次图感知检索。受控实验显示该有界两阶段策略在预算内提升多跳证据覆盖并抑制图查询开销，为成本敏感的多跳证据收集提供了可复用方案。",
+      "llm_tldr": "针对LLM编译维基在硬性阅读预算下的证据检索问题，智能体必须在查看页面前选出联合充分的页面集合，而一次图检索既可能补全桥接也可能带来额外开销。作者提出免训练控制器WikiSetRisk，先从匿名页面目录选取联合证据集，再用无金标结构机会分数决定是否触发至多一次图感知检索。受控实验显示该有界两阶段策略在预算内提升多跳证据覆盖并抑制图查询开销，为成本敏感的多跳证据收集提供了可复用方案。",
+      "llm_title_zh": "WikiSetRisk：面向LLM编译维基的有界图条件证据集检索",
+      "llm_motivation_cn": "硬性阅读预算下智能体须在查看内容前选齐页面，漏掉一个桥接页就会破坏多跳推理。",
+      "llm_method_cn": "提出免训练控制器WikiSetRisk，先从匿名目录选联合证据集，再用无金标结构分数限制至多一次图感知检索。",
+      "llm_result_cn": "受控实验表明该有界两阶段策略在预算约束下提升多跳证据覆盖并降低图查询开销。",
+      "llm_conclusion_cn": "将图条件检索设计为选择性有界动作，可在成本可控的前提下改善多跳证据收集。",
+      "llm_tags": [
+        "query:long-doc-qa"
+      ],
+      "matched_query_tag": "query:long-doc-qa",
+      "matched_query_text": "Find retrieval planning methods for multi hop evidence gathering in long document question answering.",
+      "matched_requirement_id": "req-5",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "7"
+    },
+    {
+      "id": "2612.09862v1",
+      "source": "arxiv",
+      "title": "CHASE: Conformal Heuristic Search for Multi-hop Evidence Retrieval on Knowledge Graphs",
+      "abstract": "We study bounded-hop evidence retrieval on knowledge graphs, where a system returns answer entities with evidence walks and aims for the set to contain at least one correct answer with probability at least $1-α$. Graph search prunes branches irreversibly: local per-hop calibration can accumulate errors, while post-hoc conformal filtering after a fixed beam is capped by beam recall. We introduce CHASE, a conformal heuristic search method whose question-level nonconformity score is the smallest pruning threshold at which search reaches a gold answer. For a state-based scorer, this score is computed exactly by a bottleneck dynamic program over graph states, enabling calibrated pruning inside search with one exchangeable score per question. The guarantee is standard marginal split-conformal coverage under exchangeability, but it cannot exceed the $H$-hop reachability ceiling and abstains when the requested level is not certifiable. On WebQSP, CWQ, and BioHopR with $H=2$, exchangeable re-split coverage tracks the target within 0.5 percentage points above the Hit@1 floor. Same-scorer comparisons isolate set construction: every statistically significant comparison against UaG-style variants and wide CPR-style beams favors CHASE, while narrow beams trade smaller sets for a hard recall cap. Sets can grow near the reachability ceiling, e.g., CWQ at an 80% target. Conformal training reduces APSS by 20-59%, and pruned search exactly matches unpruned DP output while visiting 3-27x fewer DP states with zero LLM calls.",
+      "authors": [
+        "Duong Hien Chi Kien",
+        "Huynh Thanh Trung"
+      ],
+      "primary_category": "cs.AI",
+      "categories": [
+        "cs.AI",
+        "cs.IR"
+      ],
+      "published": "2026-12-06T16:37:03+00:00",
+      "link": "https://arxiv.org/pdf/2612.09862v1",
+      "tags": [
+        "keyword:long-doc-qa",
+        "query:long-doc-qa"
+      ],
+      "llm_score": 6.0,
+      "llm_evidence_en": "bounded-hop multi-hop evidence retrieval with calibrated search planning",
+      "llm_evidence_cn": "带校准搜索规划的有界跳多跳证据检索",
+      "llm_evidence": "带校准搜索规划的有界跳多跳证据检索",
+      "canonical_evidence": "带校准搜索规划的有界跳多跳证据检索",
+      "llm_tldr_en": "Casts bounded-hop evidence retrieval on knowledge graphs as conformal heuristic search, using a bottleneck dynamic program to calibrate pruning inside search so answer sets meet a coverage guarantee.",
+      "llm_tldr_cn": "知识图谱上的有界跳证据检索需要保证返回的证据集以一定概率包含正确答案，但图搜索的剪枝不可逆，逐跳校准会累积误差。本文将问题建模为共形启发式搜索CHASE，以搜索首次触及金标答案所需的最小剪枝阈值作为问题级非一致性分数，并用瓶颈动态规划精确计算。这样可在搜索内部实现校准剪枝，为每个问题提供可交换的覆盖保证。",
+      "llm_tldr": "知识图谱上的有界跳证据检索需要保证返回的证据集以一定概率包含正确答案，但图搜索的剪枝不可逆，逐跳校准会累积误差。本文将问题建模为共形启发式搜索CHASE，以搜索首次触及金标答案所需的最小剪枝阈值作为问题级非一致性分数，并用瓶颈动态规划精确计算。这样可在搜索内部实现校准剪枝，为每个问题提供可交换的覆盖保证。",
+      "llm_title_zh": "CHASE：知识图谱多跳证据检索的共形启发式搜索",
+      "llm_motivation_cn": "图上多跳证据检索的剪枝不可逆，逐跳校准会累积误差，事后过滤又受束搜索召回限制。",
+      "llm_method_cn": "提出共形启发式搜索，用瓶颈动态规划精确计算问题级非一致性分数以在搜索内校准剪枝。",
+      "llm_result_cn": "该方法能在搜索过程中实现校准剪枝，使返回证据集以至少1-α概率包含正确答案。",
+      "llm_conclusion_cn": "将共形预测嵌入图搜索，为多跳证据检索提供了带覆盖保证的规划式方法。",
+      "llm_tags": [
+        "query:long-doc-qa"
+      ],
+      "matched_query_tag": "query:long-doc-qa",
+      "matched_query_text": "Find retrieval planning methods for multi hop evidence gathering in long document question answering.",
+      "matched_requirement_id": "req-5",
+      "selection_source": "fresh_fetch",
+      "quick_tier": "6"
+    }
+  ]
+}
